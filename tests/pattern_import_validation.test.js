@@ -142,4 +142,59 @@ describe('importPatternFromJson preserves the pattern id', () => {
     })
 })
 
+describe('importPatternFromJson carries unknown fields through', () => {
+    const importPattern = (source) =>
+        importPatternFromJson(
+            source,
+            () => ({ name: 'tmp', description: '', tracks: [], bpm: 120, beatCount: 4, id: 'minted' }),
+            (pattern, name) => {
+                const track = { name, notes: [] }
+                pattern.tracks.push(track)
+                return track
+            },
+            (track, beat, beatStep, pitch) => {
+                const note = { beat, beatStep, pitch }
+                track.notes.push(note)
+                return note
+            },
+        )
+
+    it('keeps an unknown track field', () => {
+        const pattern = importPattern({
+            name: 'New',
+            tracks: [{ name: 'KICK', futureTrackParam: 7, notes: [] }],
+        })
+        expect(pattern.tracks[0].futureTrackParam).toBe(7)
+    })
+
+    it('keeps an unknown note field from an object note', () => {
+        const pattern = importPattern({
+            name: 'New',
+            tracks: [{ name: 'KICK', notes: [{ beat: 0, beatStep: 0, pitch: 0, futureNoteParam: 3 }] }],
+        })
+        expect(pattern.tracks[0].notes[0].futureNoteParam).toBe(3)
+    })
+
+    it('keeps extra slots from a compact noteKeys header', () => {
+        const pattern = importPattern({
+            name: 'New',
+            tracks: [{ name: 'KICK', noteKeys: ['velocity', 'beat', 'lengthSteps'], notes: [[0.5, 0, 4]] }],
+        })
+        const note = pattern.tracks[0].notes[0]
+        expect(note.velocity).toBe(0.5)
+        expect(note.beat).toBe(0)
+        expect(note.lengthSteps).toBe(4)
+    })
+
+    it('refuses prototype-polluting keys from a file', () => {
+        const source = JSON.parse(
+            '{"name":"New","tracks":[{"name":"KICK","__proto__":{"polluted":true},"constructor":"bad","notes":[]}]}',
+        )
+        const pattern = importPattern(source)
+        expect(pattern.tracks[0]).not.toHaveProperty('polluted')
+        expect(pattern.tracks[0].constructor).not.toBe('bad')
+        expect({}.polluted).toBeUndefined()
+    })
+})
+
 

@@ -1,15 +1,38 @@
 import { fixPattern } from '../../patterns/fixer.js'
 import { patternFromFile } from '../../patterns/file_format.js'
-import { TRACK_DEFAULTS } from '../../model/track_schema.js'
 import {
     areValidNoteKeys,
     compactArrayToNote,
     isCompactFormat,
+    NOTE_RECALCULATED,
 } from '../../core/note_schema.js'
 import { reportUserError } from '../../core/notify.js'
 import { toFiniteNumber } from '../../core/numbers.js'
 import { logger } from '../../core/logger.js'
 import { MAX_IMPORT_TRACKS, MAX_IMPORT_NOTES } from '../../core/constants.js'
+
+/**
+ * Assigning these keys on a plain object can mutate Object.prototype or shadow
+ * built-ins, so a file is never allowed to write them onto a runtime object.
+ */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/** Optional track properties a file may omit without inheriting a stale value. */
+const OPTIONAL_TRACK_PROPS = [
+    'mono',
+    'reverbType',
+    'reverbAmount',
+    'delayType',
+    'delayTime',
+    'delayDepth',
+    'fxSelected',
+    'saturationType',
+    'saturationAmount',
+    'synthSoundKey',
+    'reverbOn',
+    'delayOn',
+    'sat',
+]
 
 /**
  * Validate a parsed JSON object as a candidate for pattern import.
@@ -57,36 +80,19 @@ export function validatePatternJson(data) {
 }
 
 /**
- * Copy all properties from sourceTrack to track.
- * Handles optional FX props and the beats/beatCount alias.
+ * Copy all properties from sourceTrack to track. Unknown properties are carried
+ * through so a newer file format does not need a matching whitelist entry here.
+ * Only derived/unsafe keys are excluded.
  */
 function copyTrackProps(track, sourceTrack) {
     const derivedKeys = new Set(['notes', 'noteKeys'])
 
-    for (const prop of Object.keys(TRACK_DEFAULTS)) {
-        if (derivedKeys.has(prop)) continue
-        if (prop in sourceTrack) {
-            track[prop] = sourceTrack[prop]
-        }
+    for (const [prop, value] of Object.entries(sourceTrack)) {
+        if (derivedKeys.has(prop) || UNSAFE_KEYS.has(prop)) continue
+        track[prop] = value
     }
 
-    const optionalProps = [
-        'mono',
-        'reverbType',
-        'reverbAmount',
-        'delayType',
-        'delayTime',
-        'delayDepth',
-        'fxSelected',
-        'saturationType',
-        'saturationAmount',
-        'synthSoundKey',
-        'reverbOn',
-        'delayOn',
-        'sat',
-    ]
-
-    for (const prop of optionalProps) {
+    for (const prop of OPTIONAL_TRACK_PROPS) {
         if (!(prop in sourceTrack)) delete track[prop]
     }
 
@@ -98,35 +104,15 @@ function copyTrackProps(track, sourceTrack) {
 }
 
 /**
- * Copy note properties from sourceNote to note.
+ * Copy note properties from sourceNote to note. Unknown properties (including
+ * extra slots decoded from a compact `noteKeys` header) are carried through;
+ * recalculated positions are always derived from the note itself.
  */
 function copyNoteProps(note, sourceNote, track) {
-    const props = [
-        'beat',
-        'velocity',
-        'pan',
-        'pitch',
-        'arp',
-        '_arpScale',
-        '_arpType',
-        'every',
-        'pos',
-        'prob',
-        'arpTriggerProbability',
-        'retriggerCount',
-        'rate',
-        'euclideanFill',
-        'euclideanRotation',
-        'stepPercent',
-    ]
-
-    for (const prop of props) {
-        if (prop in sourceNote) {
-            note[prop] = sourceNote[prop]
-        }
+    for (const [prop, value] of Object.entries(sourceNote)) {
+        if (UNSAFE_KEYS.has(prop) || NOTE_RECALCULATED.includes(prop)) continue
+        note[prop] = value
     }
-
-    if (sourceNote.beatStep !== undefined) note.beatStep = sourceNote.beatStep
 
     if (sourceNote.stepPercent === undefined) {
         note.stepPercent = Math.round((note.beatStep * 100) / track.stepsPerBeat)
@@ -193,9 +179,8 @@ export function importPatternFromJson(rawPattern, addPattern, addTrack, addNote)
         const noteKeys = sourceTrack.noteKeys
         const notesAreArrays = Array.isArray(notes[0])
 
-        // Compact notes decode positionally: a header with an unknown key (or a
-        // reordered one) would silently rewrite velocity/pitch/beat. Refuse
-        // that header instead of guessing which property each slot holds.
+        // Compact notes decode positionally: known keys must stay unique and in
+        // canonical order, or velocity/pitch/beat would be silently rewritten.
         if (notesAreArrays && !areValidNoteKeys(noteKeys)) {
             reportUserError('PatternImport.noteKeys', `Unreadable note data in "${sourceTrack.name}" — track skipped`, {
                 cause: new Error(`invalid noteKeys: ${JSON.stringify(noteKeys)}`),

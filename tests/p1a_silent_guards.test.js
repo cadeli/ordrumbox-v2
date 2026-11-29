@@ -145,10 +145,17 @@ describe('P1a — silent failure guards', () => {
             expect(areValidNoteKeys(['velocity', 'beat', 'beatStep'])).toBe(true)
         })
 
-        it('rejects unknown keys, duplicates and reordered headers', () => {
-            expect(areValidNoteKeys(['velocity', 'nope'])).toBe(false)
+        it('accepts unknown keys as pass-through data', () => {
+            expect(areValidNoteKeys(['velocity', 'beat', 'lengthSteps'])).toBe(true)
+            expect(areValidNoteKeys(['velocity', 'filterLock', 'beat', 'shiftSteps'])).toBe(true)
+        })
+
+        it('rejects duplicates, reordered known keys and non-arrays', () => {
             expect(areValidNoteKeys(['velocity', 'velocity'])).toBe(false)
+            expect(areValidNoteKeys(['lengthSteps', 'lengthSteps'])).toBe(false)
             expect(areValidNoteKeys(['beat', 'velocity'])).toBe(false)
+            expect(areValidNoteKeys(['velocity', 'pitch', 'beat', 'pitch'])).toBe(false)
+            expect(areValidNoteKeys(['velocity', '__proto__'])).toBe(false)
             expect(areValidNoteKeys('velocity')).toBe(false)
         })
 

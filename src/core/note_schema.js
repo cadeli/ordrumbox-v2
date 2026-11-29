@@ -133,6 +133,8 @@ export const NOTE_RECALCULATED = ['stepPercent']
 export const NOTE_POSITION_KEYS = new Set(['beat', 'beatStep'])
 
 const NOTE_ROUND_2D = new Set(['velocity', 'pan', 'prob', 'rate'])
+const KNOWN_NOTE_KEYS = new Set(NOTE_KEY_ORDER)
+const UNSAFE_NOTE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /**
  * Convert a note object to a compact array using the given key order.
@@ -180,21 +182,27 @@ export function compactArrayToNote(arr, keys = NOTE_KEY_ORDER) {
 
 /**
  * Determine which keys are actually used in a set of notes.
- * Returns only the keys needed (non-default values present), in NOTE_KEY_ORDER.
+ * Known keys come first in NOTE_KEY_ORDER, then any extra keys a newer file
+ * format may carry (sorted, so the encoding stays deterministic).
  *
  * @param {any[]} notes - Array of note objects
  * @returns {string[]} Used keys in optimal order
  */
 export function detectUsedKeys(notes) {
     const used = new Set()
+    const extra = new Set()
     for (const note of notes) {
+        for (const key of Object.keys(note)) {
+            if (KNOWN_NOTE_KEYS.has(key) || NOTE_RECALCULATED.includes(key) || UNSAFE_NOTE_KEYS.has(key)) continue
+            if (note[key] !== undefined) extra.add(key)
+        }
         for (const key of NOTE_KEY_ORDER) {
             if (key in note && /** @type {Record<string, unknown>} */ (note)[key] !== /** @type {Record<string, unknown>} */ (NOTE_DEFAULTS)[key]) {
                 used.add(key)
             }
         }
     }
-    return NOTE_KEY_ORDER.filter((key) => used.has(key))
+    return [...NOTE_KEY_ORDER.filter((key) => used.has(key)), ...[...extra].sort()]
 }
 
 /**
@@ -242,19 +250,26 @@ export function isCompactFormat(track) {
 }
 
 /**
- * A compact track decodes positionally: noteKeys[i] names notes[][i]. A header
- * carrying an unknown key (or reordering the known ones) therefore rewrites
- * note values onto the wrong properties — silently, with no decode error.
- * Only a header made of distinct known keys, in NOTE_KEY_ORDER, is trusted.
+ * A compact track decodes positionally: noteKeys[i] names notes[][i]. Known
+ * keys must therefore be unique and in NOTE_KEY_ORDER, or a slot would be
+ * written onto the wrong property. Unknown keys are safe: each value is read
+ * into the note under its own name and carried through as extra data.
  * @param {unknown} keys
  * @returns {boolean}
  */
 export function areValidNoteKeys(keys) {
     if (!Array.isArray(keys)) return false
-    if (new Set(keys).size !== keys.length) return false
-    const positions = keys.map((k) => NOTE_KEY_ORDER.indexOf(k))
-    if (positions.some((i) => i < 0)) return false
-    return positions.every((pos, i) => i === 0 || pos > positions[i - 1])
+    const seen = new Set()
+    let lastKnown = -1
+    for (const key of keys) {
+        if (typeof key !== 'string' || seen.has(key) || UNSAFE_NOTE_KEYS.has(key)) return false
+        seen.add(key)
+        const pos = NOTE_KEY_ORDER.indexOf(key)
+        if (pos < 0) continue
+        if (pos <= lastKnown) return false
+        lastKnown = pos
+    }
+    return true
 }
 
 /**

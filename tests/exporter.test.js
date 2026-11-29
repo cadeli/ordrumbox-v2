@@ -178,6 +178,24 @@ describe('Exporter', () => {
             const result = Exporter.export(pattern)
             expect(result.bpm).toBe(99)
         })
+
+        it('writes unknown note fields into the compact noteKeys header', () => {
+            const pattern = {
+                ...PATTERN_DEFAULTS,
+                tracks: [
+                    {
+                        ...TRACK_DEFAULTS,
+                        name: 'KICK',
+                        notes: [{ beat: 1, beatStep: 2, velocity: 0.5, lengthSteps: 4 }],
+                    },
+                ],
+            }
+            const file = Exporter.export(pattern)
+            const track = file.tracks[0]
+            const slot = track.noteKeys.indexOf('lengthSteps')
+            expect(slot).toBeGreaterThanOrEqual(0)
+            expect(track.notes[0][slot]).toBe(4)
+        })
     })
 })
 

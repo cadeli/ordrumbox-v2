@@ -1,0 +1,249 @@
+{
+  "id": "house",
+  "name": "House",
+  "description": "House, 1 measure: four-on-the-floor kick, snare and swung clap on 2 and 4, closed hats on 1, e and a, open hat on each &; 32nd snare roll on 4 and 16th cowbell every 3 to 8 passes.",
+  "tags": [
+    "house"
+  ],
+  "tracks": [
+    {
+      "name": "KICK",
+      "loopLength": 4,
+      "volume": 0.7,
+      "noteKeys": [
+        "velocity"
+      ],
+      "notes": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "SNARE",
+      "stepsPerBeat": 8,
+      "loopLength": 16,
+      "swingAmount": 0.2,
+      "pan": 0.3,
+      "reverbType": "room",
+      "reverbMix": 0.5,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step",
+        "pitch",
+        "cycle",
+        "cycleOffset"
+      ],
+      "notes": [
+        [
+          1,
+          1
+        ],
+        [
+          0.4,
+          3,
+          2,
+          4,
+          4
+        ],
+        [
+          0.4,
+          3,
+          6,
+          4,
+          16,
+          4
+        ],
+        [
+          0.4,
+          3,
+          5,
+          4,
+          8
+        ],
+        [
+          0.3,
+          3,
+          4,
+          4,
+          12
+        ]
+      ]
+    },
+    {
+      "name": "TOM",
+      "loopLength": 16,
+      "pan": 0.5,
+      "reverbType": "room",
+      "reverbMix": 0.25
+    },
+    {
+      "name": "CLAP",
+      "loopLength": 16,
+      "swingResolution": 2,
+      "swingAmount": 0.7,
+      "volume": 0.3,
+      "pan": -0.4,
+      "reverbType": "room",
+      "reverbMix": 0.25,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "cycle",
+        "cycleOffset"
+      ],
+      "notes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          4,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "COWBELL",
+      "loopLength": 4,
+      "swingAmount": 0.5,
+      "volume": 0.1,
+      "volumeLfo": {
+        "freq": 1,
+        "min": 0,
+        "max": 1,
+        "phase": 0,
+        "type": "triangle"
+      },
+      "transpose": -5,
+      "pan": 0.4,
+      "panLfo": {
+        "freq": 1,
+        "min": 0,
+        "max": 1,
+        "phase": 0,
+        "type": "triangle"
+      },
+      "reverbType": "room",
+      "reverbMix": 0.25,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step",
+        "pitch",
+        "cycle"
+      ],
+      "notes": [
+        [
+          1,
+          0,
+          2,
+          0,
+          3
+        ],
+        [
+          1,
+          3,
+          3,
+          -6,
+          4
+        ],
+        [
+          0.8,
+          0,
+          3,
+          0,
+          6
+        ],
+        [
+          0.8,
+          0,
+          1,
+          0,
+          3
+        ],
+        [
+          0.8,
+          0,
+          0,
+          0,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "CHH",
+      "loopLength": 4,
+      "swingAmount": 0.1,
+      "volume": 0.1,
+      "transpose": 2,
+      "pan": -0.3,
+      "noteKeys": [
+        "velocity",
+        "step"
+      ],
+      "notes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        []
+      ]
+    },
+    {
+      "name": "OHH",
+      "loopLength": 4,
+      "swingAmount": 0.3,
+      "volume": 0.5,
+      "volumeLfo": {
+        "freq": 1,
+        "min": 0.4,
+        "max": 0.8,
+        "phase": 0,
+        "type": "triangle"
+      },
+      "pan": -0.2,
+      "noteKeys": [
+        "velocity",
+        "step",
+        "pan"
+      ],
+      "notes": [
+        [
+          1,
+          2,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "CRASH",
+      "loopLength": 16,
+      "volume": 0.2,
+      "pan": 1,
+      "reverbType": "hall",
+      "reverbMix": 0.85,
+      "noteKeys": [
+        "velocity",
+        "cycle"
+      ],
+      "notes": [
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "id": "hip",
+  "name": "Hip-Hop",
+  "beatCount": 8,
+  "bpm": 110,
+  "description": "Hip-hop, 2 measures: kick on 1a, 2& and 3&, snare on 2 and 4 with a 4& 4a pickup at the end, swung 16th hats, open hat on each a, clap on 2e and around 4.",
+  "tags": [
+    "hiphop"
+  ],
+  "tracks": [
+    {
+      "name": "KICK",
+      "beatCount": 8,
+      "loopLength": 32,
+      "volume": 0.5,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step"
+      ],
+      "notes": [
+        [
+          0.6
+        ],
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          2
+        ],
+        [
+          0.6,
+          4
+        ],
+        [
+          1,
+          5,
+          2
+        ],
+        [
+          1,
+          6,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "SNARE",
+      "beatCount": 8,
+      "loopLength": 8,
+      "pan": 0.3,
+      "reverbType": "room",
+      "reverbMix": 0.5,
+      "noteKeys": [
+        "beat",
+        "step"
+      ],
+      "notes": [
+        [
+          1
+        ],
+        [
+          5
+        ],
+        [
+          7
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "TOM",
+      "beatCount": 8,
+      "loopLength": 32,
+      "pan": 0.5,
+      "reverbType": "room",
+      "reverbMix": 0.25,
+      "noteKeys": [
+        "beat",
+        "step",
+        "pitch",
+        "cycle"
+      ],
+      "notes": [
+        [
+          3,
+          1,
+          3,
+          8
+        ],
+        [
+          3,
+          3,
+          0,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "CLAP",
+      "beatCount": 8,
+      "loopLength": 8,
+      "pan": -0.4,
+      "reverbType": "room",
+      "reverbMix": 0.25,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step",
+        "cycle"
+      ],
+      "notes": [
+        [
+          1,
+          5
+        ],
+        [
+          0.6,
+          7
+        ],
+        [
+          0.8,
+          1,
+          1
+        ],
+        [
+          0.8,
+          3,
+          0,
+          6
+        ],
+        [
+          0.8,
+          3,
+          2,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "COWBELL",
+      "beatCount": 8,
+      "loopLength": 32,
+      "pan": 0.4,
+      "reverbType": "room",
+      "reverbMix": 0.25
+    },
+    {
+      "name": "CHH",
+      "beatCount": 8,
+      "loopLength": 4,
+      "swingAmount": 0.4,
+      "volume": 0.4,
+      "volumeLfo": {
+        "freq": 2,
+        "min": 0,
+        "max": 1,
+        "phase": 0,
+        "type": "triangle"
+      },
+      "pan": -0.3,
+      "noteKeys": [
+        "velocity",
+        "step"
+      ],
+      "notes": [
+        [
+          1
+        ],
+        [
+          0.1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "OHH",
+      "beatCount": 8,
+      "loopLength": 4,
+      "volume": 0.2,
+      "pan": -0.2,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step"
+      ],
+      "notes": [
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          0.1,
+          6,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "CRASH",
+      "beatCount": 8,
+      "loopLength": 32,
+      "pan": 1,
+      "reverbType": "hall",
+      "reverbMix": 0.85,
+      "noteKeys": [
+        "velocity",
+        "cycle"
+      ],
+      "notes": [
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ]
+}

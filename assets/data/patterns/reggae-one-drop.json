@@ -1,0 +1,116 @@
+{
+  "id": "reggae-one-drop",
+  "name": "Reggae One Drop",
+  "bpm": 76,
+  "description": "Reggae one drop, 1 measure: kick and cross-stick together on 3 only, nothing on 1, swung 8th hats accented on the &, open hat on 4& every 4 passes; snare fill on 4e, 4& and 4a every 8.",
+  "tags": [
+    "reggae"
+  ],
+  "tracks": [
+    {
+      "name": "KICK",
+      "loopLength": 16,
+      "noteKeys": [
+        "velocity",
+        "beat"
+      ],
+      "notes": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "RIMSHOT",
+      "loopLength": 16,
+      "pan": 0.3,
+      "reverbType": "room",
+      "reverbMix": 0.2,
+      "noteKeys": [
+        "velocity",
+        "beat"
+      ],
+      "notes": [
+        [
+          0.9,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "SNARE",
+      "loopLength": 16,
+      "reverbType": "room",
+      "reverbMix": 0.2,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step",
+        "cycle"
+      ],
+      "notes": [
+        [
+          0.4,
+          3,
+          1,
+          8
+        ],
+        [
+          0.6,
+          3,
+          2,
+          8
+        ],
+        [
+          0.8,
+          3,
+          3,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "CHH",
+      "loopLength": 4,
+      "swingAmount": 0.3,
+      "volume": 0.6,
+      "pan": -0.3,
+      "noteKeys": [
+        "velocity",
+        "step"
+      ],
+      "notes": [
+        [
+          0.4
+        ],
+        [
+          0.7,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "OHH",
+      "loopLength": 16,
+      "volume": 0.5,
+      "pan": -0.2,
+      "noteKeys": [
+        "velocity",
+        "beat",
+        "step",
+        "cycle",
+        "cycleOffset"
+      ],
+      "notes": [
+        [
+          0.6,
+          3,
+          2,
+          4,
+          3
+        ]
+      ]
+    }
+  ]
+}
