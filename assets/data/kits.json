@@ -1,156 +1,5 @@
 [
   {
-    "name": "real",
-    "info": "real kit",
-    "desc": "recorded by mweb in the studio",
-    "samples": [
-      {
-        "displayName": "KICK",
-        "key": "KICK",
-        "path": "real/kick.wav",
-        "peakDb": -3,
-        "rootMidi": 31,
-        "decay": 5000
-      },
-      {
-        "displayName": "SNARE",
-        "key": "SNARE",
-        "path": "real/snare.wav",
-        "peakDb": -3,
-        "rootMidi": 31,
-        "decay": 5000
-      },
-      {
-        "displayName": "TOM",
-        "key": "TOM",
-        "path": "real/tom.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "RIMSHOT",
-        "key": "RIMSHOT",
-        "path": "real/rim.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "COWBELL",
-        "key": "COWBELL",
-        "path": "real/cow.wav",
-        "peakDb": -3,
-        "rootMidi": 62,
-        "decay": 5000
-      },
-      {
-        "displayName": "CHH",
-        "key": "CHH",
-        "path": "real/chh.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "OHH",
-        "key": "OHH",
-        "path": "real/ohh.wav",
-        "peakDb": -3,
-        "rootMidi": 67,
-        "decay": 5000
-      },
-      {
-        "displayName": "CRASH",
-        "key": "CRASH",
-        "path": "real/crash.wav",
-        "peakDb": -3,
-        "rootMidi": 72,
-        "decay": 5000
-      },
-      {
-        "displayName": "CONGAS",
-        "key": "CONGAS",
-        "path": "real/congas.wav",
-        "peakDb": -3,
-        "rootMidi": 67,
-        "decay": 5000
-      },
-      {
-        "displayName": "LOW CONGAS",
-        "key": "LO_CONGAS",
-        "path": "real/low_congas.wav",
-        "peakDb": -3,
-        "rootMidi": 65,
-        "decay": 5000
-      },
-      {
-        "displayName": "BASS",
-        "key": "BASS",
-        "path": "real/bass-c2.wav",
-        "peakDb": -3,
-        "rootMidi": 36,
-        "decay": 5000
-      },
-      {
-        "displayName": "GUITAR",
-        "key": "GUITAR",
-        "path": "real/gtr-c4.wav",
-        "peakDb": -3,
-        "rootMidi": 60,
-        "decay": 5000
-      },
-      {
-        "displayName": "PIANO",
-        "key": "PIANO",
-        "path": "real/piano-c4.wav",
-        "peakDb": -3,
-        "rootMidi": 60,
-        "decay": 5000
-      },
-      {
-        "displayName": "SYNTH",
-        "key": "SYNTHLEAD",
-        "path": "real/synth-c3.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "BRASS",
-        "key": "BRASS",
-        "path": "real/brass-c4.wav",
-        "peakDb": -3,
-        "rootMidi": 60,
-        "decay": 5000
-      },
-      {
-        "displayName": "STRINGS",
-        "key": "STRINGS",
-        "path": "real/string-c3.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "ORGAN",
-        "key": "ORGAN",
-        "path": "real/organ-c3.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "TAMBOURINE",
-        "key": "TAMBOURINE",
-        "path": "real/tambourine.wav",
-        "peakDb": -3,
-        "rootMidi": 67,
-        "decay": 5000
-      }
-    ]
-  },
-  {
     "name": "matt",
     "info": "@9mattyeux kit",
     "desc": "recorded by mweb using 70' Soundcraft table and NEVE 1073",
@@ -212,14 +61,6 @@
         "decay": 5000
       },
       {
-        "displayName": "CRASH",
-        "key": "CRASH",
-        "path": "matt/CRASH.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
         "displayName": "SNARE",
         "key": "SNARE",
         "path": "matt/SNARE.wav",
@@ -234,13 +75,29 @@
         "peakDb": -3,
         "rootMidi": 40,
         "decay": 5000
+      },
+      {
+        "displayName": "BASS",
+        "key": "BASS",
+        "path": "matt/bass_c2.wav",
+        "peakDb": -3,
+        "rootMidi": 36,
+        "decay": 5000
+      },
+      {
+        "displayName": "GUITAR",
+        "key": "GUITAR",
+        "path": "matt/gtr_c3.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000
       }
     ]
   },
   {
     "name": "electro",
     "info": "electro kit",
-    "desc": "by mweb: layered classic electro drums, acid bass, acid synth and Rhodes",
+    "desc": "rendered by the orDrumbox synth: electro drums, rototoms, acid bass, acid synth and Rhodes",
     "samples": [
       {
         "displayName": "CHH",
@@ -307,6 +164,22 @@
         "decay": 5000
       },
       {
+        "displayName": "LO ROTOTOM",
+        "key": "LO_TOM",
+        "path": "electro/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 55,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI ROTOTOM",
+        "key": "HI_TOM",
+        "path": "electro/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 65,
+        "decay": 5000
+      },
+      {
         "displayName": "ACID BASS",
         "key": "BASS",
         "path": "electro/acid-bass-c2.wav",
@@ -328,156 +201,6 @@
         "path": "electro/rhodes-c4.wav",
         "peakDb": -3,
         "rootMidi": 60,
-        "decay": 5000
-      }
-    ]
-  },
-  {
-    "name": "open",
-    "info": "layered kit",
-    "desc": "Layered acoustic drums with rimshot, side stick and clap",
-    "samples": [
-      {
-        "displayName": "CHH",
-        "key": "CHH",
-        "path": "open/CHH.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "CLAP",
-        "key": "CLAP",
-        "path": "open/CLAP.wav",
-        "peakDb": -3,
-        "rootMidi": 43,
-        "decay": 5000
-      },
-      {
-        "displayName": "CRASH",
-        "key": "CRASH",
-        "path": "open/CRASH.wav",
-        "peakDb": -3,
-        "rootMidi": 55,
-        "decay": 5000
-      },
-      {
-        "displayName": "KICK",
-        "key": "KICK",
-        "path": "open/KICK.wav",
-        "peakDb": -3,
-        "rootMidi": 31,
-        "decay": 5000
-      },
-      {
-        "displayName": "OHH",
-        "key": "OHH",
-        "path": "open/OHH.wav",
-        "peakDb": -3,
-        "rootMidi": 55,
-        "decay": 5000
-      },
-      {
-        "displayName": "RIMSHOT",
-        "key": "RIMSHOT",
-        "path": "open/RIMSHOT.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "SIDE STICK",
-        "key": "PERC",
-        "path": "open/SIDE.wav",
-        "peakDb": -3,
-        "rootMidi": 55,
-        "decay": 5000
-      },
-      {
-        "displayName": "SNARE",
-        "key": "SNARE",
-        "path": "open/SNARE.wav",
-        "peakDb": -3,
-        "rootMidi": 55,
-        "decay": 5000
-      },
-      {
-        "displayName": "TOM",
-        "key": "TOM",
-        "path": "open/TOM.wav",
-        "peakDb": -3,
-        "rootMidi": 43,
-        "decay": 5000
-      }
-    ]
-  },
-  {
-    "name": "ropen",
-    "info": "layered kit with ride",
-    "desc": "Layered acoustic drums with ride and two crashes",
-    "samples": [
-      {
-        "displayName": "CHH",
-        "key": "CHH",
-        "path": "ropen/CHH.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "SHORT CRASH",
-        "key": "CYM",
-        "path": "ropen/CRASH2.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "CRASH",
-        "key": "CRASH",
-        "path": "ropen/CRASH.wav",
-        "peakDb": -3,
-        "rootMidi": 72,
-        "decay": 5000
-      },
-      {
-        "displayName": "KICK",
-        "key": "KICK",
-        "path": "ropen/KICK.wav",
-        "peakDb": -3,
-        "rootMidi": 31,
-        "decay": 5000
-      },
-      {
-        "displayName": "OHH",
-        "key": "OHH",
-        "path": "ropen/OHH.wav",
-        "peakDb": -3,
-        "rootMidi": 67,
-        "decay": 5000
-      },
-      {
-        "displayName": "RIDE",
-        "key": "RIDE",
-        "path": "ropen/RIDE.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "SNARE",
-        "key": "SNARE",
-        "path": "ropen/SNARE.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "TOM",
-        "key": "TOM",
-        "path": "ropen/TOM.wav",
-        "peakDb": -3,
-        "rootMidi": 50,
         "decay": 5000
       }
     ]
@@ -651,14 +374,14 @@
   {
     "name": "8bits",
     "info": "ordrumbox kit",
-    "desc": "Just for fun, generated with 8-bits tools",
+    "desc": "8-bit sounds rendered from the orDrumbox synth (chiptune presets), to compare with the 8bits kit",
     "samples": [
       {
         "displayName": "KICK",
         "key": "KICK",
         "path": "8bits/kick.wav",
         "peakDb": -3,
-        "rootMidi": 55,
+        "rootMidi": 48,
         "decay": 5000
       },
       {
@@ -666,7 +389,7 @@
         "key": "SNARE",
         "path": "8bits/snare.wav",
         "peakDb": -3,
-        "rootMidi": 36,
+        "rootMidi": 48,
         "decay": 5000
       },
       {
@@ -690,7 +413,7 @@
         "key": "COWBELL",
         "path": "8bits/cow.wav",
         "peakDb": -3,
-        "rootMidi": 67,
+        "rootMidi": 48,
         "decay": 5000
       },
       {
@@ -715,6 +438,54 @@
         "path": "8bits/crash.wav",
         "peakDb": -3,
         "rootMidi": 48,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHIP BASS",
+        "key": "BASS",
+        "path": "8bits/bass-c3.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHIP LEAD",
+        "key": "SYNTHLEAD",
+        "path": "8bits/lead-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHIP KEYS",
+        "key": "PIANO",
+        "path": "8bits/keys-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      },
+      {
+        "displayName": "PULSE BRASS",
+        "key": "BRASS",
+        "path": "8bits/brass-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      },
+      {
+        "displayName": "PULSE ORGAN",
+        "key": "ORGAN",
+        "path": "8bits/pulse-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHIP PAD",
+        "key": "SYNTHPAD",
+        "path": "8bits/pad-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
         "decay": 5000
       }
     ]
@@ -799,85 +570,14 @@
     ]
   },
   {
-    "name": "vintage",
-    "info": "ordrumbox kit",
-    "desc": "vintage drums and percussions",
+    "name": "punch_synth",
+    "info": "punchy-like kit",
+    "desc": "rendered from the synth presets PUNCH_* (ordrumbox-probe preset --wav), in the manner of the punchy kit",
     "samples": [
       {
         "displayName": "KICK",
         "key": "KICK",
-        "path": "vintage/kick.wav",
-        "peakDb": -3,
-        "rootMidi": 31,
-        "decay": 5000
-      },
-      {
-        "displayName": "SNARE",
-        "key": "SNARE",
-        "path": "vintage/snare.wav",
-        "peakDb": -3,
-        "rootMidi": 67,
-        "decay": 5000
-      },
-      {
-        "displayName": "TOM",
-        "key": "TOM",
-        "path": "vintage/tom.wav",
-        "peakDb": -3,
-        "rootMidi": 60,
-        "decay": 5000
-      },
-      {
-        "displayName": "CLAP",
-        "key": "CLAP",
-        "path": "vintage/clap.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "COWBELL",
-        "key": "COWBELL",
-        "path": "vintage/cow.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "CHH",
-        "key": "CHH",
-        "path": "vintage/chh.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "OHH",
-        "key": "OHH",
-        "path": "vintage/ohh.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      },
-      {
-        "displayName": "CRASH",
-        "key": "CRASH",
-        "path": "vintage/crash.wav",
-        "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
-      }
-    ]
-  },
-  {
-    "name": "punchy",
-    "info": "ordrumbox kit",
-    "desc": "Punchy drums and percussions",
-    "samples": [
-      {
-        "displayName": "KICK",
-        "key": "KICK",
-        "path": "punchy/kick.wav",
+        "path": "punch_synth/kick.wav",
         "peakDb": -3,
         "rootMidi": 35,
         "decay": 5000
@@ -885,7 +585,7 @@
       {
         "displayName": "SNARE",
         "key": "SNARE",
-        "path": "punchy/snare.wav",
+        "path": "punch_synth/snare.wav",
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000
@@ -893,7 +593,7 @@
       {
         "displayName": "TOM",
         "key": "TOM",
-        "path": "punchy/tom.wav",
+        "path": "punch_synth/tom.wav",
         "peakDb": -3,
         "rootMidi": 60,
         "decay": 5000
@@ -901,7 +601,7 @@
       {
         "displayName": "CLAP",
         "key": "CLAP",
-        "path": "punchy/clap.wav",
+        "path": "punch_synth/clap.wav",
         "peakDb": -3,
         "rootMidi": 31,
         "decay": 5000
@@ -909,7 +609,7 @@
       {
         "displayName": "HIT",
         "key": "HIT",
-        "path": "punchy/hit.wav",
+        "path": "punch_synth/hit.wav",
         "peakDb": -3,
         "rootMidi": 36,
         "decay": 5000
@@ -917,7 +617,7 @@
       {
         "displayName": "CHH",
         "key": "CHH",
-        "path": "punchy/chh.wav",
+        "path": "punch_synth/chh.wav",
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000
@@ -925,7 +625,7 @@
       {
         "displayName": "OHH",
         "key": "OHH",
-        "path": "punchy/ohh.wav",
+        "path": "punch_synth/ohh.wav",
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000
@@ -933,9 +633,917 @@
       {
         "displayName": "CHOKED CRASH",
         "key": "CRASH",
-        "path": "punchy/crash.wav",
+        "path": "punch_synth/crash.wav",
         "peakDb": -3,
         "rootMidi": 48,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "808_like",
+    "info": "808-like kit",
+    "desc": "rendered from the synth presets TR808_* (ordrumbox-probe preset --wav), in the manner of a TR-808",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "808_like/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 31,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "808_like/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "808_like/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "808_like/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "808_like/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "808_like/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "808_like/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIDE",
+        "key": "RIDE",
+        "path": "808_like/ride.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "808_like/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 40,
+        "decay": 5000
+      },
+      {
+        "displayName": "TOM",
+        "key": "TOM",
+        "path": "808_like/tom.wav",
+        "peakDb": -3,
+        "rootMidi": 47,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "808_like/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 52,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_CONGAS",
+        "key": "LO_CONGAS",
+        "path": "808_like/lo_congas.wav",
+        "peakDb": -3,
+        "rootMidi": 57,
+        "decay": 5000
+      },
+      {
+        "displayName": "CONGAS",
+        "key": "CONGAS",
+        "path": "808_like/congas.wav",
+        "peakDb": -3,
+        "rootMidi": 64,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_CONGAS",
+        "key": "HI_CONGAS",
+        "path": "808_like/hi_congas.wav",
+        "peakDb": -3,
+        "rootMidi": 69,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAVES",
+        "key": "CLAVES",
+        "path": "808_like/claves.wav",
+        "peakDb": -3,
+        "rootMidi": 99,
+        "decay": 5000
+      },
+      {
+        "displayName": "MARACAS",
+        "key": "MARACAS",
+        "path": "808_like/maracas.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "COWBELL",
+        "key": "COWBELL",
+        "path": "808_like/cowbell.wav",
+        "peakDb": -3,
+        "rootMidi": 73,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "909_like",
+    "info": "909-like kit",
+    "desc": "rendered from the synth presets TR909_* (ordrumbox-probe preset --wav), in the manner of a TR-909",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "909_like/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 33,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "909_like/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "909_like/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "909_like/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "909_like/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "909_like/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "909_like/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIDE",
+        "key": "RIDE",
+        "path": "909_like/ride.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "909_like/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 42,
+        "decay": 5000
+      },
+      {
+        "displayName": "TOM",
+        "key": "TOM",
+        "path": "909_like/tom.wav",
+        "peakDb": -3,
+        "rootMidi": 49,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "909_like/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 54,
+        "decay": 5000
+      },
+      {
+        "displayName": "CONGAS",
+        "key": "CONGAS",
+        "path": "909_like/congas.wav",
+        "peakDb": -3,
+        "rootMidi": 65,
+        "decay": 5000
+      },
+      {
+        "displayName": "SHAKER",
+        "key": "SHAKER",
+        "path": "909_like/shaker.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "TAMBOURINE",
+        "key": "TAMBOURINE",
+        "path": "909_like/tambourine.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "latin_perc",
+    "info": "latin percussion",
+    "desc": "rendered from the synth presets LAT_* (ordrumbox-probe preset --wav): bongos, congas, timbales, wood blocks, and the small percussion",
+    "samples": [
+      {
+        "displayName": "HI_BONGOS",
+        "key": "HI_BONGOS",
+        "path": "latin_perc/hi_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 71,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_BONGOS",
+        "key": "LO_BONGOS",
+        "path": "latin_perc/lo_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 64,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHI_CONGAS",
+        "key": "OHI_CONGAS",
+        "path": "latin_perc/ohi_congas.wav",
+        "peakDb": -3,
+        "rootMidi": 66,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_CONGAS",
+        "key": "HI_CONGAS",
+        "path": "latin_perc/hi_congas.wav",
+        "peakDb": -3,
+        "rootMidi": 66,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_CONGAS",
+        "key": "LO_CONGAS",
+        "path": "latin_perc/lo_congas.wav",
+        "peakDb": -3,
+        "rootMidi": 59,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TIMBAL",
+        "key": "HI_TIMBAL",
+        "path": "latin_perc/hi_timbal.wav",
+        "peakDb": -3,
+        "rootMidi": 68,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TIMBAL",
+        "key": "LO_TIMBAL",
+        "path": "latin_perc/lo_timbal.wav",
+        "peakDb": -3,
+        "rootMidi": 63,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_WOODBLOCK",
+        "key": "HI_WOODBLOCK",
+        "path": "latin_perc/hi_woodblock.wav",
+        "peakDb": -3,
+        "rootMidi": 88,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_WOODBLOCK",
+        "key": "LO_WOODBLOCK",
+        "path": "latin_perc/lo_woodblock.wav",
+        "peakDb": -3,
+        "rootMidi": 81,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAVES",
+        "key": "CLAVES",
+        "path": "latin_perc/claves.wav",
+        "peakDb": -3,
+        "rootMidi": 99,
+        "decay": 5000
+      },
+      {
+        "displayName": "COWBELL",
+        "key": "COWBELL",
+        "path": "latin_perc/cowbell.wav",
+        "peakDb": -3,
+        "rootMidi": 80,
+        "decay": 5000
+      },
+      {
+        "displayName": "TRIANGLE",
+        "key": "TRIANGLE",
+        "path": "latin_perc/triangle.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "MARACAS",
+        "key": "MARACAS",
+        "path": "latin_perc/maracas.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CABA",
+        "key": "CABA",
+        "path": "latin_perc/caba.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "GUIRO",
+        "key": "GUIRO",
+        "path": "latin_perc/guiro.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CASTENET",
+        "key": "CASTENET",
+        "path": "latin_perc/castenet.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CUICA",
+        "key": "CUICA",
+        "path": "latin_perc/cuica.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "WHISTLE",
+        "key": "WHISTLE",
+        "path": "latin_perc/whistle.wav",
+        "peakDb": -3,
+        "rootMidi": 98,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "606_like",
+    "info": "606-like kit",
+    "desc": "rendered from the synth presets TR606_* (ordrumbox-probe preset --wav), in the manner of a TR-606: dry and bright",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "606_like/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 35,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "606_like/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "606_like/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "606_like/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "606_like/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "606_like/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 45,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "606_like/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 51,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "cr78_like",
+    "info": "CR-78-like kit",
+    "desc": "rendered from the synth presets CR78_* (ordrumbox-probe preset --wav), in the manner of a CR-78: soft and round",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "cr78_like/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 36,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "cr78_like/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "cr78_like/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "cr78_like/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "cr78_like/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "TAMBOURINE",
+        "key": "TAMBOURINE",
+        "path": "cr78_like/tambourine.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "GUIRO",
+        "key": "GUIRO",
+        "path": "cr78_like/guiro.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "MARACAS",
+        "key": "MARACAS",
+        "path": "cr78_like/maracas.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAVES",
+        "key": "CLAVES",
+        "path": "cr78_like/claves.wav",
+        "peakDb": -3,
+        "rootMidi": 98,
+        "decay": 5000
+      },
+      {
+        "displayName": "COWBELL",
+        "key": "COWBELL",
+        "path": "cr78_like/cowbell.wav",
+        "peakDb": -3,
+        "rootMidi": 79,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_BONGOS",
+        "key": "HI_BONGOS",
+        "path": "cr78_like/hi_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 71,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_BONGOS",
+        "key": "LO_BONGOS",
+        "path": "cr78_like/lo_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 65,
+        "decay": 5000
+      },
+      {
+        "displayName": "CONGAS",
+        "key": "CONGAS",
+        "path": "cr78_like/congas.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "simmons_like",
+    "info": "Simmons-like kit",
+    "desc": "rendered from the synth presets SDS_* (ordrumbox-probe preset --wav), in the manner of the 1980s electronic drums: toms that sweep down",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "simmons_like/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 33,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "simmons_like/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "simmons_like/lo_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "MTOM",
+        "key": "MTOM",
+        "path": "simmons_like/mtom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "TOM",
+        "key": "TOM",
+        "path": "simmons_like/tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "simmons_like/hi_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "trap_808",
+    "info": "trap kit",
+    "desc": "rendered from the synth presets TRAP_* (ordrumbox-probe preset --wav): a dry kick, a long 808 bass in E to play notes with, tight snare, clap and hats",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "trap_808/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 35,
+        "decay": 5000
+      },
+      {
+        "displayName": "BASS",
+        "key": "BASS",
+        "path": "trap_808/bass.wav",
+        "peakDb": -3,
+        "rootMidi": 28,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "trap_808/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "trap_808/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "trap_808/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "trap_808/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "trap_808/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "minimal",
+    "info": "minimal kit",
+    "desc": "rendered from the synth presets MIN_* (ordrumbox-probe preset --wav): clicks, ticks and short sounds",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "minimal/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 31,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "minimal/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "minimal/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "minimal/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "minimal/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "minimal/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "PERC",
+        "key": "PERC",
+        "path": "minimal/perc.wav",
+        "peakDb": -3,
+        "rootMidi": 83,
+        "decay": 5000
+      },
+      {
+        "displayName": "HIT",
+        "key": "HIT",
+        "path": "minimal/hit.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "SHAKER",
+        "key": "SHAKER",
+        "path": "minimal/shaker.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "vintage60",
+    "info": "1960s rhythm-box kit",
+    "desc": "rendered from the synth presets SR601_* (ordrumbox-probe preset --wav), in the manner of the early 1960s rhythm boxes (Seeburg Select-A-Rhythm, Wurlitzer Sideman): ringing damped tones and soft, muffled noise, with an organ bass, a combo-organ lead and a drawbar-organ pad",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "vintage60/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 35,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "vintage60/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "vintage60/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "vintage60/rimshot.wav",
+        "peakDb": -3,
+        "rootMidi": 92,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "vintage60/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "vintage60/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIDE",
+        "key": "RIDE",
+        "path": "vintage60/ride.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "vintage60/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "vintage60/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 46,
+        "decay": 5000
+      },
+      {
+        "displayName": "TOM",
+        "key": "TOM",
+        "path": "vintage60/tom.wav",
+        "peakDb": -3,
+        "rootMidi": 52,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "vintage60/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 57,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_BONGOS",
+        "key": "HI_BONGOS",
+        "path": "vintage60/hi_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 68,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_BONGOS",
+        "key": "LO_BONGOS",
+        "path": "vintage60/lo_bongos.wav",
+        "peakDb": -3,
+        "rootMidi": 61,
+        "decay": 5000
+      },
+      {
+        "displayName": "CONGAS",
+        "key": "CONGAS",
+        "path": "vintage60/congas.wav",
+        "peakDb": -3,
+        "rootMidi": 55,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAVES",
+        "key": "CLAVES",
+        "path": "vintage60/claves.wav",
+        "peakDb": -3,
+        "rootMidi": 99,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_WOODBLOCK",
+        "key": "HI_WOODBLOCK",
+        "path": "vintage60/woodblock.wav",
+        "peakDb": -3,
+        "rootMidi": 82,
+        "decay": 5000
+      },
+      {
+        "displayName": "MARACAS",
+        "key": "MARACAS",
+        "path": "vintage60/maracas.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "TAMBOURINE",
+        "key": "TAMBOURINE",
+        "path": "vintage60/tambourine.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "COWBELL",
+        "key": "COWBELL",
+        "path": "vintage60/cowbell.wav",
+        "peakDb": -3,
+        "rootMidi": 73,
+        "decay": 5000
+      },
+      {
+        "displayName": "BASS",
+        "key": "BASS",
+        "path": "vintage60/bass-c3.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000
+      },
+      {
+        "displayName": "SYNTHLEAD",
+        "key": "SYNTHLEAD",
+        "path": "vintage60/lead-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000
+      },
+      {
+        "displayName": "SYNTHPAD",
+        "key": "SYNTHPAD",
+        "path": "vintage60/pad-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
         "decay": 5000
       }
     ]
