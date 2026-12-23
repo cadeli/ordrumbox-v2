@@ -68,7 +68,7 @@ test.describe('Song playback mode follows the visible view', () => {
         const m = await mode(page)
         expect(m.view).toBe('song')
         expect(m.songMode).toBe(true)
-        expect(m.tempo).toBe(120) // the arrangement's bpm, not a pattern's
+        expect(m.tempo).toBe(100) // the arrangement's bpm, not a pattern's
 
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.toggleStartStop?.())
     })

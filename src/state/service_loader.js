@@ -18,6 +18,7 @@
  * @typedef {import('../logic/services/pattern_auto_gen.js').PatternAutoGen} PatternAutoGenService
  * @typedef {import('../logic/services/drumkit_service.js').DrumkitService} DrumkitServiceService
  * @typedef {import('../logic/services/song_service.js').SongService} SongServiceService
+ * @typedef {import('../logic/services/demo_service.js').DemoService} DemoServiceService
  */
 
 export class ServiceRegistry {
@@ -38,6 +39,7 @@ export class ServiceRegistry {
         patternAutoGen: null,
         drumkitService: null,
         songService: null,
+        demoService: null,
     }
 
     // Declared for TypeScript consumers (Object.assign is not modelled by tsc).
@@ -73,6 +75,8 @@ export class ServiceRegistry {
     drumkitService
     /** @type {SongServiceService|null} */
     songService
+    /** @type {DemoServiceService|null} */
+    demoService
 
     constructor() {
         Object.assign(this, ServiceRegistry.DEFAULTS)
@@ -222,13 +226,15 @@ export async function initServices() {
     services.seq = new Sequencer({ serviceRegistry: services })
     services.flatNotes = flatNotesService
 
-    const [{ PatternAutoGen }, { DrumkitService }, { SongService }] = await Promise.all([
+    const [{ PatternAutoGen }, { DrumkitService }, { SongService }, { DemoService }] = await Promise.all([
         import('../logic/services/pattern_auto_gen.js'),
         import('../logic/services/drumkit_service.js'),
         import('../logic/services/song_service.js'),
+        import('../logic/services/demo_service.js'),
     ])
     services.patternAutoGen = new PatternAutoGen(services)
     services.drumkitService = new DrumkitService(services)
     services.songService = new SongService(services)
+    services.demoService = new DemoService(services)
     return services
 }

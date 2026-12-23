@@ -32,7 +32,7 @@ test.describe('Song arrangement grid', () => {
             return { id: s.id, bpm: s.bpm, clips: s.clips.length }
         })
         expect(song.id).toBe('demo')
-        expect(song.bpm).toBe(120)
+        expect(song.bpm).toBe(100)
         expect(song.clips).toBeGreaterThan(0)
     })
 
@@ -186,24 +186,24 @@ test.describe('Song arrangement context menus', () => {
     test('on a clip: Next repeats the pattern right after it', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        // the demo arrangement's smrock clip: one measure long, on measure 4 (index 3)
-        await page.locator('.sa-clip[data-pattern="smrock"][data-start-measure="3"]').click({ button: 'right' })
+        // the demo arrangement's intro: four measures long, on measure 1 (index 0)
+        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu')).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Next' }).click()
 
         await expect.poll(() => clips(page)).toBe(before + 1)
         // so Next lands right after it, on measure 5
-        expect(await clipsWhere(page, "c.pattern === 'smrock' && c.startMeasure === 4")).toBe(1)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-intro' && c.startMeasure === 4")).toBe(1)
     })
 
     test('on a clip: Delete removes just that clip', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="funkfill"][data-start-measure="38"]').click({ button: 'right' })
+        await page.locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]').click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Delete' }).click()
 
         await expect.poll(() => clips(page)).toBe(before - 1)
-        expect(await clipsWhere(page, "c.pattern === 'funkfill' && c.startMeasure === 38")).toBe(0)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-break' && c.startMeasure === 36")).toBe(0)
     })
 
     // The loop is both the grid width and what playback loops over, so it
@@ -230,12 +230,12 @@ test.describe('Song arrangement context menus', () => {
         const before = await clips(page)
         // a pattern that already has clips, so this adds a second placement
         // rather than the row's first
-        await page.locator('.sa-row-name[data-pattern="cmpbeat"]').click({ button: 'right' })
+        await page.locator('.sa-row-name[data-pattern="funk-song-break"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Add at measure 1' })).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Add at measure 1' }).click()
 
         await expect.poll(() => clips(page)).toBe(before + 1)
-        expect(await clipsWhere(page, "c.pattern === 'cmpbeat' && c.startMeasure === 0")).toBe(1)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-break' && c.startMeasure === 0")).toBe(1)
     })
 
     // The name column is frozen: no measure sits under the pointer there, so the
@@ -248,11 +248,11 @@ test.describe('Song arrangement context menus', () => {
             },
             4 * MEASURE_TICKS + 10,
         )
-        await page.locator('.sa-row-name[data-pattern="funk"]').click({ button: 'right' })
+        await page.locator('.sa-row-name[data-pattern="funk-song-break"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Add at measure 5' })).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Add at measure 5' }).click()
 
-        expect(await clipsWhere(page, "c.pattern === 'funk' && c.startMeasure === 4")).toBe(1)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-break' && c.startMeasure === 4")).toBe(1)
     })
 
     // Same pattern => same length wherever it is placed, and adding must not
@@ -265,19 +265,19 @@ test.describe('Song arrangement context menus', () => {
                 (p) => window.__e2e.appState.songs[0].clips.find((c) => c.pattern === p)?.measureCount ?? null,
                 id,
             )
-        const reference = await measuresOf(page, 'cmpbeat')
+        const reference = await measuresOf(page, 'funk-song-break')
 
-        await page.locator('.sa-row-name[data-pattern="cmpbeat"]').click({ button: 'right' })
+        await page.locator('.sa-row-name[data-pattern="funk-song-break"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Add at measure' })).toBeVisible()
         await expect(page.locator('.cm-menu-item', { hasText: 'Delete row' })).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Add at measure 1' }).click()
 
         await expect.poll(() => clips(page)).toBe(before + 1)
-        expect(await measuresOf(page, 'cmpbeat')).toBe(reference)
+        expect(await measuresOf(page, 'funk-song-break')).toBe(reference)
 
         // and the removal entry still removes every clip of that pattern
-        const ofPattern = await clipsWhere(page, "c.pattern === 'cmpbeat'")
-        await page.locator('.sa-row-name[data-pattern="cmpbeat"]').click({ button: 'right' })
+        const ofPattern = await clipsWhere(page, "c.pattern === 'funk-song-break'")
+        await page.locator('.sa-row-name[data-pattern="funk-song-break"]').click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Delete row' }).click()
         await expect.poll(() => clips(page)).toBe(before + 1 - ofPattern)
     })
@@ -285,16 +285,16 @@ test.describe('Song arrangement context menus', () => {
     test('on a pattern name: Delete row removes every clip of that pattern', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        const ofPattern = await clipsWhere(page, "c.pattern === 'cmpbeat'")
+        const ofPattern = await clipsWhere(page, "c.pattern === 'funk-song-break'")
 
-        await page.locator('.sa-row-name[data-pattern="cmpbeat"]').click({ button: 'right' })
+        await page.locator('.sa-row-name[data-pattern="funk-song-break"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Delete row' })).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Delete row' }).click()
 
         await expect.poll(() => clips(page)).toBe(before - ofPattern)
-        expect(await clipsWhere(page, "c.pattern === 'cmpbeat'")).toBe(0)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-break'")).toBe(0)
         // the row itself disappears once it holds no clip
-        await expect(page.locator('.sa-row-name[data-pattern="cmpbeat"]')).toHaveCount(0)
+        await expect(page.locator('.sa-row-name[data-pattern="funk-song-break"]')).toHaveCount(0)
     })
 
     test('on an empty cell: Add here places the row pattern at that measure', async ({ page }) => {
@@ -302,10 +302,10 @@ test.describe('Song arrangement context menus', () => {
         const before = await clips(page)
         const body = await page.locator('.sa-body').boundingBox()
 
-        // row of `funk` (index 5), measure cell 1 — empty, funk starts at measure 3
+        // row of the break (index 3), measure cell 1 — empty, the break starts at measure 36
         await page.mouse.click(
             body.x + 1 * MEASURE_WIDTH + MEASURE_WIDTH / 2,
-            body.y + 5 * ROW_HEIGHT + ROW_HEIGHT / 2,
+            body.y + 3 * ROW_HEIGHT + ROW_HEIGHT / 2,
             {
                 button: 'right',
             },
@@ -315,12 +315,12 @@ test.describe('Song arrangement context menus', () => {
 
         await expect.poll(() => clips(page)).toBe(before + 1)
         // cell 1 is measure 2 displayed, i.e. index 1
-        expect(await clipsWhere(page, "c.pattern === 'funk' && c.startMeasure === 1")).toBe(1)
+        expect(await clipsWhere(page, "c.pattern === 'funk-song-break' && c.startMeasure === 1")).toBe(1)
     })
 
     test('clicking a filled cell offers the clip menu, not Add here', async ({ page }) => {
         await openSongView(page)
-        await page.locator('.sa-clip[data-pattern="smrock"][data-start-measure="3"]').click({ button: 'right' })
+        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Add here' })).toHaveCount(0)
         await expect(page.locator('.cm-menu-item', { hasText: 'Delete' })).toBeVisible()
     })
@@ -328,7 +328,7 @@ test.describe('Song arrangement context menus', () => {
     test('Escape closes the menu without changing anything', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="smrock"][data-start-measure="3"]').click({ button: 'right' })
+        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
         await expect(page.locator('.cm-menu')).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(page.locator('.cm-menu')).toHaveCount(0)
@@ -338,7 +338,7 @@ test.describe('Song arrangement context menus', () => {
     test('arrangement edits are undoable', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="funkfill"][data-start-measure="38"]').click({ button: 'right' })
+        await page.locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]').click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Delete' }).click()
         await expect.poll(() => clips(page)).toBe(before - 1)
 
@@ -436,7 +436,7 @@ test.describe('Song arrangement cursor', () => {
     // stray selection cannot re-aim playback.
     test('a click on a clip leaves the cursor alone', async ({ page }) => {
         await openSongView(page)
-        await page.locator('.sa-clip[data-pattern="smrock"][data-start-measure="3"]').click()
+        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click()
         expect(await page.evaluate(() => window.__e2e.serviceRegistry.seq.songCursorMeasure)).toBe(0)
         expect(await px(page)).toBe(0)
     })
@@ -516,7 +516,7 @@ test.describe('Song pattern list context menu', () => {
         page.evaluate((p) => window.__e2e.appState.songs[0].clips.filter((c) => c.pattern === p).length, id)
 
     /** A library pattern the demo arrangement never places. */
-    const UNUSED = 'hard'
+    const UNUSED = 'techno'
 
     test('on a library pattern: Add at measure places it in the arrangement', async ({ page }) => {
         await openSongView(page)
@@ -543,7 +543,8 @@ test.describe('Song pattern list context menu', () => {
         await page.locator('.cm-menu-item', { hasText: 'Add at measure 4' }).click()
         expect(
             await page.evaluate(
-                () => window.__e2e.appState.songs[0].clips.filter((c) => c.pattern === 'hard')[0]?.startMeasure,
+                (id) => window.__e2e.appState.songs[0].clips.find((c) => c.pattern === id)?.startMeasure,
+                UNUSED,
             ),
         ).toBe(3)
     })
@@ -551,11 +552,11 @@ test.describe('Song pattern list context menu', () => {
     // A pattern already in the arrangement gets a second placement, not a no-op.
     test('works for a pattern the arrangement already uses', async ({ page }) => {
         await openSongView(page)
-        const before = await clipsOf(page, 'funk')
-        await page.locator('.sg-item[data-pattern="funk"]').click({ button: 'right' })
+        const before = await clipsOf(page, 'funk-song-verse')
+        await page.locator('.sg-item[data-pattern="funk-song-verse"]').click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Add at measure 1' }).click()
 
-        await expect.poll(() => clipsOf(page, 'funk')).toBe(before + 1)
+        await expect.poll(() => clipsOf(page, 'funk-song-verse')).toBe(before + 1)
     })
 
     test('every library entry can be added', async ({ page }) => {

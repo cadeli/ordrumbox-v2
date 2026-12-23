@@ -51,6 +51,9 @@ export default class ResourcesLoader {
     static get SONG_URL() {
         return 'assets/data/library.json'
     }
+    static get DEMOS_PATH() {
+        return 'assets/data/demos/'
+    }
     static get GENERATED_SOUNDS_URL() {
         return 'assets/data/synth_presets.json'
     }
@@ -186,7 +189,11 @@ export default class ResourcesLoader {
         const gen = ++this.#loadGeneration
         let jsonDrumkits = await getCachedDrumkits()
         if (!jsonDrumkits) {
-            jsonDrumkits = kitsFromFile(await this.loadJsonResource(file))
+            const shipped = kitsFromFile(await this.loadJsonResource(file))
+            const shippedNames = new Set(shipped.map((kit) => kit.name))
+            // an outdated list may hold kits the user imported: keep those
+            const previous = Object.values((await getCachedDrumkits({ anyRevision: true })) ?? {})
+            jsonDrumkits = [...shipped, ...previous.filter((kit) => !shippedNames.has(kit.name))]
             await cacheDrumkits(jsonDrumkits)
         } else {
             logger.debug('ResourcesLoader', 'Drumkit list loaded from IDB cache')

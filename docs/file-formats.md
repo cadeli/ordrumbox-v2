@@ -19,6 +19,10 @@ The patterns and arrangements the app starts with. The MCP server reads and writ
 
 A bare array of patterns is accepted too.
 
+### Demos (`assets/data/demos/`)
+
+One library file per style, the same files as in the Rust app. They are not read at startup: **Demos** in the Song Panel reads `index.json` (the names of the songs and patterns of each file), then the file of the demo that is added. `index.json` is written by `scripts/sync_rust_assets.mjs`.
+
 ### Song (arrangement)
 
 Source of truth: `src/model/song_schema.js`.

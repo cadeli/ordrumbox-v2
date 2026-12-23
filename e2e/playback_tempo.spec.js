@@ -73,10 +73,10 @@ test.describe('Playback tempo follows the visible view', () => {
         await page.locator('button.tb-start').click()
         // start keeps the current bpm; the arrangement's bpm is applied on the
         // player's first pass in song mode — poll on the value under test
-        await expect.poll(async () => (await transportState(page)).bpm).toBe(120)
+        await expect.poll(async () => (await transportState(page)).bpm).toBe(100)
         const song = await transportState(page)
         expect(song.view).toBe('song')
-        expect(song.bpm, "the arrangement's bpm wins in the song view").toBe(120)
+        expect(song.bpm, "the arrangement's bpm wins in the song view").toBe(100)
 
         await page.locator('.tb-view-btn[data-view="edit"]').click()
         // same: the pattern bpm is restored on the player's next pass

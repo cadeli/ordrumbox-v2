@@ -179,7 +179,7 @@ test.describe('Song WAV export', () => {
     })
 
     // The button itself, on the demo song. Its loop is shortened first: the demo
-    // arrangement is 66 measures (132 s of audio to render), far too long for a test,
+    // arrangement is 52 measures (125 s of audio to render), far too long for a test,
     // and the export follows the arrangement exactly as it is configured.
     test('the Export Song button downloads the whole arrangement', async ({ page }) => {
         test.setTimeout(180_000)
@@ -205,7 +205,7 @@ test.describe('Song WAV export', () => {
         expect(String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3))).toBe('RIFF')
         expect(dv.getUint16(22, true)).toBe(2)
         const frames = dv.getUint32(40, true) / (2 * 2)
-        // 2 measures of 4/4 at 120 bpm = 2 * 4 * 0.5 s
-        expect(frames / dv.getUint32(24, true)).toBeCloseTo(4, 1)
+        // 2 measures of 4/4 at 100 bpm = 2 * 4 * 0.6 s
+        expect(frames / dv.getUint32(24, true)).toBeCloseTo(4.8, 1)
     })
 })

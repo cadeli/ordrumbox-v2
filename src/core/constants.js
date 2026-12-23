@@ -5,6 +5,13 @@ export const NOT_FOUND = 'NOT_FOUND'
 // ── App version (bump to invalidate IndexedDB cache) ───────────────
 export const APP_VERSION = '2.0.1'
 
+/**
+ * Revision of the shipped kits (kits.json and assets/kits/). Bump it when they
+ * change: browsers then drop their cached copy at the next boot instead of
+ * keeping it until it expires, and the user's patterns and imported kits stay.
+ */
+export const ASSETS_REVISION = 1
+
 // ── Timing constants ───────────────────────────────────────────────
 export const TICK = 32
 

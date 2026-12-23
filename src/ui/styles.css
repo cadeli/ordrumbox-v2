@@ -3168,6 +3168,30 @@ body {
     gap: 8px;
     justify-content: flex-end;
 }
+.sg-demos {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(420px, 92vw);
+    max-height: calc(var(--app-vh) * 0.85);
+}
+.sg-demo-desc {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    margin-bottom: 10px;
+}
+.sg-demo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    margin-bottom: 12px;
+    overflow-y: auto;
+}
+.sg-demo-item {
+    flex: none;
+    text-align: left;
+}
 .pp-empty {
     color: var(--line);
     text-align: center;

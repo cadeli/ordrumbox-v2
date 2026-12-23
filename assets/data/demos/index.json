@@ -1,0 +1,900 @@
+[
+  {
+    "file": "01-house.json",
+    "name": "House",
+    "description": "Four on the floor: house, deep and Detroit house, minimal house, arpeggios and supersaws.",
+    "songs": [
+      {
+        "id": "minimal-house",
+        "name": "Minimal House"
+      },
+      {
+        "id": "detroit-deep-house",
+        "name": "Detroit Deep House"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "house",
+        "name": "House"
+      },
+      {
+        "id": "arp-showcase",
+        "name": "Arp Showcase"
+      },
+      {
+        "id": "trance-supersaw",
+        "name": "Trance Supersaw"
+      },
+      {
+        "id": "house2",
+        "name": "House Upbeat"
+      },
+      {
+        "id": "bass-house-pluck",
+        "name": "House Pluck Bass"
+      },
+      {
+        "id": "minimal-house-intro",
+        "name": "Minimal House Intro"
+      },
+      {
+        "id": "minimal-house-groove",
+        "name": "Minimal House Groove"
+      },
+      {
+        "id": "minimal-house-break",
+        "name": "Minimal House Break"
+      },
+      {
+        "id": "minimal-house-outro",
+        "name": "Minimal House Outro"
+      },
+      {
+        "id": "danceit",
+        "name": "Dance"
+      },
+      {
+        "id": "detroit-deep-intro",
+        "name": "Detroit Deep Intro"
+      },
+      {
+        "id": "detroit-deep-groove",
+        "name": "Detroit Deep Groove"
+      },
+      {
+        "id": "detroit-deep-break",
+        "name": "Detroit Deep Break"
+      },
+      {
+        "id": "detroit-deep-peak",
+        "name": "Detroit Deep Peak"
+      }
+    ]
+  },
+  {
+    "file": "02-techno.json",
+    "name": "Techno",
+    "description": "Techno at 128 to 138 BPM: rumble, acid, polymeters and an industrial song.",
+    "songs": [
+      {
+        "id": "industrial-techno",
+        "name": "Industrial Techno"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "techno",
+        "name": "Techno"
+      },
+      {
+        "id": "bass-acid-squelch",
+        "name": "Acid Squelch"
+      },
+      {
+        "id": "techno-polymeter",
+        "name": "Techno Polymeter"
+      },
+      {
+        "id": "techno-rumble",
+        "name": "Techno Rumble"
+      },
+      {
+        "id": "techno-acid",
+        "name": "Techno Acid"
+      },
+      {
+        "id": "industrial-techno-intro",
+        "name": "Industrial Techno Intro"
+      },
+      {
+        "id": "industrial-techno-main",
+        "name": "Industrial Techno Main"
+      },
+      {
+        "id": "industrial-techno-break",
+        "name": "Industrial Techno Break"
+      },
+      {
+        "id": "industrial-techno-peak",
+        "name": "Industrial Techno Peak"
+      }
+    ]
+  },
+  {
+    "file": "03-trance.json",
+    "name": "Trance",
+    "description": "Psytrance: a rolling bass under a phrygian riff, as a whole song.",
+    "songs": [
+      {
+        "id": "psytrance",
+        "name": "Psytrance"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "psytrance-intro",
+        "name": "Psytrance Intro"
+      },
+      {
+        "id": "psytrance-drive",
+        "name": "Psytrance Drive"
+      },
+      {
+        "id": "psytrance-break",
+        "name": "Psytrance Break"
+      },
+      {
+        "id": "psytrance-climax",
+        "name": "Psytrance Climax"
+      }
+    ]
+  },
+  {
+    "file": "04-bass_music.json",
+    "name": "Breaks & Bass",
+    "description": "Breakbeat, drum and bass, UK garage and dubstep, with a 2-step song and a wobble bass song.",
+    "songs": [
+      {
+        "id": "dubstep",
+        "name": "Dubstep"
+      },
+      {
+        "id": "uk-garage",
+        "name": "UK Garage"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "cmpbeat",
+        "name": "Breakbeat"
+      },
+      {
+        "id": "break-roller",
+        "name": "Break Roller"
+      },
+      {
+        "id": "break-euclid",
+        "name": "Break Euclid"
+      },
+      {
+        "id": "drum-and-bass",
+        "name": "Drum and Bass"
+      },
+      {
+        "id": "bass-dnb-wobble",
+        "name": "DnB Wobble Bass"
+      },
+      {
+        "id": "dubstep-intro",
+        "name": "Dubstep Intro"
+      },
+      {
+        "id": "dubstep-drop",
+        "name": "Dubstep Drop"
+      },
+      {
+        "id": "dubstep-break",
+        "name": "Dubstep Break"
+      },
+      {
+        "id": "dubstep-drop-2",
+        "name": "Dubstep Drop 2"
+      },
+      {
+        "id": "uk-garage-intro",
+        "name": "UK Garage Intro"
+      },
+      {
+        "id": "uk-garage-main",
+        "name": "UK Garage Main"
+      },
+      {
+        "id": "uk-garage-break",
+        "name": "UK Garage Break"
+      },
+      {
+        "id": "uk-garage-main-2",
+        "name": "UK Garage Main 2"
+      }
+    ]
+  },
+  {
+    "file": "05-electro.json",
+    "name": "Electro",
+    "description": "Electro, electrofunk, electroclash, electro-punk and minimal post-punk: 808 beats, FM bass, talk box, clavinet, distorted drum machines, bass and drum loops to rant over, and three songs.",
+    "songs": [
+      {
+        "id": "electroclash",
+        "name": "Electroclash"
+      },
+      {
+        "id": "electro-punk",
+        "name": "Electro-Punk"
+      },
+      {
+        "id": "post-punk-rant",
+        "name": "Post-Punk Rant"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "electro",
+        "name": "Electro"
+      },
+      {
+        "id": "bass-electro-fm",
+        "name": "Electro FM Bass"
+      },
+      {
+        "id": "electrofunk-talk",
+        "name": "Electrofunk Talk"
+      },
+      {
+        "id": "electrofunk-clav",
+        "name": "Electrofunk Clav"
+      },
+      {
+        "id": "electrofunk-slow-jam",
+        "name": "Electrofunk Slow Jam"
+      },
+      {
+        "id": "electroclash-intro",
+        "name": "Electroclash Intro"
+      },
+      {
+        "id": "electroclash-verse",
+        "name": "Electroclash Verse"
+      },
+      {
+        "id": "electroclash-chorus",
+        "name": "Electroclash Chorus"
+      },
+      {
+        "id": "electroclash-break",
+        "name": "Electroclash Break"
+      },
+      {
+        "id": "electroclash-chorus-2",
+        "name": "Electroclash Chorus 2"
+      },
+      {
+        "id": "electro-punk-loop",
+        "name": "Electro-Punk Loop"
+      },
+      {
+        "id": "electro-punk-intro",
+        "name": "Electro-Punk Intro"
+      },
+      {
+        "id": "electro-punk-verse",
+        "name": "Electro-Punk Verse"
+      },
+      {
+        "id": "electro-punk-chorus",
+        "name": "Electro-Punk Chorus"
+      },
+      {
+        "id": "electro-punk-breakdown",
+        "name": "Electro-Punk Breakdown"
+      },
+      {
+        "id": "electro-punk-ending",
+        "name": "Electro-Punk Ending"
+      },
+      {
+        "id": "post-punk-rant-intro",
+        "name": "Post-Punk Rant Intro"
+      },
+      {
+        "id": "post-punk-rant-loop",
+        "name": "Post-Punk Rant Loop"
+      },
+      {
+        "id": "post-punk-rant-drop",
+        "name": "Post-Punk Rant Drop"
+      },
+      {
+        "id": "post-punk-rant-ending",
+        "name": "Post-Punk Rant Ending"
+      },
+      {
+        "id": "post-punk-rant-dub",
+        "name": "Post-Punk Rant Dub"
+      },
+      {
+        "id": "post-punk-rant-stomp",
+        "name": "Post-Punk Rant Stomp"
+      }
+    ]
+  },
+  {
+    "file": "06-funk_disco.json",
+    "name": "Funk & Disco",
+    "description": "Funk grooves, slap bass and clavinet, disco strings and brass, a funk song.",
+    "songs": [
+      {
+        "id": "demo",
+        "name": "Funk Song"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "discofl",
+        "name": "Disco Toms"
+      },
+      {
+        "id": "discobrk",
+        "name": "Disco Upbeat"
+      },
+      {
+        "id": "disco",
+        "name": "Disco"
+      },
+      {
+        "id": "disco-strings-brass",
+        "name": "Disco Strings and Brass"
+      },
+      {
+        "id": "ltgroove",
+        "name": "Disco Groove"
+      },
+      {
+        "id": "funk",
+        "name": "Funk"
+      },
+      {
+        "id": "bass-funk-touch",
+        "name": "Funk Slap Bass"
+      },
+      {
+        "id": "slfunk",
+        "name": "Funk Slow"
+      },
+      {
+        "id": "funk-clav",
+        "name": "Funk Clav Riff"
+      },
+      {
+        "id": "funkfill",
+        "name": "Funk Fill"
+      },
+      {
+        "id": "funk-song-intro",
+        "name": "Funk Song Intro"
+      },
+      {
+        "id": "funk-song-verse",
+        "name": "Funk Song Verse"
+      },
+      {
+        "id": "funk-song-chorus",
+        "name": "Funk Song Chorus"
+      },
+      {
+        "id": "funk-song-break",
+        "name": "Funk Song Break"
+      },
+      {
+        "id": "funk-song-outro",
+        "name": "Funk Song Outro"
+      }
+    ]
+  },
+  {
+    "file": "07-hiphop.json",
+    "name": "Hip-Hop",
+    "description": "Boom bap, trap half time, neo soul keys and a lo-fi hip-hop song.",
+    "songs": [
+      {
+        "id": "lofi-hiphop",
+        "name": "Lo-fi Hip-Hop"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "rap",
+        "name": "Boom Bap"
+      },
+      {
+        "id": "soul-keys",
+        "name": "Neo Soul Keys"
+      },
+      {
+        "id": "hip",
+        "name": "Hip-Hop"
+      },
+      {
+        "id": "slowtrap",
+        "name": "Trap Half-Time"
+      },
+      {
+        "id": "lofi-hiphop-intro",
+        "name": "Lo-fi Hip-Hop Intro"
+      },
+      {
+        "id": "lofi-hiphop-verse",
+        "name": "Lo-fi Hip-Hop Verse"
+      },
+      {
+        "id": "lofi-hiphop-hook",
+        "name": "Lo-fi Hip-Hop Hook"
+      },
+      {
+        "id": "lofi-hiphop-bridge",
+        "name": "Lo-fi Hip-Hop Bridge"
+      }
+    ]
+  },
+  {
+    "file": "08-reggae_dub.json",
+    "name": "Reggae & Dub",
+    "description": "One drop, dancehall, organ bubble and a dub reggae song.",
+    "songs": [
+      {
+        "id": "dub-reggae",
+        "name": "Dub Reggae"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "ragga",
+        "name": "Dembow"
+      },
+      {
+        "id": "reggae-one-drop",
+        "name": "Reggae One Drop"
+      },
+      {
+        "id": "reggae-organ",
+        "name": "Reggae Organ Bubble"
+      },
+      {
+        "id": "bass-reggae-sub",
+        "name": "Reggae Sub Bass"
+      },
+      {
+        "id": "reggae-dub",
+        "name": "Reggae Dub"
+      },
+      {
+        "id": "dub-reggae-intro",
+        "name": "Dub Reggae Intro"
+      },
+      {
+        "id": "dub-reggae-riddim",
+        "name": "Dub Reggae Riddim"
+      },
+      {
+        "id": "dub-reggae-drop",
+        "name": "Dub Reggae Drop"
+      },
+      {
+        "id": "dub-reggae-outro",
+        "name": "Dub Reggae Outro"
+      }
+    ]
+  },
+  {
+    "file": "09-latin_afro.json",
+    "name": "Latin & Afro",
+    "description": "Clave, salsa, bossa nova, samba, latin house, an amapiano song, an afrobeat song and a reggaeton song.",
+    "songs": [
+      {
+        "id": "amapiano",
+        "name": "Amapiano"
+      },
+      {
+        "id": "afrobeat",
+        "name": "Afrobeat"
+      },
+      {
+        "id": "reggaeton",
+        "name": "Reggaeton"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "mambofst",
+        "name": "Latin House"
+      },
+      {
+        "id": "salsa",
+        "name": "Son Clave"
+      },
+      {
+        "id": "salsagroovy",
+        "name": "Salsa"
+      },
+      {
+        "id": "bossa",
+        "name": "Bossa Nova"
+      },
+      {
+        "id": "bossa-pizz",
+        "name": "Bossa Pizzicato"
+      },
+      {
+        "id": "bossa-clave",
+        "name": "Bossa Nova Clave"
+      },
+      {
+        "id": "bossa-shaker",
+        "name": "Bossa Nova Shaker"
+      },
+      {
+        "id": "amapiano-intro",
+        "name": "Amapiano Intro"
+      },
+      {
+        "id": "amapiano-groove",
+        "name": "Amapiano Groove"
+      },
+      {
+        "id": "amapiano-break",
+        "name": "Amapiano Break"
+      },
+      {
+        "id": "amapiano-afro",
+        "name": "Amapiano Afro House"
+      },
+      {
+        "id": "batuc",
+        "name": "Batucada"
+      },
+      {
+        "id": "samba-groove",
+        "name": "Samba Groove"
+      },
+      {
+        "id": "samba-escola",
+        "name": "Samba Escola"
+      },
+      {
+        "id": "afrobeat-intro",
+        "name": "Afrobeat Intro"
+      },
+      {
+        "id": "afrobeat-groove",
+        "name": "Afrobeat Groove"
+      },
+      {
+        "id": "afrobeat-break",
+        "name": "Afrobeat Break"
+      },
+      {
+        "id": "afrobeat-horns",
+        "name": "Afrobeat Horns"
+      },
+      {
+        "id": "reggaeton-intro",
+        "name": "Reggaeton Intro"
+      },
+      {
+        "id": "reggaeton-verse",
+        "name": "Reggaeton Verse"
+      },
+      {
+        "id": "reggaeton-chorus",
+        "name": "Reggaeton Chorus"
+      },
+      {
+        "id": "reggaeton-break",
+        "name": "Reggaeton Break"
+      }
+    ]
+  },
+  {
+    "file": "10-rock_pop.json",
+    "name": "Rock & Pop",
+    "description": "Rock beats and fills, pop and synthwave, a pop song.",
+    "songs": [],
+    "patterns": [
+      {
+        "id": "mambo",
+        "name": "Pop"
+      },
+      {
+        "id": "synthwave-lead",
+        "name": "Synthwave Lead"
+      },
+      {
+        "id": "rock",
+        "name": "Rock"
+      },
+      {
+        "id": "slrock",
+        "name": "Rock Ghost Notes"
+      },
+      {
+        "id": "smrock",
+        "name": "Rock Alternating"
+      },
+      {
+        "id": "rockcow",
+        "name": "Rock Clap Fill"
+      },
+      {
+        "id": "basrock",
+        "name": "Rock Basic"
+      },
+      {
+        "id": "chiptune-arp",
+        "name": "Chiptune Arp"
+      },
+      {
+        "id": "16beats",
+        "name": "Rock Syncopated"
+      },
+      {
+        "id": "hard",
+        "name": "Rock Fast"
+      },
+      {
+        "id": "metal",
+        "name": "Rock Polyrhythm"
+      },
+      {
+        "id": "smurf",
+        "name": "Rock Variations"
+      },
+      {
+        "id": "sweet",
+        "name": "Rock Open Hats"
+      },
+      {
+        "id": "pop-song",
+        "name": "Pop Song"
+      }
+    ]
+  },
+  {
+    "file": "11-jazz_blues.json",
+    "name": "Jazz & Blues",
+    "description": "Swing, shuffle, blues in 12/8, a 12 bar organ blues and a blues shuffle song.",
+    "songs": [
+      {
+        "id": "blues-shuffle",
+        "name": "Blues Shuffle"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "blues-12-8",
+        "name": "Blues 12/8"
+      },
+      {
+        "id": "blues-organ",
+        "name": "Blues Organ 12 Bar"
+      },
+      {
+        "id": "jazz-swing",
+        "name": "Jazz Swing"
+      },
+      {
+        "id": "shuffle",
+        "name": "Shuffle"
+      },
+      {
+        "id": "jazz",
+        "name": "Swing 16ths"
+      },
+      {
+        "id": "blues-shuffle-a",
+        "name": "Blues Shuffle 1-4"
+      },
+      {
+        "id": "blues-shuffle-b",
+        "name": "Blues Shuffle 5-8"
+      },
+      {
+        "id": "blues-shuffle-c",
+        "name": "Blues Shuffle 9-12"
+      },
+      {
+        "id": "blues-shuffle-end",
+        "name": "Blues Shuffle Ending"
+      }
+    ]
+  },
+  {
+    "file": "12-more.json",
+    "name": "Experimental & More",
+    "description": "Polyrhythms and polymeters, marches, a waltz, ambient pads and chiptune.",
+    "songs": [],
+    "patterns": [
+      {
+        "id": "merengue",
+        "name": "Polyrhythm Kick"
+      },
+      {
+        "id": "polyrythm",
+        "name": "Melodic Toms"
+      },
+      {
+        "id": "variations",
+        "name": "Feature Demo"
+      },
+      {
+        "id": "marimba-phasing",
+        "name": "Marimba Phasing"
+      },
+      {
+        "id": "ambient-pads",
+        "name": "Ambient Pads"
+      },
+      {
+        "id": "march",
+        "name": "March"
+      },
+      {
+        "id": "tango",
+        "name": "Stomp"
+      },
+      {
+        "id": "poly-3-against-2",
+        "name": "Poly 3 Against 2"
+      },
+      {
+        "id": "poly-3-against-4",
+        "name": "Poly 3 Against 4"
+      },
+      {
+        "id": "waltz",
+        "name": "Waltz"
+      },
+      {
+        "id": "chiptune-demoscene",
+        "name": "Chiptune Demoscene"
+      }
+    ]
+  },
+  {
+    "file": "13-dub_techno.json",
+    "name": "Dub Techno",
+    "description": "Dub techno at 118 to 122 BPM: chord stabs lost in their echo, a sub and a song.",
+    "songs": [
+      {
+        "id": "dub-techno",
+        "name": "Dub Techno"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "dub-techno-intro",
+        "name": "Dub Techno Intro"
+      },
+      {
+        "id": "dub-techno-main",
+        "name": "Dub Techno Main"
+      },
+      {
+        "id": "dub-techno-deep",
+        "name": "Dub Techno Deep"
+      },
+      {
+        "id": "dub-techno-polymeter",
+        "name": "Dub Techno Polymeter"
+      }
+    ]
+  },
+  {
+    "file": "14-modern.json",
+    "name": "Phonk, Future Bass & More",
+    "description": "Drift phonk, future bass, hyperpop and IDM, from 112 to 160 BPM.",
+    "songs": [
+      {
+        "id": "future-bass",
+        "name": "Future Bass"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "drift-phonk",
+        "name": "Drift Phonk"
+      },
+      {
+        "id": "future-bass-intro",
+        "name": "Future Bass Intro"
+      },
+      {
+        "id": "future-bass-build",
+        "name": "Future Bass Build"
+      },
+      {
+        "id": "future-bass-drop",
+        "name": "Future Bass Drop"
+      },
+      {
+        "id": "hyperpop",
+        "name": "Hyperpop"
+      },
+      {
+        "id": "idm-glitch",
+        "name": "IDM Glitch"
+      }
+    ]
+  },
+  {
+    "file": "15-space_age.json",
+    "name": "Space Age & Concrete",
+    "description": "Sounds of the metallic, formant, industrial and glitch kits: a 1960s space-age pop song and an electro-acoustic piece.",
+    "songs": [
+      {
+        "id": "moog-parade",
+        "name": "Moog Parade"
+      },
+      {
+        "id": "objets-sonores",
+        "name": "Objets sonores"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "space-age-parade-a",
+        "name": "Moog Parade A"
+      },
+      {
+        "id": "space-age-parade-b",
+        "name": "Moog Parade B"
+      },
+      {
+        "id": "concrete-objets-a",
+        "name": "Objets sonores A"
+      },
+      {
+        "id": "concrete-objets-b",
+        "name": "Objets sonores B"
+      }
+    ]
+  },
+  {
+    "file": "16-footwork.json",
+    "name": "Footwork & Juke",
+    "description": "Chicago footwork and juke at 160 BPM: triplet hats, a kick against the beat, 808 and chopped stabs.",
+    "songs": [
+      {
+        "id": "footwork",
+        "name": "Footwork"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "footwork-intro",
+        "name": "Footwork Intro"
+      },
+      {
+        "id": "footwork-main",
+        "name": "Footwork Main"
+      },
+      {
+        "id": "footwork-break",
+        "name": "Footwork Break"
+      },
+      {
+        "id": "juke-groove",
+        "name": "Juke Groove"
+      }
+    ]
+  }
+]

@@ -7,6 +7,7 @@ import { downloadJson } from '../components/ui_utils.js'
 import { songMeasureAtTick } from '../../logic/song_playback.js'
 import { TICK } from '../../core/constants.js'
 import { emitStructureChanged } from '../../state/event_bus.js'
+import DemoDialog from './demo_dialog.js'
 
 export default class ActionsSection {
     #editor
@@ -123,6 +124,10 @@ export default class ActionsSection {
         } catch (err) {
             showToast('Load failed: ' + err.message, 'error')
         }
+    }
+
+    openDemos() {
+        return new DemoDialog(this.#editor).open()
     }
 
     exportSong() {

@@ -304,6 +304,20 @@ describe('IDB Cache', () => {
         expect(result).toBeNull()
     })
 
+    it('drops kits and shipped samples of an older assets revision, never imported ones', async () => {
+        const { APP_VERSION, ASSETS_REVISION } = await import('../src/core/constants.js')
+        const { idbPut } = await import('../src/core/idb.js')
+        const entry = (data) => ({ data, savedAt: Date.now(), version: APP_VERSION, assetsRevision: ASSETS_REVISION - 1 })
+        await idbPut('drumkits', 'drumkits_data', entry([{ name: 'mine' }]))
+        await idbPut('samples', 'electro/kick.wav', entry('shipped'))
+        await idbPut('samples', 'my_kick.wav', entry('imported'))
+
+        expect(await cache.getCachedDrumkits()).toBeNull()
+        expect(await cache.getCachedDrumkits({ anyRevision: true })).toEqual([{ name: 'mine' }])
+        expect(await cache.getCachedSample('electro/kick.wav')).toBeNull()
+        expect(await cache.getCachedSample('my_kick.wav')).toBe('imported')
+    })
+
     it('getCachedSample returns null when stored version differs', async () => {
         const db = await new Promise((resolve) => {
             const req = globalThis.indexedDB.open('ordrumbox')

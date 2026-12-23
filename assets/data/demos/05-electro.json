@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Electro",
-    "description": "Electro, electrofunk, electroclash and electro-punk: 808 beats, FM bass, talk box, clavinet, distorted drum machines, and two songs."
+    "description": "Electro, electrofunk, electroclash, electro-punk and minimal post-punk: 808 beats, FM bass, talk box, clavinet, distorted drum machines, bass and drum loops to rant over, and three songs."
   },
   "bpm": 120,
   "songs": [
@@ -1904,6 +1904,50 @@
               "value": null
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant",
+      "name": "Post-Punk Rant",
+      "description": "A minimal UK post-punk song in A minor at 100 BPM, bass and drums only, made to rant over: the bass riff alone, the loop, the drums alone, the loop again, the bass alone, the loop a last time and the final hit, on the Post-Punk Rant patterns.",
+      "bpm": 100,
+      "loopMeasures": 58,
+      "clips": [
+        {
+          "patternId": "post-punk-rant-intro",
+          "startMeasure": 0,
+          "measureCount": 4
+        },
+        {
+          "patternId": "post-punk-rant-loop",
+          "startMeasure": 4,
+          "measureCount": 16
+        },
+        {
+          "patternId": "post-punk-rant-drop",
+          "startMeasure": 20,
+          "measureCount": 4
+        },
+        {
+          "patternId": "post-punk-rant-loop",
+          "startMeasure": 24,
+          "measureCount": 16
+        },
+        {
+          "patternId": "post-punk-rant-intro",
+          "startMeasure": 40,
+          "measureCount": 4
+        },
+        {
+          "patternId": "post-punk-rant-loop",
+          "startMeasure": 44,
+          "measureCount": 12
+        },
+        {
+          "patternId": "post-punk-rant-ending",
+          "startMeasure": 56,
+          "measureCount": 2
         }
       ]
     }
@@ -14473,6 +14517,2243 @@
               3,
               -5,
               1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-intro",
+      "name": "Post-Punk Rant Intro",
+      "beatCount": 8,
+      "bpm": 100,
+      "description": "Minimal UK post-punk made to rant over, 2 measures in A minor at 100 BPM: the sub bass riff of the Rant Loop alone over dry 16th hats, a rimshot on 4.",
+      "tags": [
+        "postpunk",
+        "punk",
+        "minimal",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.2,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.55,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              1
+            ],
+            [
+              0.55,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.55,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              1
+            ],
+            [
+              0.55,
+              1,
+              2
+            ],
+            [
+              0.3,
+              1,
+              3
+            ],
+            [
+              0.55,
+              2,
+              0
+            ],
+            [
+              0.3,
+              2,
+              1
+            ],
+            [
+              0.55,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.55,
+              3,
+              0
+            ],
+            [
+              0.3,
+              3,
+              1
+            ],
+            [
+              0.55,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ],
+            [
+              0.55,
+              4,
+              0
+            ],
+            [
+              0.3,
+              4,
+              1
+            ],
+            [
+              0.55,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.55,
+              5,
+              0
+            ],
+            [
+              0.3,
+              5,
+              1
+            ],
+            [
+              0.55,
+              5,
+              2
+            ],
+            [
+              0.3,
+              5,
+              3
+            ],
+            [
+              0.55,
+              6,
+              0
+            ],
+            [
+              0.3,
+              6,
+              1
+            ],
+            [
+              0.55,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.55,
+              7,
+              0
+            ],
+            [
+              0.3,
+              7,
+              1
+            ],
+            [
+              0.55,
+              7,
+              2
+            ],
+            [
+              0.3,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.4,
+          "pan": 0.15,
+          "reverbType": "room",
+          "reverbMix": 0.15,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              3,
+              0
+            ],
+            [
+              0.7,
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.55,
+          "mono": true,
+          "filterType": "lowpass",
+          "filterCutoff": 1100,
+          "filterQ": 1.2,
+          "saturationType": "tape",
+          "saturationMix": 0.4,
+          "compMix": 0.6,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -3,
+              1.5
+            ],
+            [
+              0.7,
+              0,
+              2,
+              -3,
+              1
+            ],
+            [
+              0.55,
+              0,
+              3,
+              9,
+              0.8
+            ],
+            [
+              0.8,
+              1,
+              2,
+              0,
+              1.5
+            ],
+            [
+              0.9,
+              2,
+              0,
+              2,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              0,
+              1.5
+            ],
+            [
+              0.7,
+              3,
+              2,
+              -3,
+              1.5
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -5,
+              1.5
+            ],
+            [
+              0.7,
+              4,
+              2,
+              -5,
+              1
+            ],
+            [
+              0.8,
+              5,
+              2,
+              -3,
+              1.5
+            ],
+            [
+              0.9,
+              6,
+              0,
+              0,
+              2
+            ],
+            [
+              0.6,
+              6,
+              3,
+              -8,
+              0.8
+            ],
+            [
+              0.85,
+              7,
+              0,
+              2,
+              1.5
+            ],
+            [
+              0.7,
+              7,
+              2,
+              0,
+              1.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-loop",
+      "name": "Post-Punk Rant Loop",
+      "beatCount": 8,
+      "bpm": 100,
+      "description": "Minimal UK post-punk made to rant over, 2 measures in A minor at 100 BPM: a dry, cheap drum loop (kick on 1, the a of 2 and the & of 3, a hard snare on 2 and 4, 16th hats, an open hat on the & of 4 at the end), and a stubborn sub bass riff, A, C, D, then G, A, C, D, looped forever.",
+      "tags": [
+        "postpunk",
+        "punk",
+        "minimal",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.6,
+          "saturationType": "hard",
+          "saturationMix": 0.25,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              0,
+              0
+            ],
+            [
+              0.75,
+              1,
+              3
+            ],
+            [
+              0.85,
+              2,
+              2
+            ],
+            [
+              1.0,
+              4,
+              0
+            ],
+            [
+              0.75,
+              5,
+              3
+            ],
+            [
+              0.85,
+              6,
+              2
+            ],
+            [
+              0.7,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.55,
+          "pan": 0.05,
+          "saturationType": "hard",
+          "saturationMix": 0.2,
+          "reverbType": "room",
+          "reverbMix": 0.1,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              1,
+              0
+            ],
+            [
+              1.0,
+              3,
+              0
+            ],
+            [
+              1.0,
+              5,
+              0
+            ],
+            [
+              0.35,
+              6,
+              3
+            ],
+            [
+              1.0,
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.2,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.55,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              1
+            ],
+            [
+              0.55,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.55,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              1
+            ],
+            [
+              0.55,
+              1,
+              2
+            ],
+            [
+              0.3,
+              1,
+              3
+            ],
+            [
+              0.55,
+              2,
+              0
+            ],
+            [
+              0.3,
+              2,
+              1
+            ],
+            [
+              0.55,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.55,
+              3,
+              0
+            ],
+            [
+              0.3,
+              3,
+              1
+            ],
+            [
+              0.55,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ],
+            [
+              0.55,
+              4,
+              0
+            ],
+            [
+              0.3,
+              4,
+              1
+            ],
+            [
+              0.55,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.55,
+              5,
+              0
+            ],
+            [
+              0.3,
+              5,
+              1
+            ],
+            [
+              0.55,
+              5,
+              2
+            ],
+            [
+              0.3,
+              5,
+              3
+            ],
+            [
+              0.55,
+              6,
+              0
+            ],
+            [
+              0.3,
+              6,
+              1
+            ],
+            [
+              0.55,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.55,
+              7,
+              0
+            ],
+            [
+              0.3,
+              7,
+              1
+            ],
+            [
+              0.3,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.25,
+          "pan": 0.2,
+          "bitcrush": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.55,
+          "mono": true,
+          "filterType": "lowpass",
+          "filterCutoff": 1100,
+          "filterQ": 1.2,
+          "saturationType": "tape",
+          "saturationMix": 0.4,
+          "compMix": 0.6,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -3,
+              1.5
+            ],
+            [
+              0.7,
+              0,
+              2,
+              -3,
+              1
+            ],
+            [
+              0.55,
+              0,
+              3,
+              9,
+              0.8
+            ],
+            [
+              0.8,
+              1,
+              2,
+              0,
+              1.5
+            ],
+            [
+              0.9,
+              2,
+              0,
+              2,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              0,
+              1.5
+            ],
+            [
+              0.7,
+              3,
+              2,
+              -3,
+              1.5
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -5,
+              1.5
+            ],
+            [
+              0.7,
+              4,
+              2,
+              -5,
+              1
+            ],
+            [
+              0.8,
+              5,
+              2,
+              -3,
+              1.5
+            ],
+            [
+              0.9,
+              6,
+              0,
+              0,
+              2
+            ],
+            [
+              0.6,
+              6,
+              3,
+              -8,
+              0.8
+            ],
+            [
+              0.85,
+              7,
+              0,
+              2,
+              1.5
+            ],
+            [
+              0.7,
+              7,
+              2,
+              0,
+              1.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-drop",
+      "name": "Post-Punk Rant Drop",
+      "beatCount": 8,
+      "bpm": 100,
+      "description": "The drop of the Post-Punk Rant demo, 2 measures at 100 BPM: the bass stops and the dry drum loop goes on alone, with a snare roll on the last beat back into the riff.",
+      "tags": [
+        "postpunk",
+        "punk",
+        "minimal"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.6,
+          "saturationType": "hard",
+          "saturationMix": 0.25,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              0,
+              0
+            ],
+            [
+              0.75,
+              1,
+              3
+            ],
+            [
+              0.85,
+              2,
+              2
+            ],
+            [
+              1.0,
+              4,
+              0
+            ],
+            [
+              0.75,
+              5,
+              3
+            ],
+            [
+              0.85,
+              6,
+              2
+            ],
+            [
+              0.7,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.55,
+          "pan": 0.05,
+          "saturationType": "hard",
+          "saturationMix": 0.2,
+          "reverbType": "room",
+          "reverbMix": 0.1,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              1,
+              0
+            ],
+            [
+              1.0,
+              3,
+              0
+            ],
+            [
+              1.0,
+              5,
+              0
+            ],
+            [
+              0.35,
+              6,
+              3
+            ],
+            [
+              0.5,
+              7,
+              0
+            ],
+            [
+              0.6,
+              7,
+              1
+            ],
+            [
+              0.7,
+              7,
+              2
+            ],
+            [
+              0.8,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.2,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.55,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              1
+            ],
+            [
+              0.55,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.55,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              1
+            ],
+            [
+              0.55,
+              1,
+              2
+            ],
+            [
+              0.3,
+              1,
+              3
+            ],
+            [
+              0.55,
+              2,
+              0
+            ],
+            [
+              0.3,
+              2,
+              1
+            ],
+            [
+              0.55,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.55,
+              3,
+              0
+            ],
+            [
+              0.3,
+              3,
+              1
+            ],
+            [
+              0.55,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ],
+            [
+              0.55,
+              4,
+              0
+            ],
+            [
+              0.3,
+              4,
+              1
+            ],
+            [
+              0.55,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.55,
+              5,
+              0
+            ],
+            [
+              0.3,
+              5,
+              1
+            ],
+            [
+              0.55,
+              5,
+              2
+            ],
+            [
+              0.3,
+              5,
+              3
+            ],
+            [
+              0.55,
+              6,
+              0
+            ],
+            [
+              0.3,
+              6,
+              1
+            ],
+            [
+              0.55,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.55,
+              7,
+              0
+            ],
+            [
+              0.3,
+              7,
+              1
+            ],
+            [
+              0.3,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.25,
+          "pan": 0.2,
+          "bitcrush": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              7,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-ending",
+      "name": "Post-Punk Rant Ending",
+      "beatCount": 8,
+      "bpm": 100,
+      "description": "The ending of the Post-Punk Rant demo, 2 measures in A minor at 100 BPM: one measure of the loop, then a last hit on A, kick, snare, crash and the bass held to the end.",
+      "tags": [
+        "postpunk",
+        "punk",
+        "minimal",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.6,
+          "saturationType": "hard",
+          "saturationMix": 0.25,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              0,
+              0
+            ],
+            [
+              0.75,
+              1,
+              3
+            ],
+            [
+              0.85,
+              2,
+              2
+            ],
+            [
+              1.0,
+              4,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.55,
+          "pan": 0.05,
+          "saturationType": "hard",
+          "saturationMix": 0.2,
+          "reverbType": "room",
+          "reverbMix": 0.1,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              1,
+              0
+            ],
+            [
+              1.0,
+              3,
+              0
+            ],
+            [
+              1.0,
+              4,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.2,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.55,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              1
+            ],
+            [
+              0.55,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.55,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              1
+            ],
+            [
+              0.55,
+              1,
+              2
+            ],
+            [
+              0.3,
+              1,
+              3
+            ],
+            [
+              0.55,
+              2,
+              0
+            ],
+            [
+              0.3,
+              2,
+              1
+            ],
+            [
+              0.55,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.55,
+              3,
+              0
+            ],
+            [
+              0.3,
+              3,
+              1
+            ],
+            [
+              0.55,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CRASH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": 0.3,
+          "reverbType": "hall",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.8,
+              4,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.55,
+          "mono": true,
+          "filterType": "lowpass",
+          "filterCutoff": 1100,
+          "filterQ": 1.2,
+          "saturationType": "tape",
+          "saturationMix": 0.4,
+          "compMix": 0.6,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -3,
+              1.5
+            ],
+            [
+              0.7,
+              0,
+              2,
+              -3,
+              1
+            ],
+            [
+              0.55,
+              0,
+              3,
+              9,
+              0.8
+            ],
+            [
+              0.8,
+              1,
+              2,
+              0,
+              1.5
+            ],
+            [
+              0.9,
+              2,
+              0,
+              2,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              0,
+              1.5
+            ],
+            [
+              0.7,
+              3,
+              2,
+              -3,
+              1.5
+            ],
+            [
+              1.0,
+              4,
+              0,
+              -3,
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-dub",
+      "name": "Post-Punk Rant Dub",
+      "beatCount": 8,
+      "bpm": 90,
+      "description": "Minimal UK post-punk gone dub, 2 measures in D minor at 90 BPM: kick on 1, the a of 2 and the & of 3, a rimshot on 3 echoed in tape delay, swung 16th hats, a shaker on the off-beats, and a deep, round bass on D, F, A, then C, D, F, E.",
+      "tags": [
+        "postpunk",
+        "dub",
+        "minimal",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.6,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              0,
+              0
+            ],
+            [
+              0.7,
+              1,
+              3
+            ],
+            [
+              0.85,
+              2,
+              2
+            ],
+            [
+              1.0,
+              4,
+              0
+            ],
+            [
+              0.7,
+              5,
+              3
+            ],
+            [
+              0.85,
+              6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.45,
+          "pan": 0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.3,
+          "delayFeedback": 0.45,
+          "reverbType": "room",
+          "reverbMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              2,
+              0
+            ],
+            [
+              1.0,
+              6,
+              0
+            ],
+            [
+              0.4,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "swingAmount": 0.3,
+          "volume": 0.3,
+          "pan": -0.25,
+          "bitcrush": 0.1,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              0
+            ],
+            [
+              0.25,
+              0,
+              1
+            ],
+            [
+              0.5,
+              0,
+              2
+            ],
+            [
+              0.25,
+              0,
+              3
+            ],
+            [
+              0.5,
+              1,
+              0
+            ],
+            [
+              0.25,
+              1,
+              1
+            ],
+            [
+              0.5,
+              1,
+              2
+            ],
+            [
+              0.25,
+              1,
+              3
+            ],
+            [
+              0.5,
+              2,
+              0
+            ],
+            [
+              0.25,
+              2,
+              1
+            ],
+            [
+              0.5,
+              2,
+              2
+            ],
+            [
+              0.25,
+              2,
+              3
+            ],
+            [
+              0.5,
+              3,
+              0
+            ],
+            [
+              0.25,
+              3,
+              1
+            ],
+            [
+              0.5,
+              3,
+              2
+            ],
+            [
+              0.25,
+              3,
+              3
+            ],
+            [
+              0.5,
+              4,
+              0
+            ],
+            [
+              0.25,
+              4,
+              1
+            ],
+            [
+              0.5,
+              4,
+              2
+            ],
+            [
+              0.25,
+              4,
+              3
+            ],
+            [
+              0.5,
+              5,
+              0
+            ],
+            [
+              0.25,
+              5,
+              1
+            ],
+            [
+              0.5,
+              5,
+              2
+            ],
+            [
+              0.25,
+              5,
+              3
+            ],
+            [
+              0.5,
+              6,
+              0
+            ],
+            [
+              0.25,
+              6,
+              1
+            ],
+            [
+              0.5,
+              6,
+              2
+            ],
+            [
+              0.25,
+              6,
+              3
+            ],
+            [
+              0.5,
+              7,
+              0
+            ],
+            [
+              0.25,
+              7,
+              1
+            ],
+            [
+              0.5,
+              7,
+              2
+            ],
+            [
+              0.25,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "SHAKER",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.25,
+          "pan": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              2
+            ],
+            [
+              0.5,
+              1,
+              2
+            ],
+            [
+              0.5,
+              2,
+              2
+            ],
+            [
+              0.5,
+              3,
+              2
+            ],
+            [
+              0.5,
+              4,
+              2
+            ],
+            [
+              0.5,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              2
+            ],
+            [
+              0.5,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.6,
+          "mono": true,
+          "filterType": "lowpass",
+          "filterCutoff": 600,
+          "saturationType": "tape",
+          "saturationMix": 0.3,
+          "compMix": 0.6,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -10,
+              3
+            ],
+            [
+              0.6,
+              0,
+              3,
+              -10,
+              0.8
+            ],
+            [
+              0.8,
+              1,
+              2,
+              -7,
+              1.5
+            ],
+            [
+              0.9,
+              2,
+              0,
+              -3,
+              2
+            ],
+            [
+              0.7,
+              2,
+              3,
+              -5,
+              1
+            ],
+            [
+              0.75,
+              3,
+              2,
+              -7,
+              1.5
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -12,
+              3
+            ],
+            [
+              0.6,
+              4,
+              3,
+              -12,
+              0.8
+            ],
+            [
+              0.8,
+              5,
+              2,
+              -10,
+              1.5
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.75,
+              7,
+              0,
+              -8,
+              1.5
+            ],
+            [
+              0.7,
+              7,
+              2,
+              -10,
+              1.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-punk-rant-stomp",
+      "name": "Post-Punk Rant Stomp",
+      "beatCount": 8,
+      "bpm": 128,
+      "description": "Fast minimal UK post-punk, 2 measures in E minor at 128 BPM: a crushed drum machine, kick on every beat, a hard snare and a clap on 2 and 4, 8th hats and a tambourine on the off-beats, and an overdriven bass hammering 8ths on E, then C and D, jumping the octave.",
+      "tags": [
+        "postpunk",
+        "punk",
+        "minimal",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.6,
+          "saturationType": "hard",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "bitcrush": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              0,
+              0
+            ],
+            [
+              0.9,
+              1,
+              0
+            ],
+            [
+              1.0,
+              2,
+              0
+            ],
+            [
+              0.9,
+              3,
+              0
+            ],
+            [
+              1.0,
+              4,
+              0
+            ],
+            [
+              0.9,
+              5,
+              0
+            ],
+            [
+              1.0,
+              6,
+              0
+            ],
+            [
+              0.9,
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.55,
+          "pan": 0.05,
+          "saturationType": "hard",
+          "saturationMix": 0.3,
+          "compMix": 0.5,
+          "bitcrush": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1.0,
+              1,
+              0
+            ],
+            [
+              1.0,
+              3,
+              0
+            ],
+            [
+              1.0,
+              5,
+              0
+            ],
+            [
+              1.0,
+              7,
+              0
+            ],
+            [
+              0.45,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CLAP",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.35,
+          "pan": -0.1,
+          "reverbType": "room",
+          "reverbMix": 0.15,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              1,
+              0
+            ],
+            [
+              0.7,
+              3,
+              0
+            ],
+            [
+              0.7,
+              5,
+              0
+            ],
+            [
+              0.7,
+              7,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.25,
+          "bitcrush": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.4,
+              0,
+              2
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.4,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.4,
+              2,
+              2
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.4,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              0
+            ],
+            [
+              0.4,
+              4,
+              2
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.4,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              0
+            ],
+            [
+              0.4,
+              6,
+              2
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.4,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "TAMBOURINE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.25,
+          "pan": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              2
+            ],
+            [
+              0.6,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              2
+            ],
+            [
+              0.6,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              2
+            ],
+            [
+              0.6,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              2
+            ],
+            [
+              0.6,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_ANALOG",
+          "volume": 0.5,
+          "mono": true,
+          "filterType": "lowpass",
+          "filterCutoff": 1600,
+          "saturationType": "hard",
+          "saturationMix": 0.55,
+          "compMix": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -8,
+              1.7
+            ],
+            [
+              0.8,
+              0,
+              2,
+              -8,
+              1.7
+            ],
+            [
+              0.8,
+              1,
+              0,
+              4,
+              1.7
+            ],
+            [
+              0.8,
+              1,
+              2,
+              -8,
+              1.7
+            ],
+            [
+              0.95,
+              2,
+              0,
+              -8,
+              1.7
+            ],
+            [
+              0.8,
+              2,
+              2,
+              -8,
+              1.7
+            ],
+            [
+              0.8,
+              3,
+              0,
+              -5,
+              1.7
+            ],
+            [
+              0.8,
+              3,
+              2,
+              -3,
+              1.7
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -12,
+              1.7
+            ],
+            [
+              0.8,
+              4,
+              2,
+              -12,
+              1.7
+            ],
+            [
+              0.8,
+              5,
+              0,
+              0,
+              1.7
+            ],
+            [
+              0.8,
+              5,
+              2,
+              -12,
+              1.7
+            ],
+            [
+              0.95,
+              6,
+              0,
+              -10,
+              1.7
+            ],
+            [
+              0.8,
+              6,
+              2,
+              -10,
+              1.7
+            ],
+            [
+              0.8,
+              7,
+              0,
+              -13,
+              1.7
+            ],
+            [
+              0.8,
+              7,
+              2,
+              -10,
+              1.7
             ]
           ]
         }

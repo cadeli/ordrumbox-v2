@@ -1,5 +1,5 @@
 import { idbGet, idbPut, idbDelete, idbClearStore, idbGetAllEntries } from '../core/idb.js'
-import { APP_VERSION } from '../core/constants.js'
+import { APP_VERSION, ASSETS_REVISION } from '../core/constants.js'
 import { logger } from '../core/logger.js'
 
 const PATTERNS_STORE = 'patterns'
@@ -57,6 +57,7 @@ function wrapWithMeta(value, storeName) {
         savedAt: Date.now(),
         size: measureBytes(value),
         version: APP_VERSION,
+        assetsRevision: ASSETS_REVISION,
         store: storeName,
     }
 }
@@ -85,6 +86,9 @@ function unwrap(entry, storeName) {
 
     return entry.data
 }
+
+/** True when an entry was cached from an older set of shipped kits. */
+const isOutdatedAsset = (entry) => !!entry && entry.assetsRevision !== ASSETS_REVISION
 
 function extractMeta(entry) {
     if (!entry) return { size: 0, savedAt: null }
@@ -132,9 +136,14 @@ export async function cacheDrumkits(json) {
     }
 }
 
-export async function getCachedDrumkits() {
+/**
+ * @param {{ anyRevision?: boolean }} [options] anyRevision also returns the list cached
+ *   from older shipped kits, which is where the user's imported kits are found
+ */
+export async function getCachedDrumkits({ anyRevision = false } = {}) {
     try {
         const entry = (await idbGet(DRUMKITS_STORE, DRUMKITS_KEY)) ?? null
+        if (!anyRevision && isOutdatedAsset(entry)) return null
         return unwrap(entry, DRUMKITS_STORE)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached drumkits', e)
@@ -153,6 +162,9 @@ export async function cacheSample(url, arrayBuffer) {
 export async function getCachedSample(url) {
     try {
         const entry = (await idbGet(SAMPLES_STORE, url)) ?? null
+        // Shipped samples live in a kit folder; an imported one is a bare file name,
+        // and the cache holds its only copy.
+        if (url.includes('/') && isOutdatedAsset(entry)) return null
         return unwrap(entry, SAMPLES_STORE)
     } catch (e) {
         logger.warn('IdbCache', `Failed to read cached sample "${url}"`, e)

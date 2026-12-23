@@ -99,6 +99,7 @@ export default class SongPanel extends BasePanel {
                             <button class="ne-btn" id="sg-load" title="Load song from IndexedDB">Load</button>
                             <button class="ne-btn" id="sg-export" title="Export song as JSON file">Export</button>
                             <button class="ne-btn" id="sg-import" title="Import song from JSON file">Import</button>
+                            <button class="ne-btn" id="sg-demos" title="Browse the demo songs and patterns by style">Demos</button>
                         </div>
                     </div>
                 </div>
@@ -139,6 +140,7 @@ export default class SongPanel extends BasePanel {
         this.listen(this.container.querySelector('#sg-load'), 'click', () => this.#actions.loadSong())
         this.listen(this.container.querySelector('#sg-export'), 'click', () => this.#actions.exportSong())
         this.listen(this.container.querySelector('#sg-import'), 'click', () => this.#actions.importSong())
+        this.listen(this.container.querySelector('#sg-demos'), 'click', () => this.#actions.openDemos())
         this.listen(this.#arrangementSelect, 'change', () => this.#actions.onArrangementChange())
     }
 
