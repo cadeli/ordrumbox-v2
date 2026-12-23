@@ -6,6 +6,13 @@
 //
 // Pointer handling: canceling pointerdown/mousedown on a <select> stops the
 // native popup from opening; focus is restored manually.
+//
+// Touch: everything waits for the click, the only event that tells a tap from a
+// swipe. Acting on pointerdown would pick the row a scroll starts from, and the
+// end of the tap would land on what the removed popup was covering. The select
+// is not focused either: iOS answers a focus() with its own picker.
+
+import { isMobileViewport } from '../core/constants.js'
 
 const POPUP_CLASS = 'od-select-popup'
 const OPTION_CLASS = 'od-select-option'
@@ -19,6 +26,10 @@ let currentSelect = null
 /** @type {HTMLOptionElement[]} */
 let optionRefs = []
 let activeIdx = -1
+/** The select a finger went down on, opened by the click that follows.
+ * @type {HTMLSelectElement | null} */
+let touchedSelect = null
+let openedByTouch = false
 
 /** Install the global delegated handlers. Safe to call more than once. */
 export function initSelectDropdown() {
@@ -26,33 +37,34 @@ export function initSelectDropdown() {
     bound = true
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', suppressNativePopup, true)
+    document.addEventListener('click', onClick, true)
     document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', close)
+    window.addEventListener('resize', closeIfAnchored)
 }
 
 /** Cancel the native popup (compatibility path — pointerdown may already do it). */
 function suppressNativePopup(e) {
     const t = e.target
-    if (t instanceof Element && t.closest('select')) e.preventDefault()
+    if (!(t instanceof Element)) return
+    // In the popup: keeps the focus on the select, which the keyboard drives.
+    if (t.closest('select') || popup?.contains(t)) e.preventDefault()
 }
 
 function onPointerDown(e) {
     const t = e.target
     if (!(t instanceof Element)) return
 
-    const optEl = /** @type {HTMLElement | null} */ (t.closest(`.${OPTION_CLASS}`))
-    if (optEl && popup?.contains(optEl)) {
-        e.preventDefault()
-        e.stopPropagation()
-        const opt = optionRefs[Number(/** @type {HTMLElement} */ (optEl).dataset.index)]
-        if (opt && !opt.disabled) commit(opt)
-        return
-    }
+    touchedSelect = null
+    if (popup?.contains(t)) return
 
     const select = /** @type {HTMLSelectElement | null} */ (t.closest('select'))
     if (select instanceof HTMLSelectElement) {
         if (select.disabled || select.multiple) return
+        if (e.pointerType === 'touch') {
+            touchedSelect = select
+            return
+        }
         e.preventDefault()
         if (currentSelect === select) {
             // preventDefault() kills the native focus transfer — restore it so
@@ -69,6 +81,28 @@ function onPointerDown(e) {
     }
 
     close()
+}
+
+function onClick(e) {
+    const t = e.target
+    if (!(t instanceof Element)) return
+
+    if (popup?.contains(t)) {
+        e.stopPropagation()
+        const row = /** @type {HTMLElement | null} */ (t.closest(`.${OPTION_CLASS}`))
+        const opt = row && optionRefs[Number(row.dataset.index)]
+        if (opt && !opt.disabled) commit(opt)
+        return
+    }
+
+    const select = touchedSelect
+    touchedSelect = null
+    if (!select || t.closest('select') !== select) return
+    const wasOpen = currentSelect === select
+    close()
+    if (wasOpen) return
+    open(select)
+    openedByTouch = true
 }
 
 function onKeyDown(e) {
@@ -130,7 +164,16 @@ function onScroll(e) {
     if (!popup) return
     const target = e.target
     if (target instanceof Node && popup.contains(target)) return
-    close()
+    closeIfAnchored()
+}
+
+/**
+ * The page moved under the popup: close it, unless it is the centred list of
+ * the compact layout, which follows no select. A phone resizes the page each
+ * time its address bar slides, so the list would vanish as soon as it opens.
+ */
+function closeIfAnchored() {
+    if (!isMobileViewport()) close()
 }
 
 function open(select) {
@@ -198,10 +241,12 @@ function close() {
     currentSelect = null
     optionRefs = []
     activeIdx = -1
+    openedByTouch = false
 }
 
 function commit(opt) {
     const select = currentSelect
+    const byTouch = openedByTouch
     if (!select) {
         close()
         return
@@ -212,7 +257,7 @@ function commit(opt) {
         select.dispatchEvent(new Event('change', { bubbles: true }))
     }
     close()
-    select.focus({ preventScroll: true })
+    if (!byTouch) select.focus({ preventScroll: true })
 }
 
 function moveActive(step) {

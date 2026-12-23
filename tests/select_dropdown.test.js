@@ -61,7 +61,7 @@ describe('select_dropdown', () => {
         select.addEventListener('change', onChange)
 
         pointer(select)
-        pointer(rows()[1])
+        pointer(rows()[1], 'click')
 
         expect(select.value).toBe('two')
         expect(onInput).toHaveBeenCalledTimes(1)
@@ -73,7 +73,7 @@ describe('select_dropdown', () => {
         const onChange = vi.fn()
         select.addEventListener('change', onChange)
         pointer(select)
-        pointer(rows()[0])
+        pointer(rows()[0], 'click')
         expect(onChange).not.toHaveBeenCalled()
         expect(select.value).toBe('one')
     })
@@ -82,7 +82,7 @@ describe('select_dropdown', () => {
         const onChange = vi.fn()
         select.addEventListener('change', onChange)
         pointer(select)
-        pointer(rows()[2])
+        pointer(rows()[2], 'click')
         expect(onChange).not.toHaveBeenCalled()
         expect(select.value).toBe('one')
         expect(popups()).toHaveLength(1)
