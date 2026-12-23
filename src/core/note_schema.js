@@ -51,6 +51,7 @@ const NOTE_KEY_ORDER = [
     // encoding — leaving them out silently reverted every arpeggio on reload.
     '_arpScale',
     '_arpType',
+    'lengthSteps',
 ]
 
 /**
@@ -88,6 +89,10 @@ const NOTE_KEY_ORDER = [
  * @property {number} euclideanRotation     - Phase offset of the euclidean pattern in steps (0-15). Default: 0
  * @property {string|undefined} [_arpScale] - arpeggio scale override (note editor only)
  * @property {string|undefined} [_arpType]   - arpeggio direction override (note editor only)
+ * @property {number} lengthSteps           - How long the note is held, in steps of its track (fractions
+ *                                          allowed): a synth note is released and a MIDI note
+ *                                          ends there; a sample plays to its own end. Read it
+ *                                          with getHeldSteps(). Default: 1
  * @property {number} pos                   - Phase offset inside the `every` cycle: the
  *                                          note fires on the pass where
  *                                          (pass + pos) % every === 0, so pos shifts
@@ -118,6 +123,7 @@ export const NOTE_DEFAULTS = {
     _arpScale: undefined,
     /** @type {string|undefined} arpeggio direction override (note editor only) */
     _arpType: undefined,
+    lengthSteps: 1,
 }
 
 /**
@@ -136,6 +142,7 @@ export const NOTE_VALUE_RANGES = {
     rate: { min: 1, max: 16 },
     euclideanFill: { min: 0, max: 16 },
     euclideanRotation: { min: 0, max: 15 },
+    lengthSteps: { min: 0.25, max: 1024 },
 }
 
 /**
@@ -150,7 +157,7 @@ export const NOTE_RECALCULATED = ['stepPercent']
  */
 export const NOTE_POSITION_KEYS = new Set(['beat', 'beatStep'])
 
-const NOTE_ROUND_2D = new Set(['velocity', 'pan', 'prob', 'rate'])
+const NOTE_ROUND_2D = new Set(['velocity', 'pan', 'prob', 'rate', 'lengthSteps'])
 const KNOWN_NOTE_KEYS = new Set(NOTE_KEY_ORDER)
 const UNSAFE_NOTE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -291,6 +298,7 @@ export function normalizeNote(note) {
         euclideanFill: note.euclideanFill ?? NOTE_DEFAULTS.euclideanFill,
         euclideanRotation: note.euclideanRotation ?? NOTE_DEFAULTS.euclideanRotation,
         pos: note.pos ?? NOTE_DEFAULTS.pos,
+        lengthSteps: note.lengthSteps ?? NOTE_DEFAULTS.lengthSteps,
         ...note,
     }
 }

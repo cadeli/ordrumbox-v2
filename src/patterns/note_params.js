@@ -29,9 +29,9 @@ export default class NoteParams {
         return depth * secondsPerTick * TICK
     }
 
-    static computePan(flatNote) {
+    static computePan(flatNote, track = flatNote.track) {
         const notePan = Defaults.getNoteProp(flatNote.note, 'pan')
-        const trackPan = Defaults.getTrackProp(flatNote.track, 'pan')
+        const trackPan = Defaults.getTrackProp(track, 'pan')
         const n = parseFloat(String(notePan))
         const t = parseFloat(String(trackPan))
         if (!Number.isFinite(n) || !Number.isFinite(t)) {
@@ -49,15 +49,19 @@ export default class NoteParams {
         return semiToneToPitch(notePitch + trackPitch)
     }
 
-    static applyNoteParams(flatNote, secondsPerTick) {
-        flatNote.pan = this.computePan(flatNote)
+    /**
+     * @param {import('../model/flat_note.js').default} flatNote
+     * @param {number} secondsPerTick
+     * @param {import('../model/track_schema.js').Track} [track] - the track as a song's automation has it
+     */
+    static applyNoteParams(flatNote, secondsPerTick, track = flatNote.track) {
+        flatNote.pan = this.computePan(flatNote, track)
         flatNote.fpitch = this.computePitch(flatNote)
-        flatNote.baseFpitch = flatNote.fpitch
         flatNote.swingTime = this.computeSwingTime(
             flatNote.note,
             secondsPerTick,
-            flatNote.track.swingResolution,
-            flatNote.track.swingAmount,
+            track.swingResolution,
+            track.swingAmount,
         )
     }
 

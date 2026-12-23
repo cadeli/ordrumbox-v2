@@ -20,6 +20,7 @@ import Defaults from '../patterns/defaults.js'
  * @property {boolean} [delayOn]
  * @property {number}  [delayTime]
  * @property {number}  [delayDepth]
+ * @property {number}  [delayFeedback]
  * @property {number}  [velocity]
  * @property {number}  [velocityLfo]
  * @property {number}  [pan]
@@ -52,17 +53,24 @@ export function applyTrackToStrip(strip, track, time, opts) {
             track.filterType,
             track.filterFreqLfo ? undefined : track.filterFreq,
             track.filterQLfo ? undefined : track.filterQ,
+            time,
         )
     }
 
     if (track.saturationType !== undefined || track.sat !== undefined) {
-        strip.updateSaturation(track.saturationType, track.sat === false ? 0 : track.saturationAmount)
+        strip.updateSaturation(track.saturationType, track.sat === false ? 0 : track.saturationAmount, time)
     }
     if (track.reverbType !== undefined || track.reverbOn !== undefined) {
-        strip.updateReverb(track.reverbType, track.reverbOn === false ? 0 : track.reverbAmount)
+        strip.updateReverb(track.reverbType, track.reverbOn === false ? 0 : track.reverbAmount, time)
     }
     if (track.delayType !== undefined || track.delayOn !== undefined) {
-        strip.updateDelay(track.delayType, track.delayTime, track.delayOn === false ? 0 : track.delayDepth)
+        strip.updateDelay(
+            track.delayType,
+            track.delayTime,
+            track.delayOn === false ? 0 : track.delayDepth,
+            time,
+            track.delayFeedback,
+        )
     }
 
     if (!skipVelocityPan) {

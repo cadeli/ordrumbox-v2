@@ -34,6 +34,15 @@ const FILTER_MODES = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
 // "no delay".
 const DELAY_MODES = { slap: 0, tape: 1, pingpong: 2 }
 
+/** The `dlyFb` a track plays when it carries no `delayFeedback`. */
+const DEFAULT_DELAY_FEEDBACK = 0.4
+
+/**
+ * Smoothing of a change that a note or a lane schedules, seconds. Closing a filter from
+ * 20 kHz takes several times this: with RAMP_TIME, a note would start through the former one.
+ */
+const SCHEDULED_RAMP_TIME = 0.005
+
 /** Silences the send. Handled before the mode table, never a DSP mode. */
 const NO_DELAY_TYPE = 'none'
 
@@ -138,36 +147,43 @@ export default class Strip {
         }
     }
 
-    updateFilter = (type, freq, q) => {
+    /**
+     * Moves a parameter from `time` on. What was scheduled past it is dropped, so
+     * that a setting changed in the UI is not undone by a note already scheduled.
+     * @param {string} name @param {number} value @param {number} time
+     */
+    #ramp(name, value, time) {
+        const param = this.stripNode.parameters.get(name)
+        param?.cancelScheduledValues(time)
+        param?.setTargetAtTime(value, time, time > this.audioCtx.currentTime ? SCHEDULED_RAMP_TIME : RAMP_TIME)
+    }
+
+    updateFilter = (type, freq, q, time = this.audioCtx.currentTime) => {
         if (!this.stripNode) return
-        const time = this.audioCtx.currentTime
-        const params = this.stripNode.parameters
         this.currentFilterType = type ?? 'allpass'
 
         if (this.currentFilterType === 'allpass') {
-            params.get('cutoff')?.setTargetAtTime(20000, time, RAMP_TIME)
+            this.#ramp('cutoff', 20000, time)
             return
         }
 
         const resolvedType = mapStripEnum(FILTER_MODES, this.currentFilterType, 'filterType', 'lowpass')
         if (resolvedType !== this.currentFilterType) this.currentFilterType = resolvedType
-        params.get('filterMode')?.setTargetAtTime(FILTER_MODES[resolvedType] ?? 0, time, RAMP_TIME)
+        this.#ramp('filterMode', FILTER_MODES[resolvedType] ?? 0, time)
 
         if (freq !== undefined) {
             const fFreq = toFiniteNumber(freq, 20, 'freq')
-            params.get('cutoff')?.setTargetAtTime(fFreq, time, RAMP_TIME)
+            this.#ramp('cutoff', fFreq, time)
         }
 
         if (q !== undefined) {
             const fQ = toFiniteNumber(q, 0.707, 'q')
-            params.get('q')?.setTargetAtTime(fQ, time, RAMP_TIME)
+            this.#ramp('q', fQ, time)
         }
     }
 
-    updateSaturation = (type = 'soft', amount = 0) => {
+    updateSaturation = (type = 'soft', amount = 0, time = this.audioCtx.currentTime) => {
         if (!this.stripNode) return
-        const time = this.audioCtx.currentTime
-        const params = this.stripNode.parameters
 
         const normalizedAmount = clamp(toFiniteNumber(amount, 0, 'amount'), 0, 1)
 
@@ -176,16 +192,14 @@ export default class Strip {
         const out = 1 - normalizedAmount * 0.15
         const mix = normalizedAmount > 0 ? 1 : 0
 
-        params.get('satType')?.setTargetAtTime(typeIdx, time, RAMP_TIME)
-        params.get('satDrive')?.setTargetAtTime(drive, time, RAMP_TIME)
-        params.get('satOut')?.setTargetAtTime(out, time, RAMP_TIME)
-        params.get('satMix')?.setTargetAtTime(mix, time, RAMP_TIME)
+        this.#ramp('satType', typeIdx, time)
+        this.#ramp('satDrive', drive, time)
+        this.#ramp('satOut', out, time)
+        this.#ramp('satMix', mix, time)
     }
 
-    updateReverb = (type = 'none', amount = 0) => {
+    updateReverb = (type = 'none', amount = 0, time = this.audioCtx.currentTime) => {
         if (!this.stripNode) return
-        const time = this.audioCtx.currentTime
-        const params = this.stripNode.parameters
 
         const normalizedType = mapStripEnum(REVERB_PRESETS, type, 'reverbType', 'none')
         const normalizedAmount = clamp(toFiniteNumber(amount, 0, 'amount'), 0, 1)
@@ -193,17 +207,27 @@ export default class Strip {
         const p = REVERB_PRESETS[normalizedType] ?? REVERB_PRESETS.none
         const wet = normalizedType === 'none' ? 0 : normalizedAmount
 
-        params.get('revRoom')?.setTargetAtTime(p.room, time, RAMP_TIME)
-        params.get('revDamp')?.setTargetAtTime(p.damp, time, RAMP_TIME)
-        params.get('revWidth')?.setTargetAtTime(p.width, time, RAMP_TIME)
-        params.get('revMix')?.setTargetAtTime(wet, time, RAMP_TIME)
+        this.#ramp('revRoom', p.room, time)
+        this.#ramp('revDamp', p.damp, time)
+        this.#ramp('revWidth', p.width, time)
+        this.#ramp('revMix', wet, time)
     }
 
-    /** @param {number} timeBeats delay length in BEATS (the model calls it a multiplier of one beat) */
-    updateDelay = (type = 'tape', timeBeats = 1, amount = 0) => {
+    /**
+     * @param {string} [type]
+     * @param {number} [timeBeats] delay length in BEATS (the model calls it a multiplier of one beat)
+     * @param {number} [amount]
+     * @param {number} [time]
+     * @param {number} [feedback]
+     */
+    updateDelay = (
+        type = 'tape',
+        timeBeats = 1,
+        amount = 0,
+        time = this.audioCtx.currentTime,
+        feedback = DEFAULT_DELAY_FEEDBACK,
+    ) => {
         if (!this.stripNode) return
-        const time = this.audioCtx.currentTime
-        const params = this.stripNode.parameters
 
         const normalizedAmount = clamp(toFiniteNumber(amount, 0, 'amount'), 0, 1)
 
@@ -211,7 +235,7 @@ export default class Strip {
         // through mapStripEnum would report it as an unknown enum and fall back
         // to 'tape' — i.e. a delay where the track says there is none.
         if (type === NO_DELAY_TYPE || normalizedAmount <= 0) {
-            params.get('dlyMix')?.setTargetAtTime(0, time, RAMP_TIME)
+            this.#ramp('dlyMix', 0, time)
             return
         }
 
@@ -221,10 +245,11 @@ export default class Strip {
         const mode = DELAY_MODES[normalizedType] ?? 1
         const isPP = mode >= 1.5
 
-        params.get('dlyTimeL')?.setTargetAtTime(isPP ? delaySeconds * 0.667 : delaySeconds, time, RAMP_TIME)
-        params.get('dlyTimeR')?.setTargetAtTime(delaySeconds, time, RAMP_TIME)
-        params.get('dlyMode')?.setTargetAtTime(mode, time, RAMP_TIME)
-        params.get('dlyMix')?.setTargetAtTime(normalizedAmount, time, RAMP_TIME)
+        this.#ramp('dlyTimeL', isPP ? delaySeconds * 0.667 : delaySeconds, time)
+        this.#ramp('dlyTimeR', delaySeconds, time)
+        this.#ramp('dlyFb', clamp(toFiniteNumber(feedback, DEFAULT_DELAY_FEEDBACK), 0, 0.99), time)
+        this.#ramp('dlyMode', mode, time)
+        this.#ramp('dlyMix', normalizedAmount, time)
     }
 
     delete = () => {

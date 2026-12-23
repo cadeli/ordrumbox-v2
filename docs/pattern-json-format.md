@@ -128,24 +128,25 @@ Used by `volumeLfo`, `transposeLfo`, `panLfo`, `filterCutoffLfo` and `filterQLfo
 
 ## Note object
 
-| File key               | Runtime key             | Type                                   | Default | Range | Description                                                                                     |
-| ---------------------- | ----------------------- | -------------------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------- |
-| `velocity`             | same                    | `number`                               | `0.8`   | 0–1   | Note volume                                                                                     |
-| `beat`                 | same                    | `integer`                              | `0`     | ≥ 0   | Beat in the track, 0-based                                                                      |
-| `step`                 | `beatStep`              | `integer`                              | `0`     | ≥ 0   | Step **within the beat**, 0 to `stepsPerBeat - 1`                                               |
-| `pitch`                | same                    | `integer`                              | `0`     | —     | Pitch offset in semitones. Not renamed, unlike the track's                                      |
-| `pan`                  | same                    | `number`                               | `0`     | -1–1  | Stereo pan                                                                                      |
-| `cycle`                | `every`                 | `integer`                              | `1`     | 1–16  | Play once every N **passes of the pattern**: `(pass + cycleOffset) % cycle === 0`               |
-| `probability`          | `prob`                  | `number`                               | `1`     | 0–1   | Probability that the note plays                                                                 |
-| `retriggerRate`        | `rate`                  | `integer`                              | `1`     | 1–16  | Spacing of the hits: 1–7 = `rate/8` step, 8–16 = `rate - 7` steps (8 = 1 step)                  |
-| `retriggerCount`       | same                    | `integer`                              | `1`     | 1–16  | Number of hits, first one included. With `arp`, the number of arpeggio notes                    |
-| `arp`                  | same                    | `string \| number[] \| object \| null` | `null`  | —     | See below                                                                                       |
-| `retriggerProbability` | `arpTriggerProbability` | `number`                               | `1`     | 0–1   | Probability of each arpeggio note, retrigger and euclidean hit. The note itself is not affected |
-| `euclideanPulses`      | `euclideanFill`         | `integer`                              | `0`     | 0–16  | Euclidean pulses up to the next note, 0 = off                                                   |
-| `euclideanRotation`    | same                    | `integer`                              | `0`     | 0–15  | Rotation of the euclidean hits, in steps                                                        |
-| `cycleOffset`          | `pos`                   | `integer`                              | `0`     | 0–15  | Which pass of the `cycle` plays. Not a timing offset                                            |
-| `arpScale`             | `_arpScale`             | `string`                               | —       | —     | Scale chosen in the Note Editor                                                                 |
-| `arpDirection`         | `_arpType`              | `string`                               | —       | —     | Direction chosen in the Note Editor                                                             |
+| File key               | Runtime key             | Type                                   | Default | Range     | Description                                                                                                      |
+| ---------------------- | ----------------------- | -------------------------------------- | ------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `velocity`             | same                    | `number`                               | `0.8`   | 0–1       | Note volume                                                                                                      |
+| `beat`                 | same                    | `integer`                              | `0`     | ≥ 0       | Beat in the track, 0-based                                                                                       |
+| `step`                 | `beatStep`              | `integer`                              | `0`     | ≥ 0       | Step **within the beat**, 0 to `stepsPerBeat - 1`                                                                |
+| `pitch`                | same                    | `integer`                              | `0`     | —         | Pitch offset in semitones. Not renamed, unlike the track's                                                       |
+| `pan`                  | same                    | `number`                               | `0`     | -1–1      | Stereo pan                                                                                                       |
+| `cycle`                | `every`                 | `integer`                              | `1`     | 1–16      | Play once every N **passes of the pattern**: `(pass + cycleOffset) % cycle === 0`                                |
+| `probability`          | `prob`                  | `number`                               | `1`     | 0–1       | Probability that the note plays                                                                                  |
+| `retriggerRate`        | `rate`                  | `integer`                              | `1`     | 1–16      | Spacing of the hits: 1–7 = `rate/8` step, 8–16 = `rate - 7` steps (8 = 1 step)                                   |
+| `retriggerCount`       | same                    | `integer`                              | `1`     | 1–16      | Number of hits, first one included. With `arp`, the number of arpeggio notes                                     |
+| `arp`                  | same                    | `string \| number[] \| object \| null` | `null`  | —         | See below                                                                                                        |
+| `retriggerProbability` | `arpTriggerProbability` | `number`                               | `1`     | 0–1       | Probability of each arpeggio note, retrigger and euclidean hit. The note itself is not affected                  |
+| `euclideanPulses`      | `euclideanFill`         | `integer`                              | `0`     | 0–16      | Euclidean pulses up to the next note, 0 = off                                                                    |
+| `euclideanRotation`    | same                    | `integer`                              | `0`     | 0–15      | Rotation of the euclidean hits, in steps                                                                         |
+| `cycleOffset`          | `pos`                   | `integer`                              | `0`     | 0–15      | Which pass of the `cycle` plays. Not a timing offset                                                             |
+| `arpScale`             | `_arpScale`             | `string`                               | —       | —         | Scale chosen in the Note Editor                                                                                  |
+| `arpDirection`         | `_arpType`              | `string`                               | —       | —         | Direction chosen in the Note Editor                                                                              |
+| `lengthSteps`          | same                    | `number`                               | `1`     | 0.25–1024 | How long the note is held, in steps of its track. A synth or MIDI note ends there, a sample plays to its own end |
 
 `arp` takes one of these forms:
 

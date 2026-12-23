@@ -78,7 +78,7 @@ describe('live MIDI output', () => {
         enable()
         await play(player, TICK, 2 * TICK)
         expect(sent).toEqual([{ channel: 9, key: 36, velocity: 127, time: 1000 }])
-        expect(midi.sendNoteOff).toHaveBeenCalledExactlyOnceWith(9, 36, 1100)
+        expect(midi.sendNoteOff).toHaveBeenCalledExactlyOnceWith(9, 36, 1125) // one step at 120 BPM
     })
 
     it('plays the notes the MIDI export writes: channels, keys, velocities', async () => {

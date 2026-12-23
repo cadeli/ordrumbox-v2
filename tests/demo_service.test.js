@@ -84,6 +84,21 @@ describe('DemoService', () => {
         expect([appState.patterns.length, appState.songs.length]).toEqual([patternCount, 1])
     })
 
+    it('adds every song and pattern of every style at once, in one undo step', async () => {
+        await service.addPatterns('02-techno.json', ['techno'])
+        const styles = await service.listStyles()
+
+        await service.addAll()
+
+        expect(new Set(ids(appState.patterns))).toEqual(new Set(styles.flatMap(({ patterns }) => ids(patterns))))
+        expect(appState.patterns).toHaveLength(styles.flatMap(({ patterns }) => patterns).length)
+        expect(ids(appState.songs)).toEqual(styles.flatMap(({ songs }) => ids(songs)))
+        expect(appState.patterns[appState.selectedPatternIdx].id).toBe('techno')
+
+        registry.history.undo()
+        expect([ids(appState.patterns), appState.songs]).toEqual([['techno'], []])
+    })
+
     it('keeps a pattern already in the library, and selects it', async () => {
         await service.addPatterns('01-house.json', ['house'])
         await service.addPatterns('02-techno.json', ['techno'])

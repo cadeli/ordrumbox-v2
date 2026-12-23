@@ -1,11 +1,11 @@
 // src/logic/midi/midi_out.js — Real-time MIDI note output for playback and previews.
 
+import { TICK } from '../../core/constants.js'
+import { getHeldSteps } from '../../core/notes.js'
 import { getTracksArray } from '../../core/tracks.js'
 import { assignChannels, flatNoteToMidi } from './midi_mapping.js'
 
 /** @typedef {import('../../audio/player.js').MidiSink} MidiSink */
-
-const NOTE_DURATION_MS = 100
 
 /**
  * Sends the notes the player sounds to the selected MIDI output.
@@ -44,8 +44,9 @@ export default class MidiOut {
      * @param {import('../../model/flat_note.js').default} flatNote
      * @param {{tracks?: object|object[]}} pattern - the pattern the note belongs to
      * @param {number} atTime - AudioContext time the note sounds at, swing included
+     * @param {number} secondsPerTick - duration of a sequencer tick, for the note's length
      */
-    sendNote(flatNote, pattern, atTime) {
+    sendNote(flatNote, pattern, atTime, secondsPerTick) {
         const midi = this.#getMidiManager()
         if (!midi?.isReady || !midi.selectedOutputId) return
 
@@ -56,7 +57,8 @@ export default class MidiOut {
 
         const startTime = performance.now() + (atTime - this.#audioCtx.currentTime) * 1000
         midi.sendNoteOn(channel, noteKey, velocity, startTime)
-        midi.sendNoteOff(channel, noteKey, startTime + NOTE_DURATION_MS)
+        const heldTicks = (getHeldSteps(flatNote.note) * TICK) / (flatNote.track.stepsPerBeat || 4)
+        midi.sendNoteOff(channel, noteKey, startTime + heldTicks * secondsPerTick * 1000)
     }
 
     /** Silences every note, on every channel. */

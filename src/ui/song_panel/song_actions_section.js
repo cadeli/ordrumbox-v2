@@ -9,7 +9,7 @@ import { songMeasureAtTick } from '../../patterns/song_playback.js'
 import { TICK } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 import { emitStructureChanged, playbackEvents } from '../../state/event_bus.js'
-import DemoDialog from './demo_dialog.js'
+import DemoDialog from '../components/demo_dialog.js'
 
 export default class SongActionsSection {
     #editor

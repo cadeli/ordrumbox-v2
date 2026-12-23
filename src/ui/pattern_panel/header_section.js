@@ -34,6 +34,7 @@ export default class HeaderSection {
                 <button class="pp-action-btn" data-pp-action="rename" title="Rename pattern">✎</button>
                 <button class="pp-action-btn" data-pp-action="save" title="Export Pattern">↓</button>
                 <button class="pp-action-btn" data-pp-action="replace" title="Load / replace pattern">↑</button>
+                <button class="pp-action-btn" data-pp-action="demos" title="Browse the demo songs and patterns by style">Demos</button>
             </div>
             <span class="pp-name">${this.#editor.esc(valueOrFallback(pattern.name, 'Unnamed', 'PatternPanel', 'name fallback'))}</span>
             <span class="pp-meta">${pattern.bpm ?? 120} BPM · ${totalBeats} beats (${totalMeasures} measures) · Page ${currentPage + 1}</span>

@@ -54,6 +54,7 @@ export const SONG_MAX_BPM = 300
  * @property {number} bpm
  * @property {number} [loopMeasureCount]
  * @property {SongClip[]} clips
+ * @property {import('./automation_schema.js').AutomationLane[]} [automations] - only when the song has some
  */
 
 /**
@@ -73,6 +74,7 @@ export const SONG_DEFAULTS = Object.freeze({
 // The id helpers live in core/ids.js (core may not import model, and idb.js
 // needs them for its migration); re-exported here as the domain-facing entry.
 import { slugify, uniqueId, ensurePatternId } from '../core/ids.js'
+import { normalizeAutomations } from './automation_schema.js'
 
 export { slugify, uniqueId, ensurePatternId }
 
@@ -176,6 +178,7 @@ export function normalizeSong(raw, knownPatternIds) {
     }
 
     const bpm = Number(raw.bpm)
+    const automations = normalizeAutomations(raw.automations)
     return {
         ok: true,
         song: {
@@ -185,6 +188,7 @@ export function normalizeSong(raw, knownPatternIds) {
             bpm: Number.isFinite(bpm) && bpm >= SONG_MIN_BPM && bpm <= SONG_MAX_BPM ? bpm : SONG_DEFAULTS.bpm,
             ...(Number(raw.loopMeasureCount) > 0 ? { loopMeasureCount: Math.floor(Number(raw.loopMeasureCount)) } : {}),
             clips,
+            ...(automations.length > 0 ? { automations } : {}),
         },
         dropped,
     }

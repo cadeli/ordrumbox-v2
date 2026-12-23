@@ -7,6 +7,7 @@ import { logger } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
 import { TICK } from '../core/constants.js'
 
+/** Voices of each kind, samples and synths: a drum hit never steals a held synth note. */
 const MAX_POLYPHONY = 16
 
 /**
@@ -23,8 +24,13 @@ const MAX_POLYPHONY = 16
  */
 
 export default class Sound {
-    #activeVoiceSet
+    #sampleVoiceSet = new Set()
+    #synthVoiceSet = new Set()
     #stripParamCache
+    /** Track name -> the track its strip last played */
+    #stripTracks = new Map()
+    /** @type {{automation: import('../patterns/song_automation.js').default, position: number}|null} */
+    #automated = null
 
     /** @param {BaseAudioContext} audioCtx @param {Mixer} mixer @param {Record<string, SoundEntry>} sounds @param {Record<string, object>} generatedSounds @param {boolean} [isOffline] @param {any} [transport] @param {any} [resourcesLoader] @param {(() => number)|null} [getBpm] */
     constructor(
@@ -47,7 +53,6 @@ export default class Sound {
         /** Mono tracks only: the voice currently held by each mono track. */
         this.monoVoiceByTrack = new WeakMap()
         this.activeSynthVoices = new Set()
-        this.#activeVoiceSet = new Set()
         this.nodePool = new NodePool(audioCtx)
         // The synth-voice pool releases nodes on a JS `setTimeout` keyed to
         // wall-clock time (see synth_voice_pool.js / worklet_synth_voice.js).
@@ -113,9 +118,8 @@ export default class Sound {
         // is freed right away. In offline export, onended never fires
         // during the scheduling loop, so without this the set fills up
         // and steals voices far too aggressively.
-        if (this.#activeVoiceSet.has(voice)) {
-            this.#activeVoiceSet.delete(voice)
-        }
+        this.#sampleVoiceSet.delete(voice)
+        this.#synthVoiceSet.delete(voice)
         if (this.activeSynthVoices.has(voice)) {
             this.activeSynthVoices.delete(voice)
         }
@@ -147,6 +151,15 @@ export default class Sound {
         }
     }
 
+    /** Stops the oldest voices until one more fits. @param {Set<BaseVoice>} voices @param {number} time */
+    #makeRoom(voices, time) {
+        while (voices.size >= MAX_POLYPHONY) {
+            const [oldest] = voices
+            voices.delete(oldest)
+            this.stopVoice(oldest, time)
+        }
+    }
+
     /** @param {FlatNote} flatNote @param {number} time @param {PlayVoiceOpts} [opts] @returns {Promise<BaseVoice|null>} */
     #playVoice = async (flatNote, time, opts = {}) => {
         try {
@@ -155,12 +168,8 @@ export default class Sound {
             this.updateStripFromTrack(strip, flatNote.track, time)
 
             // Polyphony limit: steal oldest voice when at capacity
-            if (this.#activeVoiceSet.size >= MAX_POLYPHONY) {
-                const oldest = this.#activeVoiceSet.values().next().value
-                if (oldest) {
-                    this.stopVoice(oldest, time)
-                }
-            }
+            const activeVoices = flatNote.track.useSoftSynth ? this.#synthVoiceSet : this.#sampleVoiceSet
+            this.#makeRoom(activeVoices, time)
 
             if (opts.syncGeneratedSounds) {
                 this.voiceFactory.generatedSounds = this.generatedSounds
@@ -169,15 +178,11 @@ export default class Sound {
             if (voice) {
                 // Re-check polyphony after await — concurrent play() calls
                 // may have added voices while createVoice() was pending.
-                while (this.#activeVoiceSet.size >= MAX_POLYPHONY) {
-                    const oldest = this.#activeVoiceSet.values().next().value
-                    if (oldest) this.stopVoice(oldest, time)
-                    else break
-                }
-                this.#activeVoiceSet.add(voice)
+                this.#makeRoom(activeVoices, time)
+                activeVoices.add(voice)
                 const prevOnEnded = voice.onEnded
                 voice.onEnded = () => {
-                    this.#activeVoiceSet.delete(voice)
+                    activeVoices.delete(voice)
                     prevOnEnded?.()
                 }
                 let lfoContext = null
@@ -201,7 +206,7 @@ export default class Sound {
                 // Extra guard: if another play() call registered a different
                 // voice for this track while we were awaiting setup(), skip.
                 if (flatNote.track.mono && this.monoVoiceByTrack.get(flatNote.track) !== voice) {
-                    this.#activeVoiceSet.delete(voice)
+                    activeVoices.delete(voice)
                     voice.cleanup()
                     return null
                 }
@@ -274,16 +279,35 @@ export default class Sound {
         if (!strip || !track) return
 
         const name = track.name
-        const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.velocity}|${track.pan}`
+        this.#stripTracks.set(name, track)
+        if (this.#automated) track = this.#automated.automation.stripTrack(track, this.#automated.position)
+        const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.delayFeedback}|${track.velocity}|${track.pan}|${track.mute}|${!!track.velocityLfo}|${!!track.panLfo}|${!!track.filterFreqLfo}|${!!track.filterQLfo}`
         if (this.#stripParamCache.get(name) === fp) return
         this.#stripParamCache.set(name, fp)
 
         applyTrackToStrip(strip, track, time)
     }
 
+    /**
+     * Set the strips heard so far as the song's automation has them at `position`,
+     * and those of the notes to come. Without automation they go back to their track.
+     * @param {import('../patterns/song_automation.js').default|null} automation
+     * @param {number} [position]
+     * @param {number} [time]
+     */
+    automateStrips = (automation, position = 0, time = this.audioCtx.currentTime) => {
+        if (!automation && !this.#automated) return
+        this.#automated = automation ? { automation, position } : null
+        for (const [name, track] of this.#stripTracks) {
+            const strip = this.mixer?.strips?.[name]
+            if (strip) this.updateStripFromTrack(strip, track, time)
+        }
+        if (!automation) this.#stripTracks.clear()
+    }
+
     stopAllVoices = () => {
         const time = this.audioCtx?.currentTime ?? 0
-        for (const voice of this.#activeVoiceSet) {
+        for (const voice of [...this.#sampleVoiceSet, ...this.#synthVoiceSet]) {
             try {
                 if (voice && typeof voice.stop === 'function') {
                     voice.stop(time)
@@ -292,7 +316,8 @@ export default class Sound {
                 logger.warn('Sound', 'stopAllVoices: voice.stop failed', e)
             }
         }
-        this.#activeVoiceSet.clear()
+        this.#sampleVoiceSet.clear()
+        this.#synthVoiceSet.clear()
         this.activeSynthVoices.clear()
         /** Mono tracks only: the voice currently held by each mono track. */
         this.monoVoiceByTrack = new WeakMap()

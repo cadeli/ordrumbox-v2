@@ -1,7 +1,7 @@
 // src/ui/piano_roll/render_section.js
 // Renders the piano roll: key column, grid, loop point, notes and cursor.
 
-import { getNoteAbsoluteStep } from '../../core/notes.js'
+import { getHeldSteps, getNoteAbsoluteStep } from '../../core/notes.js'
 import { getTrackLoopAtStep } from '../../core/tracks.js'
 import { noteOpacity, noteTriggerKind } from '../components/note_paint.js'
 import { createStepResolver } from '../../patterns/step_resolver.js'
@@ -154,7 +154,9 @@ export default class RenderSection {
             const el = document.createElement('div')
             el.className = `pp-pr-note${this.#editor.selection.note === note ? ' selected' : ''}`
             el.style.left = `${pageStep * this.#editor.viewport.cellWidth + 1}px`
-            el.style.width = `${this.#editor.viewport.cellWidth - 2}px`
+            // only a synth note is held for its length: a sample plays to its own end
+            const heldSteps = track.useSoftSynth ? Math.min(getHeldSteps(note), pageEndStep - step) : 1
+            el.style.width = `${Math.max(4, heldSteps * this.#editor.viewport.cellWidth - 2)}px`
             el.style.bottom = `${row * NOTE_HEIGHT + 1}px`
             el.style.height = `${NOTE_HEIGHT - 2}px`
             el.style.opacity = noteOpacity(note.velocity).toFixed(2)

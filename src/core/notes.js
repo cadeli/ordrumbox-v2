@@ -1,4 +1,4 @@
-import { toFiniteNumber } from './numbers.js'
+import { clamp, toFiniteNumber } from './numbers.js'
 import { NOTE_POSITION_KEYS } from './note_schema.js'
 
 /**
@@ -156,4 +156,18 @@ export function getStepSpacing(value) {
     } else {
         return value - 7
     }
+}
+
+/** Bounds of a held note as it plays, in steps: a file may go below what an edit allows. */
+const MIN_HELD_STEPS = 0.05
+const MAX_HELD_STEPS = 1024
+
+/**
+ * Steps a note is held as it plays: one when it has no usable length.
+ * @param {{lengthSteps?: number}|null|undefined} note
+ * @returns {number}
+ */
+export function getHeldSteps(note) {
+    const steps = Number(note?.lengthSteps ?? 1)
+    return Number.isFinite(steps) ? clamp(steps, MIN_HELD_STEPS, MAX_HELD_STEPS) : 1
 }

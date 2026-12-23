@@ -90,8 +90,10 @@ export class DemoService {
         await this.#add(
             song.name,
             library.patterns.filter(({ id }) => played.has(id)),
-            song,
+            [song],
         )
+        this.#registry.cmd.setSelectedSongIdx(appState.songs.findIndex(({ id }) => id === song.id))
+        await this.#selectPattern(song.clips[0].pattern)
     }
 
     /**
@@ -104,13 +106,26 @@ export class DemoService {
         const chosen = patterns.filter(({ id }) => patternIds.includes(id))
         if (chosen.length === 0) throw new Error(`No such pattern in ${file}`)
         await this.#add(chosen.length === 1 ? chosen[0].name : `${chosen.length} patterns`, chosen)
+        await this.#selectPattern(chosen[0].id)
+    }
+
+    /** Copy every song and pattern of every style into the library; the selection stays where it is. */
+    async addAll() {
+        const styles = await this.listStyles()
+        const libraries = await Promise.all(styles.map(({ file }) => this.#loadStyle(file)))
+        await this.#add(
+            'All styles',
+            libraries.flatMap(({ patterns }) => patterns),
+            libraries.flatMap(({ songs = [] }) => songs),
+        )
+        emitStructureChanged()
     }
 
     async #loadStyle(file) {
         return libraryFromFile(await this.#registry.resourcesLoader.loadJsonResource(ResourcesLoader.DEMOS_PATH + file))
     }
 
-    async #add(label, patterns, song = null) {
+    async #add(label, patterns, songs = []) {
         const { cmd, resourcesLoader } = this.#registry
         const knownPatterns = new Set(appState.patterns.map(({ id }) => id))
         const newPatterns = patterns.filter(({ id }) => !knownPatterns.has(id))
@@ -123,10 +138,11 @@ export class DemoService {
         const addedPatterns = appState.patterns.filter(({ id }) => newPatternIds.has(id))
 
         appState.songs ??= []
-        const isNewSong = song && !appState.songs.some(({ id }) => id === song.id)
-        const { songs: addedSongs } = isNewSong
-            ? normalizeSongs([song], new Set(appState.patterns.map(({ id }) => id)))
-            : { songs: [] }
+        const knownSongs = new Set(appState.songs.map(({ id }) => id))
+        const { songs: addedSongs } = normalizeSongs(
+            songs.filter(({ id }) => !knownSongs.has(id)),
+            new Set(appState.patterns.map(({ id }) => id)),
+        )
         appState.songs.push(...addedSongs)
 
         if (addedPatterns.length > 0 || addedSongs.length > 0) {
@@ -134,17 +150,21 @@ export class DemoService {
             resourcesLoader.persistPatterns()
         }
 
-        if (song) cmd.setSelectedSongIdx(appState.songs.findIndex(({ id }) => id === song.id))
         // the samples of every pattern, not only of the selected one: a song plays them all
         await resourcesLoader.loadSamplesForPatterns(
             patterns.map(({ id }) => appState.patterns.find((p) => p.id === id)),
         )
-        await cmd.setSelectedPatternIdx(appState.patterns.findIndex(({ id }) => id === patterns[0].id))
+    }
+
+    /** @param {string} patternId */
+    async #selectPattern(patternId) {
+        const { cmd } = this.#registry
+        await cmd.setSelectedPatternIdx(appState.patterns.findIndex(({ id }) => id === patternId))
         cmd.resetPage()
         emitStructureChanged()
     }
 
-    /** One undo step for the whole demo. */
+    /** One undo step for all that was added. */
     #record(label, addedPatterns, addedSongs) {
         const { cmd, resourcesLoader } = this.#registry
         const patternIds = new Set(addedPatterns.map(({ id }) => id))

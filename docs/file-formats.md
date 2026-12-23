@@ -21,7 +21,7 @@ A bare array of patterns is accepted too.
 
 ### Demos (`assets/data/demos/`)
 
-One library file per style, the same files as in the Rust app. They are not read at startup: **Demos** in the Song Panel reads `index.json` (the names of the songs and patterns of each file), then the file of the demo that is added. `index.json` is written by `scripts/sync_rust_assets.mjs`.
+One library file per style, the same files as in the Rust app. They are not read at startup: **Demos**, in the Song and Pattern Panels, reads `index.json` (the names of the songs and patterns of each file), then the file of the demo that is added. `index.json` is written by `scripts/sync_rust_assets.mjs`.
 
 ### Song (arrangement)
 
@@ -35,8 +35,7 @@ Source of truth: `src/model/song_schema.js`.
 | `bpm`          | same               | `number`  | `120`   | Tempo of the whole arrangement (20–300)                       |
 | `loopMeasures` | `loopMeasureCount` | `integer` | —       | Loop length in measures. Missing or 0 = the whole arrangement |
 | `clips`        | same               | `Clip[]`  | `[]`    | Clips, which may overlap                                      |
-
-Song files may also contain `automations`, written by the Rust app. This app does not play them, and drops them when it loads a song.
+| `automations`  | same               | `Lane[]`  | —       | Automation lanes, when the song has some                      |
 
 ### Clip
 
@@ -47,6 +46,38 @@ Song files may also contain `automations`, written by the Rust app. This app doe
 | `measureCount` | same        | `number`  | `1`     | Length in measures of 4 beats, may be fractional |
 
 A clip whose pattern is not in the file is dropped, with a warning.
+
+### Automation lane
+
+Source of truth: `src/model/automation_schema.js`. Lanes are written in the Rust app. This app plays and keeps them, but has no editor for them.
+
+| File key     | Runtime key | Type      | Default | Description                                                      |
+| ------------ | ----------- | --------- | ------- | ---------------------------------------------------------------- |
+| `instrument` | same        | `string`  | —       | Name of the tracks it acts on, in every pattern of the song      |
+| `target`     | same        | `string`  | —       | The control it sets, see below                                   |
+| `points`     | same        | `Point[]` | `[]`    | `{step, value}`, `step` in sixteenths from the start of the song |
+| `bypassed`   | same        | `boolean` | `false` | Kept but not played                                              |
+| `rows`       | same        | `integer` | `1`     | Height of the lane in the Rust app                               |
+
+A point holds until the next one. Its `value` is 0 to 1, or `null` to give the control back to the pattern. Three points or more on adjacent steps are a curve: the value glides between them. A lane replaces the track's own value and the LFO of the same control; the track itself never changes.
+
+| Target                              | Effect of 0 to 1                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| `mute`, `solo`                      | On from 0.5. A `solo` silences the other instruments in every pattern    |
+| `volume`                            | Silent at 0, then -60 dB to 0 dB                                         |
+| `pan`                               | Left to right                                                            |
+| `cutoff`                            | 20 Hz to 20 kHz, logarithmic. Turns on the filter of a track without one |
+| `q`                                 | 0.707 to 18.707                                                          |
+| `reverbMix`, `delayMix`             | Amount of the track's own reverb or delay                                |
+| `delayFeedback`                     | 0 to 0.95                                                                |
+| `saturation`                        | Amount                                                                   |
+| `transpose`                         | -24 to 24 semitones, read as each note starts                            |
+| `probability`                       | Chance that each note plays                                              |
+| `groove` (formerly `swing`)         | Swing amount, in pairs of steps for a track without a swing              |
+| `echoSend`, `reverbSend`, `compMix` | Kept, not played: this app has no such control                           |
+| `bitcrush`, `hardClip`              | Kept, not played: this app has no such control                           |
+
+A lane without an instrument or with another target is dropped.
 
 ---
 

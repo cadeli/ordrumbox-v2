@@ -171,22 +171,23 @@ Adds multiple notes to a pattern. A number outside its range is brought back to 
 
 **Note properties:**
 
-| Property                | Type                              | Range   | Default  | Description                                                                            |
-| ----------------------- | --------------------------------- | ------- | -------- | -------------------------------------------------------------------------------------- |
-| `trackName`             | string                            |         | required | Instrument name (e.g. KICK, SNARE)                                                     |
-| `step`                  | integer                           | >= 0    | required | Absolute step number (0-based)                                                         |
-| `velocity`              | number                            | 0-1     | 0.8      | Note velocity                                                                          |
-| `pan`                   | number                            | -1 to 1 | 0        | Stereo pan                                                                             |
-| `pitch`                 | number                            |         | 0        | Pitch offset in semitones                                                              |
-| `every`                 | integer                           | 1-16    | 1        | Play once every N passes of the pattern                                                |
-| `pos`                   | integer                           | 0-15    | 0        | Which of those passes plays                                                            |
-| `prob`                  | number                            | 0-1     | 1        | Probability that the note plays                                                        |
-| `retriggerCount`        | integer                           | 1-16    | 1        | Number of hits, first one included. With `arp`, number of arpeggio notes               |
-| `rate`                  | integer                           | 1-16    | 1        | Spacing of the hits: 1-7 = rate/8 of a step, 8-16 = rate-7 steps (8 = 1 step)          |
-| `arp`                   | string / number[] / object / null |         | null     | Arpeggio, see [Triggers, retriggers and arpeggios](#triggers-retriggers-and-arpeggios) |
-| `arpTriggerProbability` | number                            | 0-1     | 1        | Probability of each arpeggio note, retrigger and euclidean hit                         |
-| `euclideanFill`         | integer                           | 0-16    | 0        | Euclidean pulses up to the next note (0 = off)                                         |
-| `euclideanRotation`     | integer                           | 0-15    | 0        | Rotation of the euclidean hits, in steps                                               |
+| Property                | Type                              | Range     | Default  | Description                                                                            |
+| ----------------------- | --------------------------------- | --------- | -------- | -------------------------------------------------------------------------------------- |
+| `trackName`             | string                            |           | required | Instrument name (e.g. KICK, SNARE)                                                     |
+| `step`                  | integer                           | >= 0      | required | Absolute step number (0-based)                                                         |
+| `velocity`              | number                            | 0-1       | 0.8      | Note velocity                                                                          |
+| `pan`                   | number                            | -1 to 1   | 0        | Stereo pan                                                                             |
+| `pitch`                 | number                            |           | 0        | Pitch offset in semitones                                                              |
+| `every`                 | integer                           | 1-16      | 1        | Play once every N passes of the pattern                                                |
+| `pos`                   | integer                           | 0-15      | 0        | Which of those passes plays                                                            |
+| `prob`                  | number                            | 0-1       | 1        | Probability that the note plays                                                        |
+| `retriggerCount`        | integer                           | 1-16      | 1        | Number of hits, first one included. With `arp`, number of arpeggio notes               |
+| `rate`                  | integer                           | 1-16      | 1        | Spacing of the hits: 1-7 = rate/8 of a step, 8-16 = rate-7 steps (8 = 1 step)          |
+| `arp`                   | string / number[] / object / null |           | null     | Arpeggio, see [Triggers, retriggers and arpeggios](#triggers-retriggers-and-arpeggios) |
+| `arpTriggerProbability` | number                            | 0-1       | 1        | Probability of each arpeggio note, retrigger and euclidean hit                         |
+| `euclideanFill`         | integer                           | 0-16      | 0        | Euclidean pulses up to the next note (0 = off)                                         |
+| `euclideanRotation`     | integer                           | 0-15      | 0        | Rotation of the euclidean hits, in steps                                               |
+| `lengthSteps`           | number                            | 0.25-1024 | 1        | How long a synth note is held, in steps of its track. A sample plays to its own end    |
 
 **Input:**
 

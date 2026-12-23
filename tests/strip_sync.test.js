@@ -29,7 +29,7 @@ describe('applyTrackToStrip', () => {
     it('calls strip.updateFilter when filterType is set', () => {
         const strip = makeStrip()
         applyTrackToStrip(strip, { name: 'KICK', filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }, 1.0)
-        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, 0.7)
+        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, 0.7, 1.0)
     })
 
     it('skips strip.updateFilter when filterType is absent', () => {
@@ -50,7 +50,7 @@ describe('applyTrackToStrip', () => {
             },
             1.0,
         )
-        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', undefined, undefined)
+        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', undefined, undefined, 1.0)
     })
 
     it('passes q=undefined to updateFilter when filterQLfo is set', () => {
@@ -66,7 +66,7 @@ describe('applyTrackToStrip', () => {
             },
             1.0,
         )
-        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, undefined)
+        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, undefined, 1.0)
     })
 
     it('passes freq=undefined and q=undefined when both LFOs are set', () => {
@@ -83,31 +83,31 @@ describe('applyTrackToStrip', () => {
             },
             1.0,
         )
-        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', undefined, undefined)
+        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', undefined, undefined, 1.0)
     })
 
     it('calls updateSaturation with amount=0 when sat=false', () => {
         const strip = makeStrip()
         applyTrackToStrip(strip, { name: 'KICK', saturationType: 'soft', sat: false, saturationAmount: 0.5 }, 1.0)
-        expect(strip.updateSaturation).toHaveBeenCalledWith('soft', 0)
+        expect(strip.updateSaturation).toHaveBeenCalledWith('soft', 0, 1.0)
     })
 
     it('calls updateSaturation with amount when sat=true', () => {
         const strip = makeStrip()
         applyTrackToStrip(strip, { name: 'KICK', saturationType: 'hard', sat: true, saturationAmount: 0.7 }, 1.0)
-        expect(strip.updateSaturation).toHaveBeenCalledWith('hard', 0.7)
+        expect(strip.updateSaturation).toHaveBeenCalledWith('hard', 0.7, 1.0)
     })
 
     it('calls updateReverb with amount=0 when reverbOn=false', () => {
         const strip = makeStrip()
         applyTrackToStrip(strip, { name: 'KICK', reverbType: 'room', reverbOn: false, reverbAmount: 0.5 }, 1.0)
-        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0)
+        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0, 1.0)
     })
 
     it('calls updateReverb with amount when reverbOn=true', () => {
         const strip = makeStrip()
         applyTrackToStrip(strip, { name: 'KICK', reverbType: 'hall', reverbOn: true, reverbAmount: 0.6 }, 1.0)
-        expect(strip.updateReverb).toHaveBeenCalledWith('hall', 0.6)
+        expect(strip.updateReverb).toHaveBeenCalledWith('hall', 0.6, 1.0)
     })
 
     it('calls updateDelay with amount=0 when delayOn=false', () => {
@@ -117,7 +117,7 @@ describe('applyTrackToStrip', () => {
             { name: 'KICK', delayType: 'tape', delayOn: false, delayTime: 1, delayDepth: 0.4 },
             1.0,
         )
-        expect(strip.updateDelay).toHaveBeenCalledWith('tape', 1, 0)
+        expect(strip.updateDelay).toHaveBeenCalledWith('tape', 1, 0, 1.0, undefined)
     })
 
     it('calls updateDelay with amount when delayOn=true', () => {
@@ -127,7 +127,7 @@ describe('applyTrackToStrip', () => {
             { name: 'KICK', delayType: 'pingpong', delayOn: true, delayTime: 2, delayDepth: 0.3 },
             1.0,
         )
-        expect(strip.updateDelay).toHaveBeenCalledWith('pingpong', 2, 0.3)
+        expect(strip.updateDelay).toHaveBeenCalledWith('pingpong', 2, 0.3, 1.0, undefined)
     })
 
     it('sets velocity on strip.output.gain', () => {

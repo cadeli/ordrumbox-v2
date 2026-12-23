@@ -243,8 +243,14 @@ export function generateSubNotesWithEuclidean(
     }
 }
 
-/** @param {Partial<Pattern>} pattern @param {number} [loop] @param {number} [tick] @returns {Map<number, import('../model/flat_note.js').default[]>} */
-export function recomputeFlatNotes(pattern, loop = 0, tick = TICK) {
+/**
+ * @param {Partial<Pattern>} pattern
+ * @param {number} [loop]
+ * @param {number} [tick]
+ * @param {Set<string>} [drawnInstruments] - tracks whose own probability is left out, the caller drawing their notes
+ * @returns {Map<number, import('../model/flat_note.js').default[]>}
+ */
+export function recomputeFlatNotes(pattern, loop = 0, tick = TICK, drawnInstruments) {
     const flatNotes = new Map()
     const tickCountForPattern = computeTickCountForPattern(pattern.beatCount, tick)
 
@@ -258,7 +264,7 @@ export function recomputeFlatNotes(pattern, loop = 0, tick = TICK) {
 
         // Prob is a manual-group control: it is hidden while track.auto is on,
         // so only note.prob (shaped by the Engine panel) gates the notes there.
-        const trackProbability = track.auto ? 1 : (track.probability ?? 1)
+        const trackProbability = track.auto || drawnInstruments?.has(track.name) ? 1 : (track.probability ?? 1)
 
         for (const sourceNote of Object.values(track.notes)) {
             const note = variedNotes?.get(sourceNote) ?? sourceNote

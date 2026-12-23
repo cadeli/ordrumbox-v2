@@ -26,7 +26,7 @@
  * After rendering, the audio is sliced per slot and returned as an array.
  *
  * @param {import('@playwright/test').Page} page
- * @param {Array<{synthOverrides?: object, baseSynthSoundKey?: string}>} configs
+ * @param {Array<{synthOverrides?: object, baseSynthSoundKey?: string, note?: object}>} configs
  * @param {object} [opts]
  * @param {number} [opts.durationPerNote=1.0]
  * @param {number} [opts.gapSec=0.05]
@@ -141,6 +141,7 @@ export async function renderSynthBatch(page, configs, opts = {}) {
                     const offset = i * slotDuration
                     const testSound = deepMerge(structuredClone(baseSound), configs[i].synthOverrides ?? {})
                     engine.generatedSounds[TEST_KEY] = testSound
+                    Object.assign(pattern.tracks[0].notes[0], { lengthSteps: 1 }, configs[i].note)
                     await engine.playNotes(0, offset)
                 }
 

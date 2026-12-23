@@ -367,6 +367,10 @@
                         <td><strong>↑ Load</strong></td>
                         <td>Import a JSON pattern file as a new pattern and select it (the current pattern is kept)</td>
                     </tr>
+                    <tr>
+                        <td><strong>Demos</strong></td>
+                        <td>Browse the demo songs and patterns and add them to your library, as in the Song Panel</td>
+                    </tr>
                 </tbody>
             </table>
 
@@ -1062,6 +1066,15 @@
                         <td>0&ndash;1</td>
                         <td>1</td>
                         <td>Probability of triggering (1 = 100%)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Length</strong></td>
+                        <td>0.25&ndash;64</td>
+                        <td>1</td>
+                        <td>
+                            How long the note is held, in steps of its track. It applies to synth tracks and to MIDI; a
+                            sample plays to its own end
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -2200,12 +2213,20 @@
                     <tr>
                         <td><strong>Demos</strong></td>
                         <td>
-                            Browses the demo songs and patterns by style. Click one to add it to your library, or
-                            <strong>All patterns</strong> to add the whole style; ✓ marks those you already have
+                            Browses the demo songs and patterns, of all styles or of one. Click one to add it to your
+                            library, <strong>All patterns</strong> to add the patterns of the chosen style, or
+                            <strong>Add everything</strong> (with <strong>All styles</strong>) to add every song and
+                            pattern; ✓ marks those you already have
                         </td>
                     </tr>
                 </tbody>
             </table>
+            <p>
+                A song may carry <strong>automations</strong>, as most demo songs do: mutes, volume fades, filter sweeps
+                and other moves of an instrument along the song. They play in Song mode and in the song's WAV export,
+                and are saved with it, but cannot be edited here. The controls of the tracks do not move: a track may be
+                silent for a few measures although its Mute is off.
+            </p>
 
             <hr />
 

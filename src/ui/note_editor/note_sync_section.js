@@ -6,6 +6,7 @@ import { fmt, pitchToNoteName, knobFormat, knobUnit, renderOptions } from '../co
 import { OrSlider } from '../components/or_slider.js'
 import { syncComponentMap, syncKnobs } from '../components/sync_helpers.js'
 import { logger } from '../../core/logger.js'
+import { NOTE_DEFAULTS } from '../../core/note_schema.js'
 
 const ARP_TYPES = ['up', 'down', 'updown', 'random']
 const SCALES_URL = 'assets/data/scales.json'
@@ -55,6 +56,7 @@ const GROUPS = [
             { key: 'every', label: 'Passes', min: 1, max: 16, step: 1 },
             { key: 'pos', label: 'Phase', min: 0, max: 15, step: 1 },
             { key: 'prob', label: 'Prob', min: 0, max: 1, step: 0.01 },
+            { key: 'lengthSteps', label: 'Length', min: 0.25, max: 64, step: 0.25 },
         ],
     },
     {
@@ -227,7 +229,7 @@ export default class NoteSyncSection {
             ...p,
             key: p.id ?? p.key,
             param: p.key,
-            value: p.key === 'arpRange' ? arpState.range : (editor.note[p.key] ?? p.min),
+            value: p.key === 'arpRange' ? arpState.range : (editor.note[p.key] ?? NOTE_DEFAULTS[p.key] ?? p.min),
         }))
 
         this.#sliders = [

@@ -301,22 +301,22 @@ describe('Sound', () => {
     it('updateStripFromTrack calls strip.updateFilter when filterType is set', () => {
         const strip = makeStrip()
         sound.updateStripFromTrack(strip, { name: 'KICK', filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.5 }, 1.0)
-        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, 0.5)
+        expect(strip.updateFilter).toHaveBeenCalledWith('lowpass', 0.5, 0.5, 1.0)
     })
     it('updateStripFromTrack calls strip.updateReverb with 0 when reverbOn=false', () => {
         const strip = makeStrip()
         sound.updateStripFromTrack(strip, { name: 'KICK', reverbType: 'room', reverbOn: false, reverbAmount: 0.5 }, 1.0)
-        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0)
+        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0, 1.0)
     })
     it('updateStripFromTrack calls strip.updateReverb with amount when reverbOn=true', () => {
         const strip = makeStrip()
         sound.updateStripFromTrack(strip, { name: 'KICK', reverbType: 'room', reverbOn: true, reverbAmount: 0.4 }, 1.0)
-        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0.4)
+        expect(strip.updateReverb).toHaveBeenCalledWith('room', 0.4, 1.0)
     })
     it('updateStripFromTrack calls strip.updateDelay with 0 when delayOn=false', () => {
         const strip = makeStrip()
         sound.updateStripFromTrack(strip, { name: 'KICK', delayType: 'tape', delayOn: false, delayDepth: 0.3 }, 1.0)
-        expect(strip.updateDelay).toHaveBeenCalledWith('tape', undefined, 0)
+        expect(strip.updateDelay).toHaveBeenCalledWith('tape', undefined, 0, 1.0, undefined)
     })
     it('updateStripFromTrack applies track velocity to strip.output.gain', () => {
         const strip = makeStrip()
@@ -335,7 +335,7 @@ describe('Sound', () => {
             { name: 'KICK', saturationType: 'soft', sat: false, saturationAmount: 0.5 },
             1.0,
         )
-        expect(strip.updateSaturation).toHaveBeenCalledWith('soft', 0)
+        expect(strip.updateSaturation).toHaveBeenCalledWith('soft', 0, 1.0)
     })
 
     // ── mergeGeneratedSounds (merge, unlike Player/Engine.setGeneratedSounds) ──
@@ -614,5 +614,27 @@ describe('Sound', () => {
 
         sound.stopAllVoices()
         expect(overflowVoice.stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('a held synth note is not stolen by the drum hits played over it', async () => {
+        const track = (name, useSoftSynth) => ({
+            name,
+            useSoftSynth,
+            velocity: 0.8,
+            pan: 0,
+            beatCount: 4,
+            stepsPerBeat: 4,
+        })
+        const heldNote = makeVoice()
+        sound.generatedSounds = { PAD: {} }
+        sound.voiceFactory = { createVoice: vi.fn(() => heldNote), generatedSounds: {} }
+        await sound.playGenerated(makeFlatNote({ track: track('PAD', true) }), 1.0)
+        for (let i = 0; i < 20; i++) {
+            sound.voiceFactory = { createVoice: vi.fn(() => makeVoice()), generatedSounds: {} }
+            await sound.playSample(makeFlatNote({ track: track(`T${i}`, false) }), 1.0)
+        }
+
+        expect(heldNote.start).toHaveBeenCalled()
+        expect(heldNote.stop).not.toHaveBeenCalled()
     })
 })

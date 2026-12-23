@@ -20,6 +20,7 @@ import { logger } from '../src/core/logger.js'
 vi.mock('../src/audio/sound.js', () => ({
     default: class SoundMock {
         play = vi.fn(() => Promise.resolve())
+        automateStrips = vi.fn()
     },
 }))
 

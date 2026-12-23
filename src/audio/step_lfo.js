@@ -15,15 +15,17 @@ const LFO_SMOOTHING = 0.005
  * @param {number} tick
  * @param {number} atTime - AudioContext time
  * @param {number} TICK
+ * @param {object} [song] - what a song that plays the pattern changes
+ * @param {number} [song.bpm] - its tempo
+ * @param {(track: import('../model/track_schema.js').Track) => import('../model/track_schema.js').Track} [song.stripTrack] - its automation
  */
-export async function pushStepLfo(mixer, pattern, tick, atTime, TICK) {
+export async function pushStepLfo(mixer, pattern, tick, atTime, TICK, { bpm = pattern?.bpm, stripTrack } = {}) {
     if (!pattern?.tracks) return
     const tickCount = TICK * pattern.beatCount
-    const bpm = pattern.bpm
     const tracks = getTracksArray(pattern)
 
     for (let i = 0; i < tracks.length; i++) {
-        const track = tracks[i]
+        const track = stripTrack ? stripTrack(tracks[i]) : tracks[i]
         const hasLfo =
             track.velocityLfo != null ||
             track.panLfo != null ||

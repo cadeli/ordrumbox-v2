@@ -9,6 +9,8 @@ import { getTracksArray, hasAnySolo, shouldTrackPlay } from '../core/tracks.js'
 import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
 import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/song_playback.js'
+import { automationPositionAt, songAutomation } from '../patterns/song_automation.js'
+import { pushStepLfo } from './step_lfo.js'
 
 /**
  * Rewrites a track in auto mode before it plays; logic/ provides it.
@@ -20,7 +22,7 @@ import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/s
  * Where the notes that sound are also sent. The MIDI output implements it; the
  * audio layer knows nothing of MIDI.
  * @typedef {object} MidiSink
- * @property {(flatNote: import('../model/flat_note.js').default, pattern: {tracks?: object|object[]}, atTime: number) => void} sendNote
+ * @property {(flatNote: import('../model/flat_note.js').default, pattern: {tracks?: object|object[]}, atTime: number, secondsPerTick: number) => void} sendNote
  * @property {() => void} invalidateCache - the tracks or the sounds changed
  * @property {() => void} stop - silence every note
  */
@@ -63,7 +65,7 @@ export default class Player {
      *   computeFlatNotes?: (pattern: import('../model/pattern_schema.js').Pattern, loop: number) => Map<number, import('../model/flat_note.js').default[]>|void,
      *   getAutoGenerator?: () => Promise<TrackGenerator>,
      *   getFlatNotes?: (loop: number) => Map<number, import('../model/flat_note.js').default[]>,
-     *   getFlatNotesForPattern?: (pattern: import('../model/pattern_schema.js').Pattern, loop: number) => Map<number, import('../model/flat_note.js').default[]>,
+     *   getFlatNotesForPattern?: (pattern: import('../model/pattern_schema.js').Pattern, loop: number, drawnInstruments?: Set<string>) => Map<number, import('../model/flat_note.js').default[]>,
      *   getPlaybackMode?: () => string,
      *   getSong?: () => import('../model/song_schema.js').Song|null,
      *   TICK?: number,
@@ -168,6 +170,7 @@ export default class Player {
     playNotes = async (tick, atTime) => {
         try {
             if (this.isSongMode) return await this.#playSongNotes(tick, atTime)
+            this.sound.automateStrips(null, 0, atTime)
 
             const selectedPattern = this.patterns[this.getSelectedPatternIdx()]
             const tickCountForPattern = this.TICK * (selectedPattern.beatCount ?? 4)
@@ -225,7 +228,7 @@ export default class Player {
                 if (shouldTrackPlay(flatNote.track, anySolo)) {
                     NoteParams.applyNoteParams(flatNote, secondsPerTick)
                     promises.push(sound.play(flatNote, atTime + flatNote.swingTime))
-                    this.midiOut?.sendNote(flatNote, selectedPattern, atTime + flatNote.swingTime)
+                    this.midiOut?.sendNote(flatNote, selectedPattern, atTime + flatNote.swingTime, secondsPerTick)
                     playbackEvents.emit(EVENTS.NOTE_TRIGGER, {
                         trackIdx: trackIdxMap.get(flatNote.track) ?? -1,
                         beat: flatNote.note.beat,
@@ -254,6 +257,10 @@ export default class Player {
         const song = this.getSong()
         const sources = resolveSongSources(song, this.patternsById, tick, this.TICK)
         this.#songMeasure = this.#songMeasureOf(tick)
+        // Before the gap below: a lane goes on over an empty measure, on the tails still heard
+        const automation = songAutomation(song)
+        const position = automation ? automationPositionAt(song, tick) : 0
+        this.sound.automateStrips(automation, position, atTime)
         if (sources.length === 0) return
 
         const secondsPerTick = this.#secondsPerTick()
@@ -270,8 +277,13 @@ export default class Player {
                 await this.#handleLoopStart(pattern, loop)
             }
 
+            await pushStepLfo(this.mixer, pattern, loop * patternTicks + localStep, atTime, this.TICK, {
+                bpm: this.getBpm(),
+                stripTrack: automation ? (track) => automation.stripTrack(track, position) : undefined,
+            })
+
             if (!this.getFlatNotesForPattern) continue
-            const flatNotesMap = this.getFlatNotesForPattern(pattern, loop)
+            const flatNotesMap = this.getFlatNotesForPattern(pattern, loop, automation?.drawnInstruments)
             if (!(flatNotesMap instanceof Map)) continue
 
             const notesToPlay = flatNotesMap.get(localStep)
@@ -281,16 +293,22 @@ export default class Player {
             const tracks = /** @type {{tracks: object}} */ (pattern).tracks
             const trackIdxMap = this.#trackIndexMap(tracks)
             const anySolo = hasAnySolo(tracks)
+            const patternTracks = getTracksArray(pattern)
             // Only the pattern the user is looking at drives the grid playhead;
             // the others are heard but must not repaint another pattern's cells.
             const isVisible = pattern === visiblePattern
 
             for (let i = 0; i < notesToPlay.length; i++) {
-                const flatNote = notesToPlay[i]
-                if (!shouldTrackPlay(flatNote.track, anySolo)) continue
-                NoteParams.applyNoteParams(flatNote, secondsPerTick)
+                const { track } = notesToPlay[i]
+                const isPlayed = automation
+                    ? !automation.isSilent(track, patternTracks, position)
+                    : shouldTrackPlay(track, anySolo)
+                if (!isPlayed) continue
+                const flatNote = automation ? automation.drawNote(notesToPlay[i], position) : notesToPlay[i]
+                if (!flatNote) continue
+                NoteParams.applyNoteParams(flatNote, secondsPerTick, automation?.noteTrack(track, position))
                 promises.push(sound.play(flatNote, atTime + flatNote.swingTime))
-                this.midiOut?.sendNote(flatNote, pattern, atTime + flatNote.swingTime)
+                this.midiOut?.sendNote(flatNote, pattern, atTime + flatNote.swingTime, secondsPerTick)
                 if (isVisible) {
                     playbackEvents.emit(EVENTS.NOTE_TRIGGER, {
                         trackIdx: trackIdxMap.get(flatNote.track) ?? -1,
@@ -348,8 +366,9 @@ export default class Player {
             euclideanRotation: note?.euclideanRotation ?? 0,
         }
         const flatNote = new FlatNote(0, track, previewNote)
-        NoteParams.applyNoteParams(flatNote, this.#secondsPerTick())
-        this.midiOut?.sendNote(flatNote, pat, this.audioCtx.currentTime)
+        const secondsPerTick = this.#secondsPerTick()
+        NoteParams.applyNoteParams(flatNote, secondsPerTick)
+        this.midiOut?.sendNote(flatNote, pat, this.audioCtx.currentTime, secondsPerTick)
         await this.sound.play(flatNote, this.audioCtx.currentTime)
         logger.info(
             'Player',

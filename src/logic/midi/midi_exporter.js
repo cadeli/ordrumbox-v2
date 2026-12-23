@@ -23,6 +23,7 @@ import InstrumentsManager from '../services/instruments_manager/index.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { recomputeFlatNotes, computeTickCountForPattern } from '../../patterns/pattern_engine.js'
 import { TICK } from '../../core/constants.js'
+import { getHeldSteps } from '../../core/notes.js'
 import { hasAnySolo, shouldTrackPlay } from '../../core/tracks.js'
 import { assignChannels, flatNoteToMidi } from './midi_mapping.js'
 
@@ -32,7 +33,6 @@ import { assignChannels, flatNoteToMidi } from './midi_mapping.js'
 export const PPQN = 96
 const TICKS_PER_BEAT = PPQN // 96 MIDI ticks per beat (quarter note)
 const MIDI_RATIO = TICKS_PER_BEAT / TICK // 3 midi ticks per engine tick
-const NOTE_DURATION = 24 // ticks (1/16th at PPQN=96)
 
 // ─── Low-level binary helpers ─────────────────────────────────────────────────
 
@@ -94,18 +94,26 @@ function buildTempoTrack(bpm) {
  * @param {string}   trackName
  * @param {number}   midiNote    base MIDI note for this track
  * @param {number}   channel     0-indexed MIDI channel
- * @param {{ absMidiTick: number, noteKey: number, velocity: number }[]} events
+ * @param {{ absMidiTick: number, noteKey: number, velocity: number, lengthTicks: number }[]} events
  */
 function buildInstrumentTrackFromEvents(trackName, midiNote, channel, events, program = null) {
     if (events.length === 0) return buildMTrk([])
 
     events.sort((a, b) => a.absMidiTick - b.absMidiTick || a.noteKey - b.noteKey)
 
-    // Expand into Note On + Note Off pairs
+    // Expand into Note On + Note Off pairs. A note ends at the latest when its key
+    // is struck again: its Note Off would cut the new note.
     const raw = []
+    const onsetsByKey = new Map()
+    for (const { noteKey, absMidiTick } of events) {
+        if (!onsetsByKey.has(noteKey)) onsetsByKey.set(noteKey, [])
+        onsetsByKey.get(noteKey).push(absMidiTick)
+    }
     for (const ev of events) {
+        const end = ev.absMidiTick + ev.lengthTicks
+        const restrike = onsetsByKey.get(ev.noteKey).find((tick) => tick > ev.absMidiTick) ?? end
         raw.push({ tick: ev.absMidiTick, type: 'on', noteKey: ev.noteKey, velocity: ev.velocity })
-        raw.push({ tick: ev.absMidiTick + NOTE_DURATION, type: 'off', noteKey: ev.noteKey })
+        raw.push({ tick: Math.min(end, restrike), type: 'off', noteKey: ev.noteKey })
     }
     raw.sort((a, b) => a.tick - b.tick || (a.type === 'off' ? -1 : 1))
 
@@ -186,7 +194,12 @@ export default class MidiExporter {
                 for (const fn of flatNotes) {
                     const td = trackData.get(fn.track.name)
                     if (!td) continue
-                    td.events.push({ absMidiTick, ...flatNoteToMidi(fn, td.midiNote, engineTick) })
+                    const lengthTicks = (getHeldSteps(fn.note) * TICKS_PER_BEAT) / (fn.track.stepsPerBeat || 4)
+                    td.events.push({
+                        absMidiTick,
+                        lengthTicks: Math.max(1, Math.round(lengthTicks)),
+                        ...flatNoteToMidi(fn, td.midiNote, engineTick),
+                    })
                 }
             }
         }

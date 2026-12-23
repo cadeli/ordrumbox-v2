@@ -20,7 +20,7 @@ export default class Engine {
     #cachedPatternRef
     #cachedLoop
     #cachedVersion
-    /** pattern -> { loop, version, map }, for multi-pattern song playback */
+    /** pattern -> { loop, version, drawnInstruments, map }, for multi-pattern song playback */
     #perPatternFlatNotes = new Map()
     #midiOut
     #workletReady
@@ -89,7 +89,8 @@ export default class Engine {
                     computeFlatNotes: this.computeFlatNotes.bind(this),
                     getAutoGenerator: this.getAutoGenerator,
                     getFlatNotes: (loop) => this.getFlatNotesForCurrentPattern(loop),
-                    getFlatNotesForPattern: (pattern, loop) => this.getFlatNotesForPattern(pattern, loop),
+                    getFlatNotesForPattern: (pattern, loop, drawnInstruments) =>
+                        this.getFlatNotesForPattern(pattern, loop, drawnInstruments),
                     getPlaybackMode: this.getPlaybackMode,
                     getSong: this.getSong,
                     TICK: this.TICK,
@@ -157,15 +158,18 @@ export default class Engine {
      * plus its cycle counter (which drives `every` and variation).
      * @param {{_revision?: number}} pattern
      * @param {number} [loop]
+     * @param {Set<string>} [drawnInstruments] - tracks whose probability the song draws as it plays
      * @returns {Map<number, import('../model/flat_note.js').default[]>}
      */
-    getFlatNotesForPattern = (pattern, loop = 0) => {
+    getFlatNotesForPattern = (pattern, loop = 0, drawnInstruments) => {
         if (!pattern) return this.flatNotes
         const version = pattern._revision ?? 0
         const cached = this.#perPatternFlatNotes.get(pattern)
-        if (cached && cached.loop === loop && cached.version === version) return cached.map
-        const map = recomputeFlatNotes(pattern, loop, this.TICK)
-        this.#perPatternFlatNotes.set(pattern, { loop, version, map })
+        const isCurrent =
+            cached?.loop === loop && cached.version === version && cached.drawnInstruments === drawnInstruments
+        if (isCurrent) return cached.map
+        const map = recomputeFlatNotes(pattern, loop, this.TICK, drawnInstruments)
+        this.#perPatternFlatNotes.set(pattern, { loop, version, drawnInstruments, map })
         return map
     }
 
@@ -241,7 +245,10 @@ export default class Engine {
 
     stop = () => {
         this.isRunning = false
-        if (this.sound) this.sound.stopAllVoices()
+        if (this.sound) {
+            this.sound.stopAllVoices()
+            this.sound.automateStrips(null)
+        }
         if (this.mixer.transportClock) {
             this.mixer.transportClock.offset.cancelScheduledValues(this.audioCtx.currentTime)
             this.mixer.transportClock.offset.setValueAtTime(0, this.audioCtx.currentTime)
@@ -254,7 +261,8 @@ export default class Engine {
         if (!this.isRunning) return
         if (!this.player) return
         const pattern = this.patterns[this.getSelectedPatternIdx()]
-        await pushStepLfo(this.mixer, pattern, tick, atTime, this.TICK)
+        // a song plays other patterns than the selected one: the player pushes their LFOs
+        if (!this.player.isSongMode) await pushStepLfo(this.mixer, pattern, tick, atTime, this.TICK)
         await this.player.playNotes(tick, atTime)
     }
 

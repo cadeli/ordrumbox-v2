@@ -5,6 +5,10 @@ import { showToast } from '../../core/notify.js'
 import { logger } from '../../core/logger.js'
 import { validatePatternJson } from '../../logic/commands/pattern_import.js'
 import { downloadJson } from '../components/download.js'
+import DemoDialog from '../components/demo_dialog.js'
+
+/** Actions that need no selected pattern. */
+const PATTERNLESS_ACTIONS = new Set(['new', 'replace', 'demos'])
 
 export default class PatternActionsSection {
     #editor
@@ -20,7 +24,7 @@ export default class PatternActionsSection {
         const editor = this.#editor
         const idx = editor.appState.selectedPatternIdx
         const pattern = editor.appState.patterns[idx]
-        if (!pattern && action !== 'replace' && action !== 'new') return
+        if (!pattern && !PATTERNLESS_ACTIONS.has(action)) return
         const cmd = editor.serviceRegistry.cmd
         const patterns = editor.serviceRegistry.flatNotes
 
@@ -72,6 +76,9 @@ export default class PatternActionsSection {
                 downloadJson(data, `ordrumbox-${pattern.name ?? 'pattern'}.json`)
                 break
             }
+            case 'demos':
+                await new DemoDialog(editor).open()
+                break
             case 'replace': {
                 const input = document.createElement('input')
                 input.type = 'file'

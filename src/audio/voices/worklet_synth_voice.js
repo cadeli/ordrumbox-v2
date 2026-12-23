@@ -4,6 +4,7 @@ import SYNTH_VOICE_SOURCE from '../worklets/processors/synth_voice_source.js'
 import { computeOscFrequency, computeNoteRatio, computeAccent, syncToHz } from '../math.js'
 import { WAVE_TO_INT, FILTER_TO_INT } from '../fx_values.js'
 import { SYNTH_DEFAULTS } from '../synth_defaults.js'
+import { getHeldSteps } from '../../core/notes.js'
 import { clamp, toFiniteNumber } from '../../core/numbers.js'
 import { RELEASE_TIME, NOTE_VELO_BALANCE } from '../../core/constants.js'
 
@@ -99,8 +100,10 @@ export default class WorkletSynthVoice extends BaseVoice {
     #autoReleaseTimer
     #synthNodePool
     #lastPan
-    /** Grid subdivision the note was built for; one step is the note length. */
-    #stepsPerBeat = 4
+    /** How long the note is held, in beats. */
+    #heldBeats = 0.25
+    /** When the note is released by itself; null before start(). */
+    #releaseAt = null
 
     /**
      * @param {BaseAudioContext} audioCtx
@@ -139,7 +142,8 @@ export default class WorkletSynthVoice extends BaseVoice {
             const ctx = this.audioCtx
             const gs = this.generatedSound
             this.noteRatio = computeNoteRatio(flatNote.fpitch)
-            this.#stepsPerBeat = Math.max(1, toFiniteNumber(flatNote.track?.stepsPerBeat, 4))
+            const stepsPerBeat = Math.max(1, toFiniteNumber(flatNote.track?.stepsPerBeat, 4))
+            this.#heldBeats = getHeldSteps(flatNote.note) / stepsPerBeat
 
             // Normalize velocity by total VCO gain so output level matches SampleVoice
             const totalVcoGain =
@@ -175,16 +179,15 @@ export default class WorkletSynthVoice extends BaseVoice {
             // setup() computed no matter when it was last cleared.
             this.#sendUpdate(gs, this.#lastPan)
 
-            // Auto-release after one grid step, so the note length follows the
-            // track's subdivision instead of always being a 16th. Send a
+            // Auto-release at the end of the note (lengthSteps, in grid steps
+            // of its track). Send a
             // deferred release directly to the worklet processor instead of
             // relying on setTimeout. The processor checks `releaseTime` against
             // `currentTime` in its per-sample loop, so this works correctly in
             // both real-time and OfflineBaseAudioContext (export).
             if (this.#autoReleaseTimer) clearTimeout(this.#autoReleaseTimer)
-            const bpm = this.getBpm()
-            const stepDuration = 60 / bpm / this.#stepsPerBeat
-            const autoReleaseTime = time + stepDuration
+            const autoReleaseTime = time + (60 / this.getBpm()) * this.#heldBeats
+            this.#releaseAt = autoReleaseTime
             postRelease(this.workletNode, autoReleaseTime)
 
             // Schedule JS-side cleanup (node disconnect + onEnded callback) after
@@ -236,15 +239,18 @@ export default class WorkletSynthVoice extends BaseVoice {
                 clearTimeout(this.#autoReleaseTimer)
                 this.#autoReleaseTimer = null
             }
+            // The processor keeps the last release it is sent: a note already due to
+            // end before `time` (the next note of a mono track) must not be held longer.
+            const releaseTime = Math.min(time, this.#releaseAt ?? time)
             if (this.workletNode) {
-                postRelease(this.workletNode, time)
+                postRelease(this.workletNode, releaseTime)
             }
 
             const gs = this.generatedSound
             const env = gs.envelope ?? SYNTH_DEFAULTS.envelope
             const release = Math.max(0.008, toFiniteNumber(env.release, SYNTH_DEFAULTS.envelope.release))
             if (this.#synthNodePool) {
-                const cleanupDelay = Math.max(0, time - this.audioCtx.currentTime) + release + RELEASE_TIME
+                const cleanupDelay = Math.max(0, releaseTime - this.audioCtx.currentTime) + release + RELEASE_TIME
                 if (typeof setTimeout === 'function') {
                     this.#cleanupTimer = setTimeout(() => {
                         this.cleanup()
