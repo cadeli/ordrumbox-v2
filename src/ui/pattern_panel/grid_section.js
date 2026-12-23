@@ -6,9 +6,11 @@ import { MASTER_BUS_DEFAULTS } from '../../core/constants.js'
 import { stepToBeat } from '../../core/notes.js'
 import { getTrackLoopAtStep } from '../../core/tracks.js'
 import { noteOpacity, noteTriggerKind } from '../components/note_paint.js'
+import { characterOf } from '../components/character.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { valueOrFallback } from '../../core/logger.js'
 import { getNoteSubPositions } from '../../patterns/note_positions.js'
+import { clamp } from '../../core/numbers.js'
 import { createStepResolver } from '../../patterns/step_resolver.js'
 
 export default class GridSection {
@@ -61,7 +63,7 @@ export default class GridSection {
             noteSlicesHtml = notesAtStep
                 .map((note, voiceIdx) => {
                     const alpha = noteOpacity(note.velocity)
-                    return `<div class="pp-note-slice" data-voice-idx="${voiceIdx}" style="width:${slicePct}%;opacity:${alpha.toFixed(2)}"></div>`
+                    return `<div class="pp-note-slice" data-voice-idx="${voiceIdx}" style="width:${slicePct}%;opacity:${alpha.toFixed(2)};--velocity:${clamp(note.velocity ?? 1, 0, 1).toFixed(2)}"></div>`
                 })
                 .join('')
         }
@@ -182,11 +184,12 @@ export default class GridSection {
                     ? (soundRegistry.sounds[track.sampleId]?.url ?? track.sampleId)
                     : ''
             html += `
-                <div class="pp-track ${isMuted ? 'pp-muted' : ''} ${isSelected ? 'pp-selected' : ''}">
+                <div class="pp-track ${isMuted ? 'pp-muted' : ''} ${isSelected ? 'pp-selected' : ''}" data-character="${characterOf(track.name)}">
                     <div class="pp-vu ${isSelected ? 'selected' : ''}" data-track="${trackIdx}"><div class="pp-vu-fill"></div></div>
                     <div class="pp-track-left">
                         <div class="pp-track-top">
                             <span class="pp-track-name ${isSelected ? 'selected' : ''}" data-track="${trackIdx}">${editor.esc(valueOrFallback(track.name, 'Track', 'PatternPanel', 'track name fallback'))}</span>
+                            <span class="pp-face" aria-hidden="true"><i></i></span>
                             <input type="range" class="pp-volume" min="0" max="1" step="0.01" value="${track.velocity ?? 1}" data-track="${trackIdx}">
                         </div>
                         ${track.useSoftSynth && track.synthSoundKey ? `<div class="pp-track-url">SYNTH: ${editor.esc(track.synthSoundKey)}</div>` : sampleUrl ? `<div class="pp-track-url" title="${editor.esc(sampleUrl)}">${editor.esc(sampleUrl)}</div>` : ''}

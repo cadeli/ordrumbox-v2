@@ -17,7 +17,14 @@ import { getTracksArray } from '../core/tracks.js'
 import { logger } from '../core/logger.js'
 import { reportUserError, showToast } from '../core/notify.js'
 import { EVENTS } from '../core/events.js'
-import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS, normalizeColorScheme, PLAYBACK_MODE } from '../core/constants.js'
+import {
+    DEFAULT_COLOR_SCHEME,
+    FORMER_DEFAULT_COLOR_SCHEME,
+    MASTER_BUS_DEFAULTS,
+    SESSION_DEFAULTS,
+    normalizeColorScheme,
+    PLAYBACK_MODE,
+} from '../core/constants.js'
 import SampleLoadingSection from './sample_loading_section.js'
 
 /**
@@ -35,6 +42,20 @@ import SampleLoadingSection from './sample_loading_section.js'
  * @property {string} [currentView]
  * @property {string} [playMode] 'pattern' or 'song'
  */
+
+/**
+ * Whether the stored scheme is the one every browser saved before Cartoon became
+ * the default, which nobody chose: it follows the new default, once.
+ * @param {{colorScheme?: number, colorSchemeDefault?: number, colorSchemeFromFile?: number|null}} stored
+ * @returns {boolean}
+ */
+function isFormerDefaultScheme({ colorScheme, colorSchemeDefault, colorSchemeFromFile }) {
+    return (
+        colorSchemeDefault === undefined &&
+        colorScheme === FORMER_DEFAULT_COLOR_SCHEME &&
+        colorSchemeFromFile !== FORMER_DEFAULT_COLOR_SCHEME
+    )
+}
 
 export default class ResourcesLoader {
     static TAG = 'ResourcesLoader'
@@ -250,8 +271,10 @@ export default class ResourcesLoader {
         const defaults = {
             sampleDirs: [],
             maxSampleDirs: 10,
-            colorScheme: 1,
+            colorScheme: DEFAULT_COLOR_SCHEME,
             colorSchemeFromFile: null,
+            // Saved with the settings: tells a scheme the user chose from a default stored before this one
+            colorSchemeDefault: DEFAULT_COLOR_SCHEME,
             master: { ...MASTER_BUS_DEFAULTS },
             session: { ...SESSION_DEFAULTS },
         }
@@ -260,6 +283,7 @@ export default class ResourcesLoader {
             if (raw) {
                 if (raw.master) raw.master = { ...MASTER_BUS_DEFAULTS, ...raw.master }
                 if (raw.session) raw.session = { ...raw.session }
+                if (isFormerDefaultScheme(raw)) raw.colorScheme = DEFAULT_COLOR_SCHEME
                 Object.assign(soundRegistry.settings, defaults, raw)
                 soundRegistry.settings.colorScheme = normalizeColorScheme(soundRegistry.settings.colorScheme)
                 await this.#applyFileColorScheme()

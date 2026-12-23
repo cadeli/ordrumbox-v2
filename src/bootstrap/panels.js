@@ -47,6 +47,7 @@ export function createAndInitPanels() {
     const outputPanel = new OutputPanel({
         resourcesLoader: services.resourcesLoader,
         getAudioEngine: () => services.audioEngine,
+        getTransport: () => services.transport,
     })
     const aboutPanel = new AboutPanel()
     const drumkitManager = new DrumkitManager({ serviceRegistry: services })

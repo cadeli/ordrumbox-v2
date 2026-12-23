@@ -481,7 +481,7 @@ describe('ResourcesLoader', () => {
 
             await loader.loadSettings(true)
 
-            expect(soundRegistry.settings.colorScheme).toBe(1)
+            expect(soundRegistry.settings.colorScheme).toBe(4)
         })
 
         it('normalizes an invalid stored scheme when the file has no override', async () => {
@@ -490,15 +490,27 @@ describe('ResourcesLoader', () => {
 
             await loader.loadSettings(true)
 
-            expect(soundRegistry.settings.colorScheme).toBe(1)
+            expect(soundRegistry.settings.colorScheme).toBe(4)
         })
 
-        it('defaults to 1 when neither store carries a scheme', async () => {
+        it('defaults to Cartoon when neither store carries a scheme', async () => {
             await putStored({ version: 1 })
             fetchSpy.mockResolvedValue(makeJsonResponse({ version: 1 }))
 
             await loader.loadSettings(true)
 
+            expect(soundRegistry.settings.colorScheme).toBe(4)
+        })
+
+        it('moves a browser still on the former default to Cartoon, once', async () => {
+            fetchSpy.mockResolvedValue(makeJsonResponse({ version: 1 }))
+            await putStored({ colorScheme: 1 })
+            await loader.loadSettings(true)
+            expect(soundRegistry.settings.colorScheme).toBe(4)
+
+            // scheme 1 chosen since then: what is saved carries the marker
+            await putStored({ ...soundRegistry.settings, colorScheme: 1 })
+            await loader.loadSettings(true)
             expect(soundRegistry.settings.colorScheme).toBe(1)
         })
 

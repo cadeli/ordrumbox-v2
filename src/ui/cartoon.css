@@ -1,0 +1,1321 @@
+/* ========================================
+   Cartoon — color scheme 4, the default one
+   The look of the Rust app (`theme/cartoon.rs`, `panel/cartoon.rs`,
+   `character.rs`): a pastel ground per view, white cards, dark ink outlines,
+   a color per track and per kind of control, a character per instrument.
+   Everything here is under [data-scheme='4']: the other schemes never see it.
+   ======================================== */
+
+/* What only this scheme shows */
+.pp-face,
+.op-dj {
+    display: none;
+}
+
+:root[data-scheme='4'] {
+    color-scheme: light;
+
+    /* ── Vivid colors: tracks, controls, buttons ── */
+    --red: #ff4b3e;
+    --orange: #ff9a1f;
+    --yellow: #ffd21f;
+    --lime: #b7e23b;
+    --green: #1fb86a;
+    --cyan: #12b5c9;
+    --blue: #4a85ff;
+    --violet: #9475ff;
+    --purple: #ce55e0;
+    --pink: #ff6fb5;
+    --record: #1e9bff;
+
+    /* ── Ink, cards and grounds ── */
+    --ink: #1b0830;
+    --card: #ffffff;
+    --card-off: #ddd2ec;
+    --key: #d8c6f4;
+    --field: #efe6fa;
+    --lit: #ffa6d2;
+    --ground: #ffc2dd;
+
+    /* ── The tokens of styles.css ── */
+    --bg: var(--ground);
+    --bg-mid: var(--ground);
+    --surface: #ffffff;
+    --surface-2: #e6daf7;
+    --line: #c4aee4;
+    --border-subtle: #c4aee4;
+    --muted: #4a2670;
+    --text: #1b0830;
+    --black: #1b0830;
+    --accent: #822864;
+    --accent-400: #ff6fb5;
+    --accent-600: #5c1a46;
+    --toy-pink: #ff6fb5;
+    --toy-cyan: #12b5c9;
+    --toy-yellow: #ffd21f;
+    --toy-violet: #9475ff;
+    --toy-orange: #ff9a1f;
+    --toy-lime: #b7e23b;
+    --phosphor: #b7e23b;
+    --scope-bg: #2a0f45;
+    --screen: #2a0f45;
+    --screen-grid: #482f60;
+    --screen-trace: #ffffff;
+    --glow-1: transparent;
+    --glow-2: transparent;
+    --glow-3: transparent;
+    --glow-grid: transparent;
+    --color-success: #1fb86a;
+    --color-success-dark: #1fb86a;
+    --color-warning: #a35a00;
+    --color-danger: #ff4b3e;
+    --color-danger-light: #a3121a;
+    --color-info: #12b5c9;
+    --color-selection: #1b0830;
+    --bg-success: #b7e23b;
+    --toast-shadow: transparent;
+
+    --font: 'MapleMono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-pixel: var(--font);
+    --radius-sm: 6px;
+
+    /* ── Shapes shared by the rules below ── */
+    --outline: 2px solid var(--ink);
+    --key-shadow: 0 2px 0 var(--ink);
+
+    /* ---- Grounds: one pastel per view ---- */
+    &[data-view='proll'] {
+        --ground: #8fe6f0;
+    }
+    &[data-view='synth'] {
+        --ground: #a8f0cf;
+    }
+    &[data-view='song'] {
+        --ground: #9ad6ff;
+    }
+
+    body {
+        background: var(--ground);
+    }
+    button,
+    input,
+    select {
+        font-family: var(--font);
+    }
+    #app-main::after {
+        display: none;
+    }
+    ::selection {
+        background: var(--lit);
+        color: var(--ink);
+    }
+    :focus-visible {
+        outline-color: var(--ink);
+    }
+    * {
+        scrollbar-color: var(--muted) transparent;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--line);
+        border: 2px solid var(--ink);
+    }
+
+    /* ---- 1. Panels: flat, on the ground, nothing glows ---- */
+    #tb,
+    #pattern-panel,
+    #piano-roll-panel,
+    #soft-synth-panel,
+    #song-panel,
+    #ne-container,
+    .ne-panel,
+    .ne-panel.pp-split,
+    .workspace-panel {
+        background: var(--ground);
+        border-color: transparent;
+        box-shadow: none;
+        font-family: var(--font);
+    }
+    #tb {
+        border-bottom: 2px solid var(--ink);
+        background: var(--card);
+    }
+    .ne-header,
+    #pattern-panel .pp-header {
+        border-bottom-color: transparent;
+        box-shadow: none;
+    }
+    .ne-track,
+    .ne-tab-btn,
+    #soft-synth-panel .ss-group-label,
+    .op-comp-title {
+        font-size: 11px;
+        letter-spacing: 0;
+        text-shadow: none;
+    }
+    .ne-track,
+    .op-comp-title,
+    #pattern-panel .pp-name,
+    .sa-title,
+    .sg-song-name,
+    .dm-detail-filename {
+        color: var(--ink);
+        text-shadow: none;
+    }
+    .ne-track {
+        font-size: 13px;
+    }
+    .sa-meta,
+    #pattern-panel .pp-meta {
+        color: var(--muted);
+    }
+
+    /* Room for the shadow of its keys */
+    #pattern-panel .pp-header {
+        margin-top: -4px;
+        padding-top: 4px;
+        overflow: visible;
+    }
+
+    /* ---- 2. Cards ---- */
+    .ne-tab-panel,
+    .ne-knob-bar,
+    .te-knob-bar,
+    .te-sample-bar {
+        background: var(--card);
+        border: none;
+        border-radius: 12px;
+    }
+    #soft-synth-panel .ss-body > .ne-tab-panel {
+        background: none;
+    }
+
+    /* Tabs are keys of their own, over the card they choose */
+    .ne-tab-bar {
+        background: none;
+        border: none;
+        gap: 4px;
+        padding: 4px 0 6px;
+    }
+    .ne-tab-btn,
+    .ne-tab-btn.active {
+        color: var(--ink);
+        background: var(--key);
+        border: var(--outline);
+        border-radius: 7px;
+        box-shadow: var(--key-shadow);
+        padding: 4px 6px;
+    }
+    .ne-tab-btn:hover {
+        background: color-mix(in srgb, var(--key) 60%, white);
+    }
+    .ne-tab-btn.active {
+        background: var(--lit);
+    }
+
+    /* ---- 3. Keys: outlined, standing on their shadow ---- */
+    #tb button,
+    .tb-view-btn,
+    .tb-undo-btn,
+    .ne-btn,
+    .pp-action-btn,
+    .te-load-btn,
+    .dm-play-btn,
+    .dm-icon-btn,
+    .fx-icon-btn,
+    .te-subtab,
+    .pp-pr-page-btn,
+    .op-comp-bypass,
+    .ss-bypass-btn,
+    #soft-synth-panel .ss-tb-btn,
+    #soft-synth-panel .ss-wave-icon,
+    #soft-synth-panel .ss-ft-icon,
+    #soft-synth-panel .ss-fm-icon {
+        background: var(--key);
+        border: var(--outline);
+        border-radius: 7px;
+        color: var(--ink);
+        box-shadow: var(--key-shadow);
+        text-shadow: none;
+    }
+    #tb button:hover,
+    .tb-view-btn:hover,
+    .tb-undo-btn:hover:not(:disabled),
+    .ne-btn:hover,
+    .pp-action-btn:hover,
+    .te-load-btn:hover,
+    .dm-play-btn:hover,
+    .dm-icon-btn:hover,
+    .fx-icon-btn:hover,
+    .te-subtab:hover,
+    .pp-pr-page-btn:hover:not(:disabled),
+    .op-comp-bypass:hover,
+    .ss-bypass-btn:hover,
+    #soft-synth-panel .ss-tb-btn:hover,
+    #soft-synth-panel .ss-wave-icon:hover,
+    #soft-synth-panel .ss-ft-icon:hover,
+    #soft-synth-panel .ss-fm-icon:hover {
+        background: color-mix(in srgb, var(--key) 55%, white);
+        border-color: var(--ink);
+        color: var(--ink);
+    }
+    #tb button:active,
+    .tb-view-btn:active,
+    .tb-undo-btn:active,
+    .ne-btn:active,
+    .ne-tab-btn:active,
+    .pp-action-btn:active,
+    .te-load-btn:active,
+    .dm-play-btn:active,
+    .dm-icon-btn:active,
+    .fx-icon-btn:active,
+    #soft-synth-panel .ss-tb-btn:active {
+        color: var(--ink);
+        transform: translateY(2px);
+        box-shadow: none;
+    }
+    .ne-btn.active,
+    .fx-icon-btn.selected,
+    .te-subtab.active,
+    .ss-bypass-btn.active,
+    .op-comp-bypass.active,
+    #soft-synth-panel .ss-tb-btn.active,
+    #soft-synth-panel .ss-wave-icon.selected,
+    #soft-synth-panel .ss-ft-icon.selected,
+    #soft-synth-panel .ss-fm-icon.selected {
+        background: var(--yellow);
+        border-color: var(--ink);
+        color: var(--ink);
+        box-shadow: var(--key-shadow);
+    }
+    .op-comp-bypass {
+        border-radius: 50%;
+    }
+    .dm-danger {
+        border-color: var(--ink) !important;
+        color: var(--ink) !important;
+        background: var(--red) !important;
+    }
+
+    /* ---- 4. Toolbar ---- */
+    #tb .tb-label {
+        color: var(--muted);
+        letter-spacing: 0;
+    }
+    #tb .tb-page-label,
+    #tb .tb-pattern-name-mobile {
+        color: var(--ink);
+    }
+    #tb .tb-brand {
+        height: 36px;
+        color: transparent;
+        filter: none;
+        background: url('../../assets/images/logo2.png') center / contain no-repeat;
+    }
+    #tb .tb-start {
+        background: var(--green);
+        border: var(--outline);
+        border-radius: 10px;
+        color: var(--ink);
+        box-shadow: 0 3px 0 var(--ink);
+    }
+    #tb .tb-start:hover {
+        background: color-mix(in srgb, var(--green) 75%, white);
+    }
+    #tb .tb-start.running,
+    #tb .tb-start.running:hover {
+        background: #b8f23a;
+        border: var(--outline);
+        box-shadow: 0 3px 0 var(--ink);
+        animation: none;
+    }
+    /* The mode: an ink pill on a pale one */
+    .tb-mode-row {
+        border: none;
+        border-radius: 99px;
+        background: var(--surface-2);
+    }
+    #tb .tb-mode-btn {
+        background: none;
+        border: none;
+        border-radius: 99px;
+        box-shadow: none;
+        color: var(--muted);
+    }
+    #tb .tb-mode-btn.active {
+        background: var(--ink);
+        color: white;
+    }
+    #tb .tb-gen-btn[data-gen='drum'] {
+        background: var(--red);
+    }
+    #tb .tb-gen-btn[data-gen='bass'] {
+        background: var(--violet);
+    }
+    #tb .tb-gen-btn[data-gen='chords'] {
+        background: var(--purple);
+    }
+    #tb .tb-gen-btn:hover {
+        filter: brightness(1.08);
+    }
+    #tb .tb-gen-btn.active {
+        color: var(--ink);
+        border-color: var(--ink);
+        box-shadow:
+            inset 0 0 0 2px white,
+            var(--key-shadow);
+    }
+    /* The view shown: a tile of its own color */
+    #tb .tb-view-btn.active {
+        color: var(--ink);
+        border-color: var(--ink);
+    }
+    #tb .tb-view-btn.active[data-view='edit'] {
+        background: var(--red);
+    }
+    #tb .tb-view-btn.active[data-view='proll'] {
+        background: var(--orange);
+    }
+    #tb .tb-view-btn.active[data-view='synth'] {
+        background: var(--violet);
+    }
+    #tb .tb-view-btn.active[data-view='song'] {
+        background: var(--green);
+    }
+    #tb .tb-view-btn.active[data-view='kit'] {
+        background: var(--pink);
+    }
+    #tb .tb-bpm-panel {
+        background: var(--card);
+        border: var(--outline);
+        border-radius: 10px;
+        box-shadow: none;
+    }
+
+    /* ---- 5. Lists: a pale pill with its triangle ---- */
+    select,
+    #tb select,
+    .ne-row select,
+    #te-panel .ne-row select,
+    #soft-synth-panel select,
+    #soft-synth-panel .ss-preset-select,
+    .sg-modal-select {
+        color: var(--ink);
+        background-color: var(--field);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1h8L5 5.4z' fill='%231b0830' stroke='%231b0830' stroke-linejoin='round'/%3E%3C/svg%3E");
+        border: var(--outline);
+        border-radius: 10px;
+        box-shadow: none;
+        padding-left: 8px;
+        padding-right: 18px;
+    }
+    select:hover,
+    #tb select:hover,
+    .ne-row select:hover,
+    #te-panel .ne-row select:hover,
+    #soft-synth-panel select:hover {
+        background-color: white;
+    }
+    select optgroup,
+    .od-select-group {
+        color: var(--muted);
+    }
+    .od-select-group {
+        border-bottom-color: var(--line);
+        letter-spacing: 0;
+    }
+    .od-select-popup,
+    .cm-menu,
+    .tp-json-modal,
+    .sg-modal,
+    .pp-tooltip {
+        background: var(--card);
+        border: var(--outline);
+        border-radius: 12px;
+        box-shadow: none;
+        color: var(--ink);
+    }
+    .pp-tooltip {
+        border-radius: 8px;
+    }
+    .od-select-option:hover,
+    .od-select-option.is-active,
+    .cm-menu-item:hover:not(:disabled),
+    .dm-list-item:hover,
+    .sg-item:hover {
+        background: var(--field);
+    }
+    .od-select-option.is-selected,
+    .dm-list-item.dm-selected,
+    .sg-item.sg-selected {
+        background: var(--lit);
+        color: var(--ink);
+        box-shadow: none;
+    }
+    .dm-list-item.dm-selected {
+        border: var(--outline);
+    }
+    .cm-menu-sep {
+        background: var(--line);
+    }
+    .tp-json-modal-overlay,
+    .sg-modal-overlay {
+        background: rgb(27 8 48 / 45%);
+    }
+    .dm-list {
+        background: var(--card);
+        border: none;
+        border-radius: 12px;
+    }
+    .sg-name:hover {
+        color: var(--accent);
+    }
+    .sg-rename-input {
+        background: white;
+    }
+
+    /* ---- 6. Controls: a color per kind of parameter (control_hue.js) ---- */
+    --hue: var(--orange);
+    .hue-red {
+        --hue: var(--red);
+    }
+    .hue-orange {
+        --hue: var(--orange);
+    }
+    .hue-yellow {
+        --hue: var(--yellow);
+    }
+    .hue-green {
+        --hue: var(--green);
+    }
+    .hue-cyan {
+        --hue: var(--cyan);
+    }
+    .hue-blue {
+        --hue: var(--blue);
+    }
+    .hue-pink {
+        --hue: var(--pink);
+    }
+
+    .or-knob-label,
+    .ne-row label,
+    #soft-synth-panel .ss-param-label {
+        color: var(--muted);
+    }
+    .ne-row .ne-val,
+    .ne-knob-bar .ne-row-knob .ne-val,
+    .te-knob-bar .ne-row-knob .ne-val,
+    .op-comp-knobs .ne-val,
+    #soft-synth-panel .ne-row-knob .ne-val {
+        color: var(--ink);
+    }
+
+    /* Knob: a white ring filled up to the value, round a colored cap.
+       The arc starts at -135deg, as its value does. */
+    .or-knob-arc {
+        inset: 0;
+        filter: none;
+        /* the outline past both ends of the ring */
+        background: conic-gradient(from -142deg, var(--ink) 0 284deg, transparent 284deg);
+        mask: radial-gradient(circle closest-side, transparent 58%, black 60%, black 98%, transparent 100%);
+        -webkit-mask: radial-gradient(circle closest-side, transparent 58%, black 60%, black 98%, transparent 100%);
+    }
+    .or-knob-arc::before {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        border-radius: 50%;
+        background: conic-gradient(
+            from -135deg,
+            var(--hue) 0deg var(--arc-deg),
+            white var(--arc-deg) 270deg,
+            transparent 270deg
+        );
+    }
+    .or-knob-disc {
+        inset: 18%;
+        border: var(--outline);
+        background: radial-gradient(circle at 30% 26%, white 0 9%, transparent 11%), var(--hue);
+        box-shadow: none;
+        transform: rotate(calc(var(--arc-deg) - 135deg));
+    }
+    .or-knob-disc::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -1px;
+        width: 5px;
+        height: 48%;
+        margin-left: -2.5px;
+        box-sizing: border-box;
+        border: 1px solid var(--ink);
+        border-radius: 3px;
+        background: white;
+    }
+    .or-knob.dragging {
+        outline: none;
+        filter: none;
+        transform: scale(1.12);
+    }
+
+    /* Slider: an outlined rail, a record that slides */
+    #pattern-panel :is(.pp-volume, .pp-master-volume)::-webkit-slider-runnable-track,
+    .ne-row input[type='range']::-webkit-slider-runnable-track,
+    input[type='range']::-webkit-slider-runnable-track {
+        box-sizing: border-box;
+        height: 6px;
+        background: var(--slider-rail, white);
+        border: 1px solid var(--ink);
+        border-radius: 3px;
+    }
+    #pattern-panel :is(.pp-volume, .pp-master-volume)::-webkit-slider-thumb,
+    .ne-row input[type='range']::-webkit-slider-thumb,
+    input[type='range']::-webkit-slider-thumb {
+        box-sizing: border-box;
+        width: 14px;
+        height: 14px;
+        margin-top: -5px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: radial-gradient(circle, white 0 28%, var(--record) 32%);
+        box-shadow: none;
+    }
+    #pattern-panel :is(.pp-volume, .pp-master-volume)::-moz-range-track,
+    .ne-row input[type='range']::-moz-range-track,
+    input[type='range']::-moz-range-track {
+        box-sizing: border-box;
+        height: 6px;
+        background: white;
+        border: 1px solid var(--ink);
+        border-radius: 3px;
+    }
+    #pattern-panel :is(.pp-volume, .pp-master-volume)::-moz-range-thumb,
+    .ne-row input[type='range']::-moz-range-thumb,
+    input[type='range']::-moz-range-thumb {
+        box-sizing: border-box;
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: radial-gradient(circle, white 0 28%, var(--record) 32%);
+        box-shadow: none;
+    }
+    .ne-row input[type='range'] {
+        --slider-rail: color-mix(in srgb, var(--hue) 45%, white);
+    }
+    .ne-range-container::before {
+        display: none;
+    }
+
+    #te-panel .ne-row.selected {
+        outline: 2px solid var(--ink);
+        box-shadow: none;
+        background: #ffeda0;
+    }
+    #te-panel .ne-row.has-lfo,
+    #soft-synth-panel .ne-row.has-lfo {
+        box-shadow: inset 3px 0 0 var(--cyan);
+    }
+
+    /* Lamps */
+    .lfo-led,
+    .midi-indicator-off {
+        background: white;
+        border: var(--outline);
+        box-shadow: none;
+    }
+    .lfo-led.on,
+    .lfo-led.on:hover,
+    .midi-indicator-on {
+        background: #b8f23a;
+        border: var(--outline);
+        box-shadow: none;
+    }
+
+    .te-sample-info {
+        font-size: 9px;
+        letter-spacing: -0.3px;
+    }
+
+    /* ---- 7. Screens ---- */
+    #soft-synth-panel .ss-waveform,
+    #soft-synth-panel .ss-env-canvas,
+    #soft-synth-panel .ss-filter-curve,
+    #op-spectrum,
+    #op-comp-curve,
+    .dm-waveform,
+    .te-waveform {
+        border: var(--outline);
+        border-radius: 8px;
+        box-shadow: none;
+    }
+
+    /* ---- 8. Synth cards: vivid, one color per module ---- */
+    #soft-synth-panel .ss-group {
+        background: var(--group-c, var(--card));
+        border: none;
+        border-radius: 12px;
+        box-shadow: none;
+    }
+    #soft-synth-panel .ss-group-label,
+    #soft-synth-panel .ss-group .or-knob-label,
+    #soft-synth-panel .ss-group .ss-param-label {
+        color: var(--ink);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='scope'] {
+        --group-c: var(--card);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='vco1'] {
+        --group-c: var(--red);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='vco2'] {
+        --group-c: var(--orange);
+    }
+    #soft-synth-panel .ss-group:is([data-ss-card='vco3'], [data-ss-card='envelope']) {
+        --group-c: var(--yellow);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='noise'] {
+        --group-c: var(--blue);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='filter'] {
+        --group-c: var(--purple);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='filterEnv'] {
+        --group-c: var(--cyan);
+    }
+    #soft-synth-panel .ss-group:is([data-ss-card='modEnvelope'], [data-ss-card='lfo'], [data-ss-card='lfo2']) {
+        --group-c: var(--lime);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='fm'] {
+        --group-c: var(--pink);
+    }
+    #soft-synth-panel .ss-group[data-ss-card='master'] {
+        --group-c: var(--green);
+    }
+    #soft-synth-panel .ss-group.bypassed {
+        background: var(--card-off);
+        opacity: 0.75;
+    }
+    #soft-synth-panel :is(.ss-wave-icon, .ss-ft-icon, .ss-fm-icon) {
+        border-width: 1px;
+        border-radius: 5px;
+        box-shadow: none;
+    }
+    #soft-synth-panel .ss-footer {
+        border-bottom: none;
+        padding: 2px 0 6px;
+    }
+    #soft-synth-panel .ss-module-trace {
+        background: none;
+        border: none;
+        padding: 0;
+    }
+    #soft-synth-panel .ss-mod-pill {
+        background: var(--card-off);
+        border: none;
+        border-radius: 99px;
+        color: var(--muted);
+    }
+    #soft-synth-panel .ss-mod-pill.active {
+        background: var(--ink);
+        color: white;
+    }
+
+    /* ---- 9. Characters (character.js): a file per silhouette, a white body
+       on a black outline. Its alpha is the whole, its luminance the body. ---- */
+    [data-character='disc'] {
+        --character: url('./characters/disc.svg');
+    }
+    [data-character='burst'] {
+        --character: url('./characters/burst.svg');
+    }
+    [data-character='triangle'] {
+        --character: url('./characters/triangle.svg');
+        --eye-drop: 14%;
+    }
+    [data-character='dome'] {
+        --character: url('./characters/dome.svg');
+        --eye-drop: 6%;
+    }
+    [data-character='flower'] {
+        --character: url('./characters/flower.svg');
+    }
+    [data-character='bell'] {
+        --character: url('./characters/bell.svg');
+        --eye-drop: 6%;
+    }
+    [data-character='drum'] {
+        --character: url('./characters/drum.svg');
+    }
+    [data-character='star'] {
+        --character: url('./characters/star.svg');
+    }
+    [data-character='hexagon'] {
+        --character: url('./characters/hexagon.svg');
+    }
+    [data-character='pill'] {
+        --character: url('./characters/pill.svg');
+    }
+    [data-character='horn'] {
+        --character: url('./characters/horn.svg');
+    }
+    [data-character='keys'] {
+        --character: url('./characters/keys.svg');
+    }
+    .pp-face,
+    #pattern-panel .pp-track .pp-cell .pp-note-slice {
+        &::before,
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            mask: var(--character) center / contain no-repeat;
+            -webkit-mask: var(--character) center / contain no-repeat;
+        }
+        &::before {
+            background: var(--ink);
+        }
+        &::after {
+            background: var(--shape-color);
+            mask-mode: luminance;
+        }
+    }
+
+    /* ---- 10. Pattern grid: a row in the color of its track, its steps pale ---- */
+    #pattern-panel .pp-track {
+        &:nth-child(10n + 1) {
+            --track-color: var(--red);
+            --face-color: #ffe14d;
+        }
+        &:nth-child(10n + 2) {
+            --track-color: var(--orange);
+            --face-color: #a06be0;
+        }
+        &:nth-child(10n + 3) {
+            --track-color: var(--yellow);
+            --face-color: #ff5c96;
+        }
+        &:nth-child(10n + 4) {
+            --track-color: var(--lime);
+            --face-color: #27a57e;
+        }
+        &:nth-child(10n + 5) {
+            --track-color: var(--green);
+            --face-color: #fff07a;
+        }
+        &:nth-child(10n + 6) {
+            --track-color: var(--cyan);
+            --face-color: #7d9bf0;
+        }
+        &:nth-child(10n + 7) {
+            --track-color: var(--blue);
+            --face-color: #ffc2dd;
+        }
+        &:nth-child(10n + 8) {
+            --track-color: var(--violet);
+            --face-color: #7cf5c4;
+        }
+        &:nth-child(10n + 9) {
+            --track-color: var(--purple);
+            --face-color: #ffe14d;
+        }
+        &:nth-child(10n + 10) {
+            --track-color: var(--pink);
+            --face-color: #d8447c;
+        }
+        --step-light: 74%;
+        background: linear-gradient(to right, var(--track-color) var(--pp-header-w), transparent 0);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    #pattern-panel .pp-track.pp-selected {
+        --step-light: 58%;
+        background: linear-gradient(to right, var(--track-color) var(--pp-header-w), transparent 0);
+        border-radius: 8px;
+        position: relative;
+        box-shadow: none;
+        /* its list part, framed in ink */
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: calc(var(--pp-header-w) - 2px);
+            box-sizing: border-box;
+            border: var(--outline);
+            border-radius: 8px;
+            pointer-events: none;
+        }
+    }
+    #pattern-panel .pp-track .pp-track-name,
+    #pattern-panel .pp-track.pp-selected .pp-track-name.selected {
+        background: none;
+        border: none;
+        box-shadow: none;
+        color: var(--ink);
+    }
+    #pattern-panel .pp-track-url {
+        color: var(--ink);
+        opacity: 0.85;
+    }
+    /* The face stands at the right of both lines, the volume over it */
+    #pattern-panel .pp-track:not(.pp-master-track) .pp-track-url {
+        box-sizing: border-box;
+        max-width: 102px;
+    }
+    #pattern-panel .pp-volume {
+        margin-right: 4px;
+        --slider-rail: color-mix(in srgb, var(--track-color) 35%, white);
+    }
+    #pattern-panel .pp-vu {
+        background: color-mix(in srgb, var(--track-color) 45%, white);
+        border-radius: 0;
+    }
+    #pattern-panel .pp-vu-fill {
+        background: var(--ink);
+        border-radius: 0;
+    }
+    #pattern-panel :is(.pp-divider, .pp-solo) {
+        background: color-mix(in srgb, var(--track-color) 45%, white);
+        border: 1px solid var(--ink);
+        border-radius: 5px;
+        margin: 5px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink);
+        font-size: 9px;
+        line-height: 1;
+        &:hover {
+            background: white;
+        }
+    }
+    #pattern-panel .pp-divider::before {
+        content: 'M';
+    }
+    #pattern-panel .pp-solo::before {
+        content: 'S';
+    }
+    #pattern-panel .pp-divider.muted,
+    #pattern-panel .pp-divider.muted:hover {
+        background: var(--ink);
+        color: white;
+    }
+    #pattern-panel .pp-solo.active {
+        background: #fff07a;
+        border-color: var(--ink);
+        box-shadow: none;
+    }
+
+    .pp-face {
+        display: block;
+        position: relative;
+        flex: none;
+        width: 26px;
+        height: 26px;
+        margin: 0 0 -10px;
+        --shape-color: var(--face-color);
+        transform: translateY(1px);
+    }
+    /* Its eyes, over the body */
+    .pp-face > i {
+        position: absolute;
+        inset: 0;
+        top: var(--eye-drop, -2%);
+        z-index: 1;
+        background: url('./characters/eyes-idle.svg') center / contain no-repeat;
+    }
+    .pp-vu-awake + .pp-track-left .pp-face {
+        transform: translateY(-1px);
+        > i {
+            background-image: url('./characters/eyes-playing.svg');
+        }
+    }
+    .pp-muted .pp-face > i {
+        background-image: url('./characters/eyes-asleep.svg');
+    }
+
+    #pattern-panel .pp-beats {
+        gap: 3px;
+    }
+    #pattern-panel .pp-beat,
+    #pattern-panel .pp-beat:nth-child(odd) {
+        background: color-mix(in srgb, var(--track-color), white 50%);
+        border: none;
+        gap: 1px;
+        border-radius: 0;
+    }
+    #pattern-panel .pp-beat:nth-child(odd) {
+        --step-light-beat: 10%;
+    }
+    #pattern-panel .pp-cell,
+    #pattern-panel .pp-cell.filled,
+    #pattern-panel .pp-cell:is(.pp-trig-rand, .pp-trig-fixed) {
+        background: color-mix(in srgb, var(--track-color), white calc(var(--step-light) + var(--step-light-beat, 0%)));
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+    #pattern-panel .pp-cell.filled {
+        display: flex;
+    }
+    #pattern-panel .pp-cell-out {
+        opacity: 0.35;
+    }
+    /* A note is the character of its track, as big as it is loud */
+    #pattern-panel .pp-track .pp-cell .pp-note-slice {
+        --shape-color: var(--track-color);
+        position: relative;
+        background: none;
+        border: none;
+        box-shadow: none;
+        opacity: 1 !important;
+        transform: scale(calc(0.45 + 0.55 * var(--velocity, 1)));
+    }
+    #pattern-panel .pp-track .pp-cell.pp-trig-rand .pp-note-slice {
+        --shape-color: var(--violet);
+    }
+    #pattern-panel .pp-track .pp-cell.pp-trig-fixed .pp-note-slice {
+        --shape-color: white;
+    }
+    #pattern-panel .pp-cell.pp-triggered,
+    #pattern-panel .pp-cell.pp-triggered.filled {
+        background: white;
+        box-shadow: none;
+        .pp-note-slice {
+            background: none;
+            box-shadow: none;
+            transform: scale(1);
+        }
+    }
+    #pattern-panel .pp-cell.selected,
+    #pattern-panel .pp-cell.selected.filled {
+        outline: 2px solid var(--ink);
+        outline-offset: -2px;
+        box-shadow: none;
+    }
+    #pattern-panel .pp-note-slice.selected {
+        outline: 2px solid var(--ink);
+        outline-offset: -2px;
+    }
+    #pattern-panel .pp-cell.cursor {
+        outline: 2px solid var(--muted);
+        outline-offset: -2px;
+    }
+    #pattern-panel .pp-cell.pp-range {
+        background: #ffeda0;
+    }
+    #pattern-panel .pp-cell.pp-loop {
+        border-right: 4px solid var(--ink);
+    }
+    #pattern-panel .pp-ghost {
+        background: var(--track-color);
+        border: 1px solid var(--ink);
+        border-radius: 99px;
+        box-shadow: none;
+        inset: 34% 30%;
+    }
+    #pattern-panel .pp-playhead,
+    .pp-pr-playhead {
+        background: var(--ink);
+        box-shadow: none;
+    }
+    #pattern-panel .pp-waveform-overlay {
+        mix-blend-mode: normal;
+    }
+    #pattern-panel .pp-add-track,
+    #pattern-panel .pp-delete-track {
+        border: var(--outline);
+        border-radius: 8px;
+        background: var(--key);
+        color: var(--ink);
+        padding: 3px 0;
+        box-shadow: var(--key-shadow);
+        &:hover {
+            background: white;
+            border-color: var(--ink);
+            color: var(--ink);
+        }
+    }
+    #pattern-panel .pp-delete-track:hover {
+        background: var(--red);
+    }
+    #pattern-panel .pp-master-track,
+    #pattern-panel .pp-master-track:hover {
+        background: var(--card);
+        border: none;
+        border-radius: 8px;
+        .pp-track-name {
+            background: none;
+            border: none;
+            box-shadow: none;
+        }
+    }
+
+    /* ---- 11. Piano roll: a color per pitch, notes are pills ---- */
+    [data-pitch-class='0'],
+    [data-pitch-class='1'] {
+        --pitch: var(--red);
+    }
+    [data-pitch-class='2'],
+    [data-pitch-class='3'] {
+        --pitch: var(--orange);
+    }
+    [data-pitch-class='4'] {
+        --pitch: var(--yellow);
+    }
+    [data-pitch-class='5'],
+    [data-pitch-class='6'] {
+        --pitch: var(--lime);
+    }
+    [data-pitch-class='7'],
+    [data-pitch-class='8'] {
+        --pitch: var(--green);
+    }
+    [data-pitch-class='9'],
+    [data-pitch-class='10'] {
+        --pitch: var(--blue);
+    }
+    [data-pitch-class='11'] {
+        --pitch: var(--purple);
+    }
+    #pp-piano-keys {
+        background: white;
+        border-right: var(--outline);
+    }
+    .pp-pr-key {
+        border: none;
+        border-bottom: 1px solid white;
+        border-radius: 5px;
+        color: var(--ink);
+    }
+    .pp-pr-key.white {
+        background: var(--pitch);
+    }
+    .pp-pr-key.black {
+        width: 62%;
+        background: var(--ink);
+    }
+    .pp-pr-key:hover {
+        filter: brightness(1.15);
+    }
+    .pp-pr-key.is-c {
+        color: var(--ink);
+    }
+    #pp-piano-grid {
+        background: white;
+    }
+    .pp-pr-row {
+        background: color-mix(in srgb, var(--pitch) 24%, transparent);
+        border-bottom: 1px solid white;
+    }
+    .pp-pr-row:is(
+        [data-pitch-class='1'],
+        [data-pitch-class='3'],
+        [data-pitch-class='6'],
+        [data-pitch-class='8'],
+        [data-pitch-class='10']
+    ) {
+        background: color-mix(in srgb, var(--field) 80%, transparent);
+    }
+    .pp-pr-col {
+        border-left-color: var(--line);
+        background: none;
+    }
+    .pp-pr-col.beat {
+        border-left: 2px solid var(--muted);
+    }
+    .pp-pr-note,
+    .pp-pr-note.selected,
+    .pp-pr-note.playing {
+        box-sizing: border-box;
+        background: var(--pitch);
+        border: var(--outline);
+        border-radius: 99px;
+        box-shadow: none;
+        filter: none;
+    }
+    .pp-pr-note.selected {
+        outline: 2px solid var(--ink);
+        outline-offset: 1px;
+        border-color: white;
+    }
+    .pp-pr-note.playing {
+        background: white;
+    }
+    .pp-pr-ghost {
+        background: var(--line);
+        border-radius: 99px;
+    }
+    .pp-pr-cursor {
+        border-color: var(--ink);
+        border-radius: 6px;
+    }
+    .pp-pr-loop-point {
+        background: var(--ink);
+        box-shadow: none;
+    }
+
+    /* ---- 12. Song: a pale band per pattern, its name and clips on cards ---- */
+    .sa-list {
+        background: color-mix(in srgb, var(--ground), white 40%);
+        border: none;
+        border-radius: 12px;
+    }
+    .sa-header {
+        background: var(--ink);
+        border-bottom: none;
+    }
+    .sa-measure-head {
+        color: #cdb9e8;
+        border-left-color: var(--muted);
+    }
+    .sa-measure-major {
+        color: white;
+        background: var(--muted);
+    }
+    .sa-measure-head.sa-measure-current {
+        background: var(--pink);
+        color: var(--ink);
+    }
+    .sa-row {
+        border-bottom: 2px solid var(--ground);
+    }
+    [data-tone='0'] {
+        --row-color: var(--red);
+    }
+    [data-tone='1'] {
+        --row-color: var(--orange);
+    }
+    [data-tone='2'] {
+        --row-color: var(--yellow);
+    }
+    [data-tone='3'] {
+        --row-color: var(--lime);
+    }
+    [data-tone='4'] {
+        --row-color: var(--green);
+    }
+    [data-tone='5'] {
+        --row-color: var(--cyan);
+    }
+    [data-tone='6'] {
+        --row-color: var(--blue);
+    }
+    [data-tone='7'] {
+        --row-color: var(--violet);
+    }
+    [data-tone='8'] {
+        --row-color: var(--purple);
+    }
+    [data-tone='9'] {
+        --row-color: var(--pink);
+    }
+    .sa-row-name {
+        background: var(--row-color);
+        border: none;
+        border-radius: 6px;
+    }
+    .sa-clip {
+        background: var(--row-color);
+        border: 1px solid var(--ink);
+        border-radius: 6px;
+        box-shadow: none;
+    }
+    .sa-cursor {
+        background: var(--ink);
+        box-shadow: none;
+    }
+
+    /* ---- 13. The DJ, at the right of the master controls ---- */
+    #output-panel > .ne-tab-panel {
+        margin-right: 150px;
+    }
+    .op-dj {
+        display: block;
+        position: absolute;
+        right: 20px;
+        top: 24px;
+        width: 126px;
+        height: 140px;
+        pointer-events: none;
+        background: url('../../assets/images/dj.png') 0 0 / 100% auto no-repeat;
+        background-position-y: calc(var(--pose, 2) * -140px);
+    }
+
+    /* ---- 14. Messages, bursts, mobile bar ---- */
+    #odbox-toast-container > div {
+        background: var(--card) !important;
+        border: var(--outline) !important;
+        border-radius: 14px !important;
+        color: var(--ink);
+        button {
+            color: var(--ink) !important;
+        }
+        button[style*='--accent'] {
+            background: var(--lit) !important;
+            border: var(--outline) !important;
+            border-radius: 7px !important;
+        }
+    }
+    .click-burst {
+        box-shadow: none;
+    }
+    #mobile-tab-bar {
+        background: var(--card);
+        border-top: 2px solid var(--ink);
+    }
+    #mobile-tab-bar .mtb-btn {
+        margin: 2px;
+        border-radius: 7px;
+        color: var(--muted);
+    }
+    #mobile-tab-bar .mtb-btn.active {
+        background: var(--lit);
+        color: var(--ink);
+    }
+    #pattern-settings-panel {
+        background: var(--ground);
+        border-bottom: none;
+    }
+
+    /* ---- 15. Small screens ---- */
+    &.is-compact {
+        /* the toolbar keeps to two rows */
+        #tb select {
+            padding-left: 5px;
+            padding-right: 14px;
+            background-position: right 4px center;
+        }
+        #tb .tb-sep {
+            display: none;
+        }
+        /* a panel alone on the screen has its own ground */
+        #output-panel {
+            --ground: #e2cfff;
+        }
+        #dm-panel {
+            --ground: #d6f06a;
+        }
+        #output-panel > .ne-tab-panel {
+            margin-right: 0;
+        }
+        .op-dj {
+            top: auto;
+            right: calc(50% - 63px);
+            bottom: 70px;
+        }
+        @media (orientation: landscape) {
+            #output-panel > .ne-tab-panel {
+                margin-right: 150px;
+            }
+            .op-dj {
+                right: 12px;
+                bottom: 8px;
+            }
+        }
+    }
+}

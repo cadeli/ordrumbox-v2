@@ -8,6 +8,7 @@ import MasterSection from './output_panel/master_section.js'
 import CompressorSection from './output_panel/compressor_section.js'
 import FiltersSection from './output_panel/filters_section.js'
 import SpectrumSection from './output_panel/spectrum_section.js'
+import DjSection from './output_panel/dj_section.js'
 
 const SPECTRUM_WIDTH = 256
 const SPECTRUM_HEIGHT = 100
@@ -17,6 +18,7 @@ export default class OutputPanel extends BasePanel {
     #compressor
     #filters
     #spectrum
+    #dj
     #saveTimer = null
     #resourcesLoader
     #getAudioEngine
@@ -25,8 +27,9 @@ export default class OutputPanel extends BasePanel {
      * @param {object} deps
      * @param {import('../loader/resources_loader.js').default} [deps.resourcesLoader]
      * @param {() => import('../audio/engine.js').default|null} [deps.getAudioEngine] - audio engine is created at runtime, so a getter
+     * @param {() => {isRunning: boolean, tick: number}|null} [deps.getTransport]
      */
-    constructor({ resourcesLoader = null, getAudioEngine = () => null } = {}) {
+    constructor({ resourcesLoader = null, getAudioEngine = () => null, getTransport = () => null } = {}) {
         super('output-panel')
         this.#resourcesLoader = resourcesLoader
         this.#getAudioEngine = getAudioEngine
@@ -35,6 +38,7 @@ export default class OutputPanel extends BasePanel {
         this.#compressor = new CompressorSection(this)
         this.#filters = new FiltersSection(this)
         this.#spectrum = new SpectrumSection(this)
+        this.#dj = new DjSection(this, getTransport)
     }
 
     get audioEngine() {
@@ -59,6 +63,9 @@ export default class OutputPanel extends BasePanel {
     }
     get spectrum() {
         return this.#spectrum
+    }
+    get dj() {
+        return this.#dj
     }
 
     /** Delegated knob access (masterVol, preGain, or compressor param). */
@@ -107,6 +114,7 @@ export default class OutputPanel extends BasePanel {
         this.#master.buildPreGainKnob()
         this.#compressor.buildCompressorKnobs()
         this.#filters.buildFilterSliders()
+        this.#dj.createDOM()
 
         this.canvas = /** @type {HTMLCanvasElement} */ (this.container.querySelector('#op-spectrum'))
         this.canvas.width = SPECTRUM_WIDTH

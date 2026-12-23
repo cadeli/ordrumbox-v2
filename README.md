@@ -139,6 +139,9 @@ Reserved Font Name "Press Start 2P", licensed under the **SIL Open Font License
 1.1**. The full license text ships with the font binary in
 [`src/ui/fonts/OFL-PressStart2P.txt`](src/ui/fonts/OFL-PressStart2P.txt).
 
+The font of the Cartoon scheme, **Maple Mono**, is under the same license:
+[`src/ui/fonts/OFL-MapleMono.txt`](src/ui/fonts/OFL-MapleMono.txt).
+
 ---
 
 Copyright 2026 OrDrumbox Team

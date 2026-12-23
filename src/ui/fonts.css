@@ -15,3 +15,16 @@
     font-display: swap;
     src: url('./fonts/PressStart2P-latin-400.woff2') format('woff2');
 }
+
+/* Maple Mono NL Bold — rounded text font of the Cartoon scheme and the splash.
+   Copyright 2022 The Maple Mono Project Authors (github.com/subframe7536/maple-font).
+   Licensed under the SIL Open Font License 1.1, no Reserved Font Name; subset
+   to Latin. Notice: src/ui/fonts/OFL-MapleMono.txt. One weight, declared for
+   the whole range so that the browser never fake-bolds it. */
+@font-face {
+    font-family: 'MapleMono';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('./fonts/MapleMonoNL-Bold.woff2') format('woff2');
+}

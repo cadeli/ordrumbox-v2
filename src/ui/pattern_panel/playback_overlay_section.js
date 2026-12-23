@@ -9,6 +9,9 @@ import { color } from '../theme.js'
 import { emitPageChanged } from '../../state/event_bus.js'
 import { reportUserError } from '../../core/notify.js'
 
+/** Level (percent) above which the character of a track opens its eyes. */
+const AWAKE_PCT = 5
+
 /**
  * A `.pp-vu` element carrying its cached child/index expandos (written on
  * first use).
@@ -129,6 +132,7 @@ export default class PlaybackOverlaySection {
                 if (vuEl._lastPct !== roundedPct) {
                     vuEl._lastPct = roundedPct
                     fill.style.height = roundedPct + '%'
+                    vuEl.classList.toggle('pp-vu-awake', roundedPct > AWAKE_PCT)
                 }
             }
         }
@@ -158,6 +162,7 @@ export default class PlaybackOverlaySection {
             const fill = /** @type {HTMLElement|null} */ (vuEl.querySelector('.pp-vu-fill'))
             if (fill) {
                 fill.style.height = '0%'
+                vuEl.classList.remove('pp-vu-awake')
             }
         }
         const canvas = /** @type {HTMLCanvasElement} */ (editor.container.querySelector('.pp-waveform-overlay'))

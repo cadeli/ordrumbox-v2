@@ -36,6 +36,11 @@ const TOKENS = {
     phosphor: '#B6FF2E',
     'scope-bg': '#050A14',
 
+    // Plots (synth scope, envelope, filter curve)
+    screen: '#262B68',
+    'screen-grid': '#4D56C4',
+    'screen-trace': '#9BBC0F',
+
     // Borders
     'border-subtle': '#4D56C4',
 
@@ -76,7 +81,8 @@ function resolve() {
     if (cache) return cache
     cache = {}
     for (const [key, fallback] of Object.entries(TOKENS)) {
-        const hex = cssVar(key) || fallback
+        const value = cssVar(key)
+        const hex = value.startsWith('#') ? value : fallback
         const [r, g, b] = hexToRgb(hex)
         cache[key] = { hex, r, g, b }
     }
@@ -95,10 +101,10 @@ export function rgba(key, alpha) {
 }
 
 /**
- * Puts the document on the given color scheme (1..COLOR_SCHEME_COUNT, else 1)
+ * Puts the document on the given color scheme (1..COLOR_SCHEME_COUNT, else the default)
  * and drops the token cache so the next color()/rgba() re-reads the new :root
- * values. Scheme 1 is the default palette (styles.css `:root`); 2 and 3 are
- * `:root[data-scheme]` overrides. Called at boot from main.js — ui/theme is
+ * values. Scheme 1 is the base palette (styles.css `:root`); 2 and 3 are
+ * `:root[data-scheme]` overrides, 4 (Cartoon, the default) is `cartoon.css`. Called at boot from main.js — ui/theme is
  * imported all over the app, but bootstrap/loader layers must not import ui/,
  * so the application point lives in the orchestrator.
  * @param {unknown} value

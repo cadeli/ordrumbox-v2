@@ -72,11 +72,15 @@ export const BEATS_PER_PAGE = 4
 export const MAX_BEATS = 16
 
 /** Number of UI color schemes (`:root[data-scheme="N"]` overrides in styles.css). */
-export const COLOR_SCHEME_COUNT = 3
+export const COLOR_SCHEME_COUNT = 4
+/** Cartoon, as in the Rust app (`:root[data-scheme='4']`, src/ui/cartoon.css). */
+export const DEFAULT_COLOR_SCHEME = 4
+/** The default before Cartoon: what a browser stored without the user choosing it. */
+export const FORMER_DEFAULT_COLOR_SCHEME = 1
 
 /**
  * Whitelist a color scheme id: only integers 1..COLOR_SCHEME_COUNT survive,
- * anything else falls back to 1 (the default palette). The same rule feeds
+ * anything else falls back to the default one. The same rule feeds
  * loadSettings() when reading settings.json, applyColorScheme() when tagging
  * the document and the MCP `setColorScheme` tool, so the three always agree.
  * @param {unknown} value
@@ -84,7 +88,7 @@ export const COLOR_SCHEME_COUNT = 3
  */
 export function normalizeColorScheme(value) {
     const n = Number(value)
-    return Number.isInteger(n) && n >= 1 && n <= COLOR_SCHEME_COUNT ? n : 1
+    return Number.isInteger(n) && n >= 1 && n <= COLOR_SCHEME_COUNT ? n : DEFAULT_COLOR_SCHEME
 }
 
 // ── Import limits ──────────────────────────────────────────────────

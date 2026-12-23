@@ -26,6 +26,7 @@ export default class SpectrumSection {
             if (!this.#editor.isVisible) return
             try {
                 this.drawSpectrum()
+                this.#editor.dj?.update()
             } catch (err) {
                 reportUserError('OutputPanel.spectrum', 'Spectrum display stopped updating', { cause: err })
             }

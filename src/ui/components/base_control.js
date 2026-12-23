@@ -2,6 +2,7 @@
 // controls (OrKnob, OrSlider): config parsing, value core, display formatting
 // and the double-click / right-click gestures.
 
+import { controlHue } from './control_hue.js'
 import { fmt as _defaultFmt, promptNumericInput } from './ui_utils.js'
 import { clamp } from '../../core/numbers.js'
 
@@ -168,7 +169,7 @@ export class BaseControl {
      * @returns {string[]}
      */
     rowClassList(...base) {
-        const c = ['ne-row', ...base]
+        const c = ['ne-row', ...base, `hue-${controlHue(this.#label)}`]
         if (this.#hasLfo) c.push('has-lfo')
         if (this.#extraClass) c.push(this.#extraClass)
         return c

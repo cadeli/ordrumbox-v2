@@ -690,13 +690,14 @@ Sets the UI color scheme of the app. The value is written to `settings.json` —
 { "scheme": 2 }
 ```
 
-| Value | Scheme                              |
-| ----- | ----------------------------------- |
-| `1`   | Phosphor (default, green on indigo) |
-| `2`   | Amber terminal (gold on warm brown) |
-| `3`   | Electric blue (blue on deep navy)   |
+| Value | Scheme                                      |
+| ----- | ------------------------------------------- |
+| `1`   | Phosphor (green on indigo)                  |
+| `2`   | Amber terminal (gold on warm brown)         |
+| `3`   | Electric blue (blue on deep navy)           |
+| `4`   | Cartoon (default, the look of the Rust app) |
 
-Any other value (out of range, not an integer) falls back to `1`. Existing `settings.json` keys are preserved; a missing file is created, an unparsable one is refused rather than overwritten.
+Any other value (out of range, not an integer) falls back to `4`. Existing `settings.json` keys are preserved; a missing file is created, an unparsable one is refused rather than overwritten.
 
 **Output:** `{ "message", "scheme", "previous", "filePath" }`
 

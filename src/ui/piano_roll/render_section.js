@@ -84,7 +84,7 @@ export default class RenderSection {
             const mod = ((midi % 12) + 12) % 12
             const isBlack = BLACK_KEY_INDICES.has(mod)
             const isC = mod === 0
-            html += `<div class="pp-pr-key ${isBlack ? 'black' : 'white'} ${isC ? 'is-c' : ''}" data-midi="${midi}" title="${midiName(midi)}">${isC ? midiName(midi) : ''}</div>`
+            html += `<div class="pp-pr-key ${isBlack ? 'black' : 'white'} ${isC ? 'is-c' : ''}" data-pitch-class="${mod}" data-midi="${midi}" title="${midiName(midi)}">${isC ? midiName(midi) : ''}</div>`
         }
         el.innerHTML = html
     }
@@ -105,8 +105,8 @@ export default class RenderSection {
             html += `<div class="pp-pr-col ${cls}" style="left:${s * this.#editor.viewport.cellWidth}px;width:${this.#editor.viewport.cellWidth}px"></div>`
         }
         for (let i = 0; i < TOTAL_KEYS; i++) {
-            const isC = (((MIDI_MIN + i) % 12) + 12) % 12 === 0
-            html += `<div class="pp-pr-row ${isC ? 'octave' : ''}" style="bottom:${i * NOTE_HEIGHT}px;height:${NOTE_HEIGHT}px;width:${gridWidth}px"></div>`
+            const mod = (((MIDI_MIN + i) % 12) + 12) % 12
+            html += `<div class="pp-pr-row ${mod === 0 ? 'octave' : ''}" data-pitch-class="${mod}" style="bottom:${i * NOTE_HEIGHT}px;height:${NOTE_HEIGHT}px;width:${gridWidth}px"></div>`
         }
         gridEl.innerHTML = html
 
@@ -158,6 +158,7 @@ export default class RenderSection {
             el.style.bottom = `${row * NOTE_HEIGHT + 1}px`
             el.style.height = `${NOTE_HEIGHT - 2}px`
             el.style.opacity = noteOpacity(note.velocity).toFixed(2)
+            el.dataset.pitchClass = String((MIDI_MIN + row) % 12)
             el.title = formatNoteTooltip(note, trackPitchOffset)
             el.dataset.note = String(noteIdx)
             // the step is recoverable without inverting the pixel geometry

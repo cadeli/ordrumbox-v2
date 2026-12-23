@@ -204,17 +204,13 @@ describe('Keyboard shortcuts', () => {
         expect(showToast).toHaveBeenCalledWith('VU meters off', 'info')
     })
 
-    it('KeyC cycles the color scheme 1 → 2 → 3 → 1', () => {
-        expect(soundRegistry.settings.colorScheme).toBe(1)
-        fireKeydown('KeyC')
-        expect(soundRegistry.settings.colorScheme).toBe(2)
-        expect(showToast).toHaveBeenCalledWith('Color scheme 2/3', 'info')
-        fireKeydown('KeyC')
-        expect(soundRegistry.settings.colorScheme).toBe(3)
-        expect(showToast).toHaveBeenCalledWith('Color scheme 3/3', 'info')
-        fireKeydown('KeyC')
-        expect(soundRegistry.settings.colorScheme).toBe(1)
-        expect(showToast).toHaveBeenCalledWith('Color scheme 1/3', 'info')
+    it('KeyC cycles the color scheme 4 → 1 → 2 → 3 → 4', () => {
+        expect(soundRegistry.settings.colorScheme).toBe(4)
+        for (const scheme of [1, 2, 3, 4]) {
+            fireKeydown('KeyC')
+            expect(soundRegistry.settings.colorScheme).toBe(scheme)
+            expect(showToast).toHaveBeenCalledWith(`Color scheme ${scheme}/4`, 'info')
+        }
     })
 
     it('KeyC emits COLOR_SCHEME_CHANGE and persists the new scheme', async () => {
@@ -225,7 +221,7 @@ describe('Keyboard shortcuts', () => {
         playbackEvents.on(EVENTS.COLOR_SCHEME_CHANGE, schemeSpy)
         try {
             fireKeydown('KeyC')
-            expect(schemeSpy).toHaveBeenCalledWith(2)
+            expect(schemeSpy).toHaveBeenCalledWith(1)
             expect(saveSpy).toHaveBeenCalled()
         } finally {
             playbackEvents.off?.(EVENTS.COLOR_SCHEME_CHANGE, schemeSpy)
@@ -239,14 +235,14 @@ describe('Keyboard shortcuts', () => {
 
         fireKeydownOn(input, 'KeyC')
 
-        expect(soundRegistry.settings.colorScheme).toBe(1)
+        expect(soundRegistry.settings.colorScheme).toBe(4)
         input.remove()
     })
 
     it('Ctrl+C does not cycle the color scheme (copy shortcut wins)', () => {
         fireKeydown('KeyC', 'c', { ctrlKey: true })
 
-        expect(soundRegistry.settings.colorScheme).toBe(1)
+        expect(soundRegistry.settings.colorScheme).toBe(4)
         expect(showToast).not.toHaveBeenCalledWith(expect.stringContaining('Color scheme'), 'info')
     })
 

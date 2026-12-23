@@ -10,7 +10,7 @@
 
 import { appState } from '../../state/app_state.js'
 import { songLengthMeasures, songBpm } from '../../model/song_schema.js'
-import { MEASURE_WIDTH, CLIP_INSET, HEADER_HEIGHT, LABEL_WIDTH, ROW_HEIGHT } from './layout.js'
+import { MEASURE_WIDTH, CLIP_INSET, HEADER_HEIGHT, LABEL_WIDTH, ROW_HEIGHT, ROW_TONES } from './layout.js'
 import { escapeHtml } from '../components/ui_utils.js'
 import ContextMenu from '../components/context_menu.js'
 import { showToast } from '../../core/notify.js'
@@ -403,7 +403,7 @@ export default class ArrangementSection {
         const rows = this.#rows
             .map(
                 (p, index) =>
-                    `<div class="sa-row" style="top:${index * ROW_HEIGHT}px;height:${ROW_HEIGHT}px">` +
+                    `<div class="sa-row" data-tone="${index % ROW_TONES}" style="top:${index * ROW_HEIGHT}px;height:${ROW_HEIGHT}px">` +
                     `<div class="sa-row-name${p._orphan ? ' sa-orphan' : ''}" data-pattern="${escapeHtml(p.id)}" style="left:${-LABEL_WIDTH}px;width:${LABEL_WIDTH}px" title="${escapeHtml(p.name ?? p.id)}">` +
                     `<span>${escapeHtml(p.name ?? p.id)}</span></div>` +
                     '</div>',
@@ -419,7 +419,7 @@ export default class ArrangementSection {
                 // CLIP_INSET on each side keeps neighbouring clips apart.
                 const width = Math.max(4, clip.measureCount * MEASURE_WIDTH - CLIP_INSET)
                 return (
-                    `<div class="sa-clip${clip.measureCount > 1 ? ' sa-clip-long' : ''}" ` +
+                    `<div class="sa-clip${clip.measureCount > 1 ? ' sa-clip-long' : ''}" data-tone="${index % ROW_TONES}" ` +
                     `style="left:${clip.startMeasure * MEASURE_WIDTH}px;top:${index * ROW_HEIGHT + CLIP_INSET / 2}px;` +
                     `width:${width}px;height:${ROW_HEIGHT - 2 * CLIP_INSET}px" ` +
                     `data-pattern="${escapeHtml(clip.pattern)}" ` +

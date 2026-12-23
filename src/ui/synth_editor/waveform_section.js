@@ -38,9 +38,9 @@ export default class WaveformSection {
         const h = canvas.height
         const mid = h / 2
 
-        ctx.fillStyle = color('surface-2')
+        ctx.fillStyle = color('screen')
         ctx.fillRect(0, 0, w, h)
-        ctx.strokeStyle = color('border-subtle')
+        ctx.strokeStyle = color('screen-grid')
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(0, mid)
@@ -178,7 +178,7 @@ export default class WaveformSection {
         }
 
         ctx.beginPath()
-        ctx.strokeStyle = color('accent')
+        ctx.strokeStyle = color('screen-trace')
         ctx.lineWidth = 1.5
         for (let i = 0; i < sampleCount; i++) {
             const x = (i / sampleCount) * w
@@ -244,9 +244,9 @@ export default class WaveformSection {
         const h = canvas.height
         const mid = h / 2
 
-        ctx.fillStyle = color('surface-2')
+        ctx.fillStyle = color('screen')
         ctx.fillRect(0, 0, w, h)
-        ctx.strokeStyle = color('border-subtle')
+        ctx.strokeStyle = color('screen-grid')
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(0, mid)
@@ -280,12 +280,12 @@ export default class WaveformSection {
         ]
 
         ctx.beginPath()
-        ctx.strokeStyle = color('accent')
+        ctx.strokeStyle = color('screen-trace')
         ctx.lineWidth = 1.5
         this.#drawAdsrPath(ctx, pts, scaleX, scaleY)
         ctx.stroke()
 
-        ctx.fillStyle = rgba('accent', 0.15)
+        ctx.fillStyle = rgba('screen-trace', 0.15)
         ctx.beginPath()
         this.#drawAdsrPath(ctx, pts, scaleX, scaleY)
         ctx.closePath()
@@ -314,7 +314,7 @@ export default class WaveformSection {
         fc = clamp(fc, 20, 20000)
         Q = clamp(Q, 0.1, 24)
 
-        ctx.fillStyle = color('surface-2')
+        ctx.fillStyle = color('screen')
         ctx.fillRect(0, 0, w, h)
 
         const fMin = 20
@@ -327,7 +327,7 @@ export default class WaveformSection {
         const toX = (f) => ((Math.log10(f) - logFMin) / (logFMax - logFMin)) * w
         const toY = (db) => h - ((db - dbMin) / (dbMax - dbMin)) * h
 
-        ctx.strokeStyle = color('border-subtle')
+        ctx.strokeStyle = color('screen-grid')
         ctx.lineWidth = 0.5
         for (const gf of [100, 1000, 10000]) {
             const x = toX(gf)
@@ -372,7 +372,7 @@ export default class WaveformSection {
             }
             ctx.stroke()
             if (fillAlpha > 0) {
-                ctx.fillStyle = rgba('accent', fillAlpha)
+                ctx.fillStyle = rgba('screen-trace', fillAlpha)
                 ctx.lineTo(w, toY(0))
                 ctx.lineTo(0, toY(0))
                 ctx.closePath()
@@ -391,10 +391,10 @@ export default class WaveformSection {
             const fcMin = Math.max(20, fc - modHz)
             const fcMax = Math.min(20000, fc + modHz)
 
-            drawCurve(fcMin, rgba('accent', 0.3), 0, 1)
-            drawCurve(fcMax, rgba('accent', 0.3), 0, 1)
+            drawCurve(fcMin, rgba('screen-trace', 0.3), 0, 1)
+            drawCurve(fcMax, rgba('screen-trace', 0.3), 0, 1)
         }
 
-        drawCurve(fc, color('accent'), 0.12, 1.5)
+        drawCurve(fc, color('screen-trace'), 0.12, 1.5)
     }
 }

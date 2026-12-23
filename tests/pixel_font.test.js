@@ -92,22 +92,22 @@ describe('--font-pixel wiring', () => {
         expect(sizes.length).toBeGreaterThan(0)
         for (const size of sizes) expect(size % 8, `${size}px is off the 8px grid`).toBe(0)
     })
+})
 
-    it('renders the splash title and screen label on the 8px grid', () => {
-        const html = read('index.html')
-        expect(html).toMatch(/font-family:\s*'PressStart2P'/)
-        expect(html).toMatch(/\.ws-title \{[^}]*font-weight: 400;/s)
-        expect(html).toMatch(/\.ws-title \{[^}]*font-size: 32px;/s)
-        expect(html).toMatch(/\.ws-screen-label \{[^}]*font-size: 8px;/s)
-        // small screens step down to 16px (still a multiple of 8)
-        expect(html).toMatch(/\.ws-title \{[^}]*font-size: 16px;/s)
+describe('Cartoon font (Maple Mono)', () => {
+    it('ships the font with its OFL notice and draws the splash with it', () => {
+        const bytes = readBytes('src/ui/fonts/MapleMonoNL-Bold.woff2')
+        expect([...bytes.subarray(0, 4)]).toEqual(WOFF2_MAGIC)
+        expect(read('src/ui/fonts/OFL-MapleMono.txt')).toMatch(/SIL OPEN FONT LICENSE/i)
+        expect(read('src/ui/fonts.css')).toContain("url('./fonts/MapleMonoNL-Bold.woff2')")
+        expect(read('index.html')).toMatch(/font-family:\s*'MapleMono'/)
     })
 })
 
 describe('licence mentions', () => {
     it('credits the font in the About panel', () => {
         const about = read('src/ui/about_panel.js')
-        expect(about).toContain('Press Start 2P (SIL OFL 1.1)')
+        expect(about).toContain('Maple Mono, Press Start 2P (SIL OFL 1.1)')
         expect(about).toContain('<label>Font</label>')
     })
 
@@ -116,5 +116,6 @@ describe('licence mentions', () => {
         expect(readme).toContain('Press Start 2P')
         expect(readme).toContain('SIL Open Font License')
         expect(readme).toContain('OFL-PressStart2P.txt')
+        expect(readme).toContain('OFL-MapleMono.txt')
     })
 })

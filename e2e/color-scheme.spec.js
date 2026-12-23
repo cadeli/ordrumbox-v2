@@ -32,35 +32,31 @@ test('applies the stored color scheme at boot', async ({ page }) => {
         .toBe('#ffb02e')
 })
 
-test('falls back to scheme 1 for an unknown stored value', async ({ page }) => {
+test('falls back to Cartoon for an unknown stored value', async ({ page }) => {
     await routeSettings(page, 42)
     await bootApp(page)
 
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('1')
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('4')
     await expect
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()))
-        .toBe('#9bbc0f')
+        .toBe('#822864')
 })
 
-test('applies scheme 1 when the shipped settings.json has no override', async ({ page }) => {
+test('applies Cartoon when the shipped settings.json has no override', async ({ page }) => {
     await bootApp(page)
 
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('1')
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('4')
 })
 
-test('the "c" key cycles 1 → 2 → 3 and the choice survives a reload', async ({ page }) => {
+test('the "c" key cycles through the schemes and the choice survives a reload', async ({ page }) => {
     await bootApp(page)
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('1')
+    const scheme = () => page.evaluate(() => document.documentElement.dataset.scheme)
+    await expect.poll(scheme).toBe('4')
 
-    await page.keyboard.press('c')
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('2')
-    await page.keyboard.press('c')
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('3')
-    await page.keyboard.press('c')
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('1')
-
-    await page.keyboard.press('c')
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('2')
+    for (const next of ['1', '2', '3', '4', '1', '2']) {
+        await page.keyboard.press('c')
+        await expect.poll(scheme).toBe(next)
+    }
 
     // wait for the 'c' handler's saveSettings() to land before reloading
     await expect
@@ -76,4 +72,46 @@ test('the "c" key cycles 1 → 2 → 3 and the choice survives a reload', async 
     await page.reload()
     await bootApp(page)
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('2')
+})
+
+test('Cartoon draws each track with its own character, and the other schemes with none', async ({ page }) => {
+    await bootApp(page)
+    const faces = page.locator('#pattern-panel .pp-face')
+    await expect(faces.first()).toBeVisible()
+
+    // every character asked for has its drawing, on the faces as on the notes
+    const masks = await page.evaluate(() =>
+        [...document.querySelectorAll('#pattern-panel .pp-track[data-character]')].map((row) => [
+            row.dataset.character,
+            getComputedStyle(row.querySelector('.pp-face'), '::before').maskImage,
+        ]),
+    )
+    expect(masks.length).toBeGreaterThan(3)
+    for (const [, mask] of masks) expect(mask).toMatch(/^url\(/)
+    // one drawing per character (its URL holds the drawing itself, Vite inlines small files)
+    const characters = new Set(masks.map(([character]) => character))
+    expect(characters.size).toBeGreaterThan(3)
+    expect(new Set(masks.map(([, mask]) => mask)).size).toBe(characters.size)
+
+    await page.keyboard.press('c')
+    await expect(faces.first()).toBeHidden()
+    await expect(page.locator('.op-dj')).toBeHidden()
+})
+
+test('the DJ of Cartoon plays with the transport and rests with it', async ({ page }) => {
+    await bootApp(page)
+    const pose = () => page.locator('.op-dj').evaluate((el) => el.style.getPropertyValue('--pose'))
+    const rest = await pose()
+
+    await page.locator('.tb-start').click()
+    const seen = new Set()
+    await expect
+        .poll(async () => {
+            seen.add(await pose())
+            return seen.size
+        })
+        .toBeGreaterThan(3)
+
+    await page.locator('.tb-start').click()
+    await expect.poll(pose).toBe(rest)
 })

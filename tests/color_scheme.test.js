@@ -7,7 +7,7 @@ import { applyColorScheme, color } from '../src/ui/theme.js'
 
 describe('normalizeColorScheme', () => {
     it('keeps every scheme 1..COLOR_SCHEME_COUNT', () => {
-        expect(COLOR_SCHEME_COUNT).toBe(3)
+        expect(COLOR_SCHEME_COUNT).toBe(4)
         for (let n = 1; n <= COLOR_SCHEME_COUNT; n++) {
             expect(normalizeColorScheme(n)).toBe(n)
         }
@@ -18,10 +18,10 @@ describe('normalizeColorScheme', () => {
         expect(normalizeColorScheme('  3 ')).toBe(3)
     })
 
-    it('falls back to 1 for anything else', () => {
-        const invalid = [0, -1, 4, 42, 2.5, NaN, null, undefined, '', 'blue', [], {}, false]
+    it('falls back to Cartoon for anything else', () => {
+        const invalid = [0, -1, 5, 42, 2.5, NaN, null, undefined, '', 'blue', [], {}, false]
         for (const value of invalid) {
-            expect(normalizeColorScheme(value), String(value)).toBe(1)
+            expect(normalizeColorScheme(value), String(value)).toBe(4)
         }
     })
 })
@@ -39,8 +39,8 @@ describe('applyColorScheme', () => {
         expect(applyColorScheme(2)).toBe(2)
         expect(document.documentElement.dataset.scheme).toBe('2')
 
-        expect(applyColorScheme(42)).toBe(1)
-        expect(document.documentElement.dataset.scheme).toBe('1')
+        expect(applyColorScheme(42)).toBe(4)
+        expect(document.documentElement.dataset.scheme).toBe('4')
     })
 
     it('drops the token cache so the next color() re-reads the variables', () => {

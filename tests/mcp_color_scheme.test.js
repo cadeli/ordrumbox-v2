@@ -33,7 +33,7 @@ describe('MCP setColorScheme', () => {
         const tool = toolByName('setColorScheme')
         expect(tool).toBeTruthy()
         expect(tool.inputSchema.required).toContain('scheme')
-        expect(COLOR_SCHEME_COUNT).toBe(3)
+        expect(COLOR_SCHEME_COUNT).toBe(4)
     })
 
     it('writes the scheme and keeps the other settings keys', async () => {
@@ -55,11 +55,11 @@ describe('MCP setColorScheme', () => {
         expect(JSON.parse(res.content[0].text)).toMatchObject({ scheme: 1, previous: 2 })
     })
 
-    it.each([0, 4, 42, -1, 2.5, 'blue', ''])('falls back to 1 for %j', async (value) => {
+    it.each([0, 5, 42, -1, 2.5, 'blue', ''])('falls back to Cartoon for %j', async (value) => {
         const res = await handleToolCall('setColorScheme', { scheme: value })
         expect(res.isError).toBeFalsy()
-        expect(JSON.parse(res.content[0].text).scheme).toBe(1)
-        expect((await readSettings()).colorScheme).toBe(1)
+        expect(JSON.parse(res.content[0].text).scheme).toBe(4)
+        expect((await readSettings()).colorScheme).toBe(4)
     })
 
     it('accepts the id as a numeric string', async () => {

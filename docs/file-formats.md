@@ -118,4 +118,4 @@ The shipped presets also contain groups such as `matrix`, `unison`, `voice`, `pi
 
 ## Settings (`assets/data/settings.json`)
 
-Not shared with the Rust app. The settings themselves live in IndexedDB. The MCP tool `setColorScheme` adds a `colorScheme` key (1–3) here, applied at the next start of the app.
+Not shared with the Rust app. The settings themselves live in IndexedDB. The MCP tool `setColorScheme` adds a `colorScheme` key (1–4) here, applied at the next start of the app.

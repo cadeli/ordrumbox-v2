@@ -15,3 +15,5 @@ export const ROW_HEIGHT = 22
 export const HEADER_HEIGHT = 18
 /** Gap a clip leaves to its neighbours, in px (2 = 1px on each side). */
 export const CLIP_INSET = 2
+/** How many colors a scheme can give the patterns: one per row, shared with its clips. */
+export const ROW_TONES = 10

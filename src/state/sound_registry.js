@@ -1,4 +1,4 @@
-import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS } from '../core/constants.js'
+import { DEFAULT_COLOR_SCHEME, MASTER_BUS_DEFAULTS, SESSION_DEFAULTS } from '../core/constants.js'
 
 /**
  * One entry of soundRegistry.sounds: a loaded sample, or a synth preset. This is
@@ -34,7 +34,7 @@ class SoundRegistry {
             loaded: false,
             sampleDirs: [],
             maxSampleDirs: 10,
-            colorScheme: 1,
+            colorScheme: DEFAULT_COLOR_SCHEME,
             // Last colorScheme value observed in settings.json — the file only
             // wins at boot when it differs from this (see ResourcesLoader).
             colorSchemeFromFile: null,

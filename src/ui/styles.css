@@ -32,6 +32,10 @@
     --toy-lime: #b7ff3c;
     --phosphor: #b6ff2e;
     --scope-bg: #050a14;
+    /* Plots of the synth editor (screen, its grid, its curve) */
+    --screen: var(--surface-2);
+    --screen-grid: var(--border-subtle);
+    --screen-trace: var(--accent);
 
     /* ── Body atmosphere (glow gradients + gradient midpoint), so a color
        scheme can retint the shell without touching the body rule ── */
@@ -107,12 +111,13 @@
 }
 
 /* ---- Color schemes -------------------------------------------------
-   Scheme 1 (above) is the default: no [data-scheme] override needed.
+   Scheme 1 (above) is the base palette: no [data-scheme] override needed.
+   4, Cartoon, is the default and has a file of its own: cartoon.css.
    2 and 3 re-tint the shell (surfaces, lines, text, accent, scope, body
    atmosphere). The toy plastics and semantic signals stay shared so a
    track colour and an alert keep their meaning under every scheme.
    Tagged by applyColorScheme() from settings.json — the MCP
-   `setColorScheme` tool writes that file; invalid ids fall back to 1.
+   `setColorScheme` tool writes that file; invalid ids fall back to the default.
    ------------------------------------------------------------------- */
 :root[data-scheme='2'] {
     /* Amber on warm brown — retro terminal */

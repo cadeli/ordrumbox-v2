@@ -4,6 +4,7 @@
  *   node scripts/sync_rust_assets.mjs [path to ordrumbox-v2-r]
  *
  * - `kits/` and `data/kits.json`, `data/library.json`, `data/demos/*.json`: copied as they are;
+ * - `images/dj.png`: the DJ of the Cartoon scheme, eight poses one under the other;
  * - `data/patterns/<id>.json`: one file per pattern of the starter library;
  * - `data/demos/index.json`: written here, the list the demo browser opens with.
  *
@@ -52,7 +53,7 @@ function syncAssets(rustRoot) {
     for (const folder of ['kits', 'data/demos', 'data/patterns']) {
         rmSync(join(target, folder), { recursive: true, force: true })
     }
-    for (const path of ['kits', 'data/demos', 'data/kits.json', 'data/library.json']) {
+    for (const path of ['kits', 'data/demos', 'data/kits.json', 'data/library.json', 'images/dj.png']) {
         cpSync(join(source, path), join(target, path), { recursive: true, filter })
     }
 

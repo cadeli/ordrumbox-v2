@@ -199,6 +199,8 @@ export default class ViewManager {
         else if (def.activePanel === 'song') this.#songPanel?.show()
 
         setViewMode(view)
+        // The Cartoon scheme gives each view a ground of its own (cartoon.css)
+        document.documentElement.dataset.view = view
         playbackEvents.emit(EVENTS.VIEW_CHANGED, view)
     }
 

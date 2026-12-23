@@ -819,13 +819,13 @@ export const tools = [
     {
         name: 'setColorScheme',
         description:
-            'Sets the UI color scheme in settings.json: 1 = phosphor (default), 2 = amber terminal, 3 = electric blue. Any value other than 1, 2 or 3 falls back to 1. Applied by the app on the next boot.',
+            'Sets the UI color scheme in settings.json: 1 = phosphor, 2 = amber terminal, 3 = electric blue, 4 = cartoon (default). Any other value falls back to 4. Applied by the app on the next boot.',
         inputSchema: {
             type: 'object',
             properties: {
                 scheme: {
                     type: 'integer',
-                    description: 'Color scheme id: 1, 2 or 3 — anything else falls back to 1',
+                    description: 'Color scheme id: 1, 2, 3 or 4 — anything else falls back to 4',
                 },
             },
             required: ['scheme'],

@@ -1,4 +1,5 @@
 import './ui/styles.css'
+import './ui/cartoon.css'
 import './ui/toast.js'
 import './bootstrap/services.js'
 import { createAndInitPanels } from './bootstrap/panels.js'
@@ -22,7 +23,8 @@ const services = getServices()
  * shows the right palette instead of flashing the default one. applyColorScheme
  * lives in ui/theme.js; bootstrap and loader layers must not import ui/, so the
  * application point sits here in the orchestrator. Failures are reported (with
- * a toast) by loadStartupResources(); without settings, scheme 1 applies.
+ * a toast) by loadStartupResources(); without settings, the scheme index.html
+ * starts on (the default one, Cartoon) stays.
  */
 function primeColorScheme() {
     void services.resourcesLoader
@@ -33,7 +35,7 @@ function primeColorScheme() {
         .catch(() => {
             // loadSettings() logs its own failures and falls back to defaults;
             // this only keeps a hypothetical rejection from going unhandled —
-            // with no attribute set, the document stays on scheme 1.
+            // the document stays on the scheme of index.html.
         })
 }
 
