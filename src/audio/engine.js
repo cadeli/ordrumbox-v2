@@ -1,7 +1,8 @@
+import { PLAYBACK_MODE } from '../core/constants.js'
 import Player from './player.js'
 import Mixer from './mixer.js'
 import { recomputeFlatNotes } from '../patterns/pattern_engine.js'
-import { PLAYBACK_MODE, songPatterns } from '../logic/song_playback.js'
+import { songPatterns } from '../logic/song_playback.js'
 
 import { playbackEvents } from '../state/event_bus.js'
 import { instrumentsManager } from '../logic/services/instruments_manager/index.js'
@@ -36,7 +37,7 @@ export default class Engine {
      *   generatedSounds?: Record<string, any>,
      *   patterns?: import('../model/pattern_schema.js').Pattern[],
      *   getSelectedPatternIdx?: () => number,
-     *   getCurrentView?: () => string,
+     *   getPlaybackMode?: () => string,
      *   getSongs?: () => import('../model/song_schema.js').Song[],
      *   getSelectedSongIdx?: () => number,
      *   getAutoGenerator?: () => Promise<import('../state/service_loader.js').AutoGeneratorService>,
@@ -57,7 +58,8 @@ export default class Engine {
         // The audio layer reads appState only through injected resolvers, which
         // keeps it testable without the store.
         this.getSelectedPatternIdx = resolveSelectedPatternIdxGetter(config)
-        this.getCurrentView = config.getCurrentView ?? (() => 'edit')
+        /** 'pattern' or 'song': what the mode switch chose, whatever view is open. */
+        this.getPlaybackMode = config.getPlaybackMode ?? (() => PLAYBACK_MODE.PATTERN)
         this.getSongs = config.getSongs ?? (() => [])
         this.getSelectedSongIdx = config.getSelectedSongIdx ?? (() => 0)
         this.getAutoGenerator = config.getAutoGenerator
@@ -130,19 +132,12 @@ export default class Engine {
     // ─── Pattern / flat-note helpers ────────────────────────────────────────────
 
     /**
-     * Playback mode follows the visible view: the Song view plays the
-     * arrangement, every other view loops the selected pattern.
-     * @returns {'pattern'|'song'}
-     */
-    getPlaybackMode = () => (this.getCurrentView() === 'song' ? PLAYBACK_MODE.SONG : PLAYBACK_MODE.PATTERN)
-
-    /**
      * Patterns the current arrangement plays, so their strips get built.
      * Empty outside song mode, where only the selected pattern is prepared.
      * @returns {object[]}
      */
     songPatternsToPlay = () => {
-        if (this.getCurrentView() !== 'song') return []
+        if (this.getPlaybackMode() !== PLAYBACK_MODE.SONG) return []
         return songPatterns(this.getSong(), this.patterns)
     }
 

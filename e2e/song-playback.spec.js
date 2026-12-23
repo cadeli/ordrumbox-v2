@@ -1,8 +1,8 @@
 // e2e/song-playback.spec.js
 //
-// Playback follows the visible view: the Song view plays the arrangement
-// (every clip covering the current measure, layered), any other view keeps looping
-// the selected pattern.
+// Playback follows the PATT | SONG switch: SONG plays the arrangement (every clip
+// covering the current measure, layered), PATT loops the selected pattern. The
+// views never change it.
 //
 // Live audio is not observable in headless Chromium, so layering is asserted by
 // which patterns the player asks the engine to resolve — the step that decides
@@ -55,10 +55,10 @@ async function startPlayback(page) {
     await page.waitForFunction(() => !!window.__e2e.serviceRegistry.audioEngine?.player, { timeout: 20_000 })
 }
 
-test.describe('Song playback mode follows the visible view', () => {
-    test('song view plays the arrangement at the song tempo', async ({ page }) => {
+test.describe('Song playback mode follows the mode switch', () => {
+    test('song mode plays the arrangement at the song tempo', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await startPlayback(page)
         await spyOnFlatNotes(page)
         // the engine resolves flat notes on every scheduled tick: that is the
@@ -73,24 +73,29 @@ test.describe('Song playback mode follows the visible view', () => {
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.toggleStartStop?.())
     })
 
-    test('switching to proll or grid returns to looping the selected pattern', async ({ page }) => {
+    test('only the switch changes the mode, never a view', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await startPlayback(page)
         await spyOnFlatNotes(page)
 
         for (const view of ['proll', 'edit', 'synth']) {
             await page.locator(`.tb-view-btn[data-view="${view}"]`).click()
-            // view flips synchronously, songMode/tempo on the player's next pass
-            await expect.poll(async () => mode(page)).toMatchObject({ view, songMode: false, tempo: null })
+            await expect.poll(async () => mode(page)).toMatchObject({ view, songMode: true, tempo: 100 })
         }
+
+        await page.locator('.tb-mode-btn[data-mode="pattern"]').click()
+        await expect.poll(async () => mode(page)).toMatchObject({ view: 'synth', songMode: false, tempo: null })
+        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await expect.poll(async () => mode(page)).toMatchObject({ view: 'song', songMode: false })
+        await expect(page.locator('.tb-mode-btn[data-mode="pattern"]')).toHaveAttribute('aria-pressed', 'true')
 
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.toggleStartStop?.())
     })
 
     test('in song mode the transport advances through the arrangement', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await startPlayback(page)
 
         const measure = () => page.evaluate(() => window.__e2e.serviceRegistry.audioEngine.player.currentSongMeasure)
@@ -103,7 +108,7 @@ test.describe('Song playback mode follows the visible view', () => {
     // first: this is about the resolver layering, not about the demo song.
     test('overlapping clips are resolved together, not one after the other', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await stackClipOnMeasure(page, 0)
         await startPlayback(page)
         await spyOnFlatNotes(page)
@@ -153,7 +158,7 @@ test.describe('Song playback mode follows the visible view', () => {
             if (m.text().includes('No soundBuffer')) noBuffer.push(m.text())
         })
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await startPlayback(page)
         // one full beat of scheduling: long enough for every track to ask the
         // voice factory for its sample (where "No soundBuffer" used to fire)

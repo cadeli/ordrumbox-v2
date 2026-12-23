@@ -42,6 +42,9 @@ export const MASTER_BUS_DEFAULTS = Object.freeze({
     makeup: 8,
 })
 
+/** Playback modes: loop the selected pattern, or follow a song arrangement. */
+export const PLAYBACK_MODE = Object.freeze({ PATTERN: 'pattern', SONG: 'song' })
+
 /**
  * Persisted UI session snapshot defaults (also the loader's merge baseline).
  *
@@ -54,6 +57,7 @@ export const SESSION_DEFAULTS = Object.freeze({
     selectedPatternIdx: 0,
     selectedTrackIdx: 0,
     currentView: 'edit',
+    playMode: 'pattern',
 })
 
 // ── Timing / Ramp (setTargetAtTime) ────────────────────────────────

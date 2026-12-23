@@ -238,8 +238,21 @@
                         <td>Starts or stops playback. Red background when running.</td>
                     </tr>
                     <tr>
+                        <td><strong>Patt | Song</strong></td>
+                        <td>
+                            The play mode: what Play and <kbd>Space</kbd> play. <strong>Patt</strong> loops the
+                            selected pattern, <strong>Song</strong> runs the whole song. The mode chosen is lit, and
+                            only this switch changes it: opening another view leaves it as it is. A click also shows the
+                            Song Panel, or the grid in its place. Going back to Patt while a song plays selects the
+                            pattern it was playing.
+                        </td>
+                    </tr>
+                    <tr>
                         <td><strong>BPM</strong></td>
-                        <td>Click the value to open the tempo slider (range: 20&ndash;250 BPM).</td>
+                        <td>
+                            Click the value to open the tempo slider (range: 20&ndash;250 BPM): the pattern's tempo, or
+                            the song's in Song mode.
+                        </td>
                     </tr>
                     <tr>
                         <td><strong>Pattern</strong></td>
@@ -2080,8 +2093,9 @@
             <h2 id="10-song-panel">10. Song Panel</h2>
             <p>
                 The Song Panel holds the pattern list and chains patterns into an arrangement. Open it with the
-                <strong>Song</strong> view button. While this view is shown, playback runs the whole arrangement at the
-                song's tempo.
+                <strong>Song</strong> view button. Opening it does not change what plays: choose
+                <strong>Song</strong> on the toolbar's play mode switch to play the whole arrangement at the song's
+                tempo.
             </p>
             <h3>Pattern List</h3>
             <ul>

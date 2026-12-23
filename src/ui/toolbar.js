@@ -211,6 +211,7 @@ export default class Toolbar {
         this.#life.sub(playbackEvents, EVENTS.PLAYBACK_START, sync)
         this.#life.sub(playbackEvents, EVENTS.PLAYBACK_STOP, sync)
         this.#life.sub(playbackEvents, EVENTS.BPM_CHANGE, sync)
+        this.#life.sub(playbackEvents, EVENTS.PLAY_MODE_CHANGE, sync)
         this.#life.sub(playbackEvents, EVENTS.PATTERN_CHANGE, sync)
         this.#life.sub(playbackEvents, EVENTS.PATTERN_STRUCTURE_CHANGE, sync)
         this.#life.sub(playbackEvents, EVENTS.PATTERN_META_CHANGE, sync)
@@ -233,7 +234,8 @@ export default class Toolbar {
 
         this.#transport.sync({
             isRunning: transport?.isRunning ?? false,
-            bpm: pat?.bpm ?? 120,
+            playMode: appState.playMode,
+            bpm: this.#serviceRegistry?.seq?.currentPlaybackTempo?.() ?? pat?.bpm ?? 120,
             beatCount: pat?.beatCount ?? 4,
         })
 
@@ -285,13 +287,14 @@ export default class Toolbar {
         brand.className = 'tb-brand tb-hide-mobile'
         brand.textContent = 'orDrumbox'
 
-        const { startBtn, bpmWrap, beatsWrap } = this.#transport.createDOM()
+        const { startBtn, modeWrap, bpmWrap, beatsWrap } = this.#transport.createDOM()
         const { patWrap, pageWrap, kitWrap } = this.#patternNav.createDOM()
         const { genWrap, undoWrap, viewWrap } = this.#viewSwitch.createDOM()
         const { toolsBtn, aboutBtn, settingsBtn } = this.#overflow.createDOM()
 
         this.container.appendChild(brand)
         this.container.appendChild(startBtn)
+        this.container.appendChild(modeWrap)
         this.container.appendChild(this.#overflow.patternNameMobile)
         this.container.appendChild(bpmWrap)
         this.container.appendChild(patWrap)

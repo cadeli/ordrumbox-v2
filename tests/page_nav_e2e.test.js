@@ -98,6 +98,9 @@ function setupServices() {
         toggleStartStop: vi.fn(),
         setBpm: vi.fn(),
         setTick: vi.fn(),
+        // mirrors Sequencer.selectedPatternTick in pattern mode
+        selectedPatternTick: () =>
+            serviceRegistry.transport.tick % (TICK * (appState.selectedPattern?.beatCount ?? 4)),
     }
     const realCmd = new Commander()
     serviceRegistry.cmd = {

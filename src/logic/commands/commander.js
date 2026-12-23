@@ -85,6 +85,7 @@ export default class Commander {
         'setCurrentPage',
         'resetPage',
         'setCurrentView',
+        'setPlayMode',
         'toggleShowVus',
     ]
 
@@ -160,6 +161,7 @@ export default class Commander {
         this.setCurrentPage = (...args) => this.#selection.setCurrentPage(...args)
         this.resetPage = (...args) => /** @type {Function} */ (this.#selection.resetPage)(...args)
         this.setCurrentView = (...args) => this.#selection.setCurrentView(...args)
+        this.setPlayMode = (...args) => this.#selection.setPlayMode(...args)
         this.toggleShowVus = (...args) => /** @type {Function} */ (this.#selection.toggleShowVus)(...args)
     }
 

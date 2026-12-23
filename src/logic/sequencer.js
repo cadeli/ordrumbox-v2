@@ -2,8 +2,8 @@ import { getTracksArray } from '../core/tracks.js'
 import Engine from '../audio/engine.js'
 import StallDetector from '../audio/stall_detector.js'
 import Transport from './transport/transport.js'
-import { TICK } from '../core/constants.js'
-import { measureToTick, songPatterns, songTempo } from './song_playback.js'
+import { TICK, PLAYBACK_MODE } from '../core/constants.js'
+import { measureToTick, resolveSongSources, songPatterns, songTempo } from './song_playback.js'
 import { appState } from '../state/app_state.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { getAutoAssignService, getAutoGeneratorService } from '../state/service_loader.js'
@@ -20,7 +20,7 @@ export default class Sequencer {
     #pendingStop
     /** Measure the arrangement cursor is on; the song ruler sets it. */
     #songCursorMeasure = 0
-    /** Whether the transport was last anchored in the song view's mode. */
+    /** Whether the transport was last anchored in song mode. */
     #anchoredSongMode = false
 
     /**
@@ -42,6 +42,20 @@ export default class Sequencer {
     }
     get tick() {
         return this.serviceRegistry.transport?.tick ?? 0
+    }
+    /** The mode switch is on the song, and there is one to play. The visible view is irrelevant. */
+    get isSongMode() {
+        return this.appState.playMode === PLAYBACK_MODE.SONG && this.#selectedSong != null
+    }
+    get #selectedSong() {
+        return this.appState.songs?.[this.appState.selectedSongIdx ?? 0] ?? null
+    }
+    get #patternsById() {
+        return new Map((this.appState.patterns ?? []).filter((p) => p?.id).map((p) => [p.id, p]))
+    }
+    /** Transport tick inside the arrangement: the cursor's while the transport counts pattern ticks. */
+    get songTick() {
+        return this.isSongMode ? this.tick : measureToTick(this.#songCursorMeasure, TICK)
     }
     /** @returns {number} measure the arrangement cursor is on */
     get songCursorMeasure() {
@@ -86,7 +100,7 @@ export default class Sequencer {
             generatedSounds: this.soundRegistry.generatedSounds,
             patterns: this.appState.patterns,
             getSelectedPatternIdx: () => this.appState.selectedPatternIdx,
-            getCurrentView: () => this.appState.currentView,
+            getPlaybackMode: () => this.appState.playMode,
             getSongs: () => this.appState.songs ?? [],
             getSelectedSongIdx: () => this.appState.selectedSongIdx ?? 0,
             getAutoGenerator: getAutoGeneratorService,
@@ -114,13 +128,14 @@ export default class Sequencer {
                     this.serviceRegistry.audioEngine.syncAllTracks(selectedPattern)
                     this.serviceRegistry.seq?.setBpm(selectedPattern.bpm)
                 }
-                if (this.serviceRegistry.transport?.isRunning) {
+                // The song plays on while the user looks at another pattern.
+                if (this.serviceRegistry.transport?.isRunning && !this.isSongMode) {
                     this.serviceRegistry.transport.tick = 0
                     this.serviceRegistry.transport.nextStepTime = this.serviceRegistry.audioCtx.currentTime
                 }
             }
         })
-        this.playbackEvents.on(EVENTS.VIEW_CHANGED, () => {
+        this.playbackEvents.on(EVENTS.PLAY_MODE_CHANGE, () => {
             this.syncPlaybackMode()
         })
         this.playbackEvents.on(EVENTS.NOTE_CHANGE, () => {
@@ -186,13 +201,12 @@ export default class Sequencer {
             return
         }
         this.ensureTransport()
-        // The tempo belongs to the visible view: the song view runs the whole
-        // arrangement at its bpm, every other view loops the selected pattern at
-        // the pattern's own bpm. Offline export deliberately keeps the pattern's
-        // own bpm so a render never depends on which view happens to be open.
+        // The tempo belongs to the play mode: the arrangement runs at its own bpm,
+        // a pattern loops at the pattern's. Offline export deliberately keeps the
+        // pattern's own bpm so a render never depends on the mode switch.
         const bpm = this.currentPlaybackTempo() ?? selectedPattern.bpm
         this.serviceRegistry.transport.setBpm(bpm)
-        this.#anchoredSongMode = this.appState.currentView === 'song'
+        this.#anchoredSongMode = this.isSongMode
         const autoAssign = await getAutoAssignService()
         // A song sounds every pattern its clips reference, not only the selected
         // one. In pattern mode the selected pattern is the one that gets its
@@ -215,9 +229,9 @@ export default class Sequencer {
         this.serviceRegistry.audioEngine.setBpm(bpm)
         this.serviceRegistry.transport.start()
         // An arrangement plays from the cursor the user aimed with the ruler. A
-        // pattern view has no measures, so it always starts from its own zero: a
-        // song measure would land mid-pattern.
-        if (this.appState.currentView === 'song') this.#applySongCursor()
+        // pattern has no measures, so it always starts from its own zero: a song
+        // measure would land mid-pattern.
+        this.#applySongCursor()
         this.#stallDetector = new StallDetector({
             audioCtx: this.serviceRegistry.audioCtx,
             transport: this.serviceRegistry.transport,
@@ -267,8 +281,9 @@ export default class Sequencer {
      * Aim the arrangement cursor at a measure — the DAW gesture of clicking the
      * ruler to move the playhead.
      *
-     * The cursor is what the next play starts from; while the transport already
-     * runs it is also jumped to at once, so playback follows the click.
+     * The cursor is what the next play starts from; while the song already plays
+     * it is also jumped to at once, so playback follows the click. A pattern
+     * playing plays on.
      *
      * @param {number} measure 0-based measure
      */
@@ -282,11 +297,11 @@ export default class Sequencer {
      *
      * Re-anchored on the audio clock, so the measure jumped to sounds right away
      * instead of after whatever the scheduler had already queued.
-     * @returns {boolean} false when there is no transport to aim
+     * @returns {boolean} false when no song is playing, so nothing is aimed
      */
     #applySongCursor = () => {
         const transport = this.serviceRegistry.transport
-        if (!transport?.isRunning) return false
+        if (!transport?.isRunning || !this.isSongMode) return false
         transport.tick = measureToTick(this.#songCursorMeasure, TICK)
         transport.nextStepTime = this.serviceRegistry.audioCtx?.currentTime ?? 0
         this.serviceRegistry.audioEngine?.invalidateCache()
@@ -300,64 +315,113 @@ export default class Sequencer {
      * @returns {import('../model/pattern_schema.js').Pattern[]}
      */
     patternsToPlay = (selectedPattern) => {
-        if (this.appState.currentView !== 'song') return [selectedPattern]
-        const song = this.appState.songs?.[this.appState.selectedSongIdx ?? 0]
-        const patterns = songPatterns(song, this.appState.patterns)
+        if (!this.isSongMode) return [selectedPattern]
+        const patterns = songPatterns(this.#selectedSong, this.appState.patterns)
         return patterns.length ? patterns : [selectedPattern]
     }
 
     /** Tempo of the arrangement when a song is selected and being played. */
     currentSongTempo = () => {
-        const song = this.appState.songs?.[this.appState.selectedSongIdx ?? 0]
-        if (!song) return null
-        const lib = new Map((this.appState.patterns ?? []).filter((p) => p?.id).map((p) => [p.id, p]))
-        return songTempo(song, lib)
+        const song = this.#selectedSong
+        return song ? songTempo(song, this.#patternsById) : null
+    }
+
+    #songSources = () => resolveSongSources(this.#selectedSong, this.#patternsById, this.tick, TICK)
+
+    /**
+     * Where the playhead is inside the selected pattern, in ticks: null while
+     * the song plays other patterns than this one.
+     * @returns {number|null}
+     */
+    selectedPatternTick = () => {
+        const pattern = this.appState.selectedPattern
+        if (!pattern) return null
+        if (!this.isSongMode) return this.tick % (TICK * (pattern.beatCount ?? 4))
+        return this.#songSources().find((source) => source.pattern === pattern)?.localStep ?? null
     }
 
     /**
-     * The tempo the transport must run at for the visible view: the song view
-     * plays the whole arrangement at its own bpm, every other view loops the
-     * selected pattern at the pattern's own bpm. Looking at a song's tempo from
-     * a pattern view is what made playback jump back to the arrangement's bpm
-     * on a view switch.
+     * The pattern the song is playing now, the selected one first when it is
+     * among them.
+     * @returns {number} its index, -1 when no song plays or on an empty measure
+     */
+    heardSongPatternIdx = () => {
+        if (!this.isRunning || !this.isSongMode) return -1
+        const heard = this.#songSources().map((source) => source.pattern)
+        const pattern = heard.find((p) => p === this.appState.selectedPattern) ?? heard[0]
+        return this.appState.patterns.indexOf(pattern)
+    }
+
+    /**
+     * The tempo of the play mode: the arrangement's own bpm in song mode, the
+     * selected pattern's in pattern mode, whatever view is open.
      * @returns {number|null}
      */
     currentPlaybackTempo = () => {
         const patternBpm = this.appState.selectedPattern?.bpm ?? null
-        if (this.appState.currentView !== 'song') return patternBpm
+        if (!this.isSongMode) return patternBpm
         return this.currentSongTempo() ?? patternBpm
     }
 
     /**
      * Re-anchor the transport when the playback mode (pattern vs song) changes:
      * a switch between the two modes mid-playback must start the new mode from
-     * its own zero, not continue a stale tick count. Two pattern views — grid,
-     * synth, piano roll — share one mode, so switching between them leaves the
-     * transport, and its tempo, alone.
+     * its own start (the cursor for a song), not continue a stale tick count.
      */
     syncPlaybackMode = () => {
         const transport = this.serviceRegistry.transport
         if (!transport?.isRunning) return
-        const songMode = this.appState.currentView === 'song'
+        const songMode = this.isSongMode
         if (songMode === this.#anchoredSongMode) return
         this.#anchoredSongMode = songMode
         transport.tick = 0
         transport.nextStepTime = this.serviceRegistry.audioCtx.currentTime
-        const bpm = this.currentPlaybackTempo()
-        if (bpm != null) {
-            transport.setBpm(bpm)
-            this.serviceRegistry.audioEngine?.setBpm(bpm)
-        }
+        this.applyTempo()
         this.serviceRegistry.audioEngine?.invalidateCache()
+        if (songMode) {
+            this.#applySongCursor()
+            void this.#prepareSong()
+        }
     }
 
-    setBpm = (bpm) => {
+    /**
+     * Give the song's patterns what start() gives them, when the song takes over
+     * from a pattern already playing: a sound per track, and its strip.
+     */
+    #prepareSong = async () => {
+        try {
+            const autoAssign = await getAutoAssignService()
+            for (const pattern of this.patternsToPlay(this.appState.selectedPattern)) {
+                await autoAssign.autoAssignSounds(pattern)
+                await this.serviceRegistry.audioEngine?.syncAllTracks(pattern)
+            }
+            this.serviceRegistry.audioEngine?.invalidateCache()
+        } catch (error) {
+            logger.error('Sequencer', 'Sequencer::prepareSong failed', error)
+            showToast('Failed to prepare the song', 'error')
+        }
+    }
+
+    /** Run the transport and the strips at the tempo of the play mode. */
+    applyTempo = () => {
+        const bpm = this.currentPlaybackTempo()
+        if (bpm == null) return
         this.serviceRegistry.transport?.setBpm(bpm)
+        this.serviceRegistry.audioEngine?.setBpm(bpm)
+    }
+
+    /** Set the selected pattern's bpm; a song playing keeps its own tempo. */
+    setBpm = (bpm) => {
         const selectedPattern = this.appState.selectedPattern
         if (selectedPattern) selectedPattern.bpm = bpm
-        if (this.serviceRegistry.audioEngine) {
-            this.serviceRegistry.audioEngine.setBpm(bpm)
-        }
+        this.applyTempo()
+    }
+
+    /** The BPM slider: the tempo of what the mode switch chose. */
+    setTempo = (bpm) => {
+        if (!this.isSongMode) return this.setBpm(bpm)
+        this.#selectedSong.bpm = bpm
+        this.applyTempo()
     }
 
     simpleBeep = async (trackIdx, note = null) => {

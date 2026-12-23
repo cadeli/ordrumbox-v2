@@ -1,9 +1,8 @@
 // e2e/playback_tempo.spec.js
 //
-// The tempo belongs to the visible view: a pattern view (grid, synth, piano
-// roll) loops the selected pattern at the pattern's own bpm, the song view runs
-// the whole arrangement at its own bpm. Switching between two pattern views is
-// not a mode change, so it must leave the transport alone — it used to snap
+// The tempo belongs to the play mode: PATT loops the selected pattern at the
+// pattern's own bpm, SONG runs the whole arrangement at its own bpm. A view
+// switch is not a mode change, so it must leave the transport alone — it used to snap
 // playback back to the arrangement's bpm (and restart the loop) mid-play.
 //
 // Live audio is not observable in headless Chromium, so tempo is asserted on the
@@ -25,7 +24,7 @@ const transportState = (page) =>
 
 const stop = (page) => page.locator('button.tb-start').click()
 
-test.describe('Playback tempo follows the visible view', () => {
+test.describe('Playback tempo follows the play mode', () => {
     test('a pattern view starts on the pattern bpm, not the arrangement bpm', async ({ page }) => {
         await bootApp(page)
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.setBpm(140))
@@ -65,11 +64,12 @@ test.describe('Playback tempo follows the visible view', () => {
         await stop(page)
     })
 
-    test('the song view runs at the arrangement bpm, leaving it restores the pattern bpm', async ({ page }) => {
+    test('song mode runs at the arrangement bpm, pattern mode restores the pattern bpm', async ({ page }) => {
         await bootApp(page)
-        await page.evaluate(() => window.__e2e.serviceRegistry.seq.setBpm(140))
+        // the pattern the song plays becomes the selected one, so every one gets the bpm
+        await page.evaluate(() => window.__e2e.appState.patterns.forEach((pattern) => (pattern.bpm = 140)))
 
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await page.locator('button.tb-start').click()
         // start keeps the current bpm; the arrangement's bpm is applied on the
         // player's first pass in song mode — poll on the value under test
@@ -78,7 +78,7 @@ test.describe('Playback tempo follows the visible view', () => {
         expect(song.view).toBe('song')
         expect(song.bpm, "the arrangement's bpm wins in the song view").toBe(100)
 
-        await page.locator('.tb-view-btn[data-view="edit"]').click()
+        await page.locator('.tb-mode-btn[data-mode="pattern"]').click()
         // same: the pattern bpm is restored on the player's next pass
         await expect.poll(async () => (await transportState(page)).bpm).toBe(140)
         const pattern = await transportState(page)

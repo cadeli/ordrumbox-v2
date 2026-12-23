@@ -1,6 +1,7 @@
 // src/ui/song_panel/demo_dialog.js
 // Demo browser: the styles, and the songs and patterns of the chosen one.
 
+import { PLAYBACK_MODE } from '../../core/constants.js'
 import { appState } from '../../state/app_state.js'
 import { showToast } from '../../core/notify.js'
 import { escapeHtml } from '../components/ui_utils.js'
@@ -90,8 +91,11 @@ export default class DemoDialog {
 
         button.disabled = true
         try {
-            if (demoSong) await this.#service.addSong(file, demoSong)
-            else await this.#service.addPatterns(file, demoPattern ? [demoPattern] : patterns.map(({ id }) => id))
+            if (demoSong) {
+                await this.#service.addSong(file, demoSong)
+                // Play now plays the song just added.
+                this.#editor.serviceRegistry.cmd.setPlayMode(PLAYBACK_MODE.SONG)
+            } else await this.#service.addPatterns(file, demoPattern ? [demoPattern] : patterns.map(({ id }) => id))
             this.#editor.sync()
             this.#renderStyle()
             showToast(`"${label}" is in the library`, 'success')

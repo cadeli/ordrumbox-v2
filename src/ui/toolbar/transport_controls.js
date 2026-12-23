@@ -1,14 +1,20 @@
 // src/ui/toolbar/transport_controls.js
-// Transport section: start/stop, BPM toggle/slider, beats select.
+// Transport section: start/stop, pattern/song mode switch, BPM toggle/slider, beats select.
 
 import { playbackEvents, emitPageChanged } from '../../state/event_bus.js'
 import { appState } from '../../state/app_state.js'
-import { MAX_BEATS } from '../../core/constants.js'
+import { MAX_BEATS, isMobileViewport, PLAYBACK_MODE } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 import { Lifecycle } from '../../core/lifecycle.js'
 
 const BPM_MIN = 20
 const BPM_MAX = 250
+
+/** The two sides of the mode switch, in order. */
+const MODES = [
+    { mode: PLAYBACK_MODE.PATTERN, label: 'Patt', title: 'Play loops the selected pattern' },
+    { mode: PLAYBACK_MODE.SONG, label: 'Song', title: 'Play runs the whole song' },
+]
 
 export default class TransportControls {
     /** Owns every listener bound through #life — released by destroy(). */
@@ -31,6 +37,8 @@ export default class TransportControls {
     #bpmValue
     /** @type {HTMLSelectElement} */
     #beatsSelect
+    /** @type {HTMLDivElement} */
+    #modeRow
     #bpmOverride = null
 
     get startBtn() {
@@ -67,6 +75,27 @@ export default class TransportControls {
         this.#startBtn.className = 'tb-start'
         this.#startBtn.textContent = '▶'
         this.#startBtn.title = 'Start / Stop'
+
+        const modeWrap = document.createElement('div')
+        modeWrap.className = 'tb-group tb-mode-group'
+        const modeLabel = document.createElement('span')
+        modeLabel.className = 'tb-label'
+        modeLabel.textContent = 'Play mode'
+        this.#modeRow = document.createElement('div')
+        this.#modeRow.className = 'tb-mode-row'
+        this.#modeRow.setAttribute('role', 'group')
+        this.#modeRow.setAttribute('aria-label', 'Play mode')
+        this.#modeRow.append(
+            ...MODES.map(({ mode, label, title }) => {
+                const btn = document.createElement('button')
+                btn.className = 'tb-mode-btn'
+                btn.dataset.mode = mode
+                btn.textContent = label
+                btn.title = title
+                return btn
+            }),
+        )
+        modeWrap.append(modeLabel, this.#modeRow)
 
         const bpmWrap = document.createElement('div')
         bpmWrap.className = 'tb-group'
@@ -109,13 +138,13 @@ export default class TransportControls {
         beatsWrap.appendChild(beatsLabel)
         beatsWrap.appendChild(this.#beatsSelect)
 
-        return { startBtn: this.#startBtn, bpmWrap, beatsWrap }
+        return { startBtn: this.#startBtn, modeWrap, bpmWrap, beatsWrap }
     }
 
     /**
      * Renders the transport: run state, BPM (one pending slider override wins
      * over the pattern value) and the beat count.
-     * @param {{isRunning: boolean, bpm: number, beatCount: number}} data
+     * @param {{isRunning: boolean, playMode: string, bpm: number, beatCount: number}} data
      */
     sync(data) {
         const bpm = this.#bpmOverride ?? data.bpm
@@ -123,6 +152,12 @@ export default class TransportControls {
 
         this.#startBtn.textContent = data.isRunning ? '■' : '▶'
         this.#startBtn.classList.toggle('running', data.isRunning)
+        this.#startBtn.title = data.playMode === PLAYBACK_MODE.SONG ? 'Start / Stop the song' : 'Start / Stop the pattern'
+        for (const btn of this.#modeRow.querySelectorAll('button')) {
+            const isOn = btn.dataset.mode === data.playMode
+            btn.classList.toggle('active', isOn)
+            btn.setAttribute('aria-pressed', String(isOn))
+        }
         this.#bpmSlider.value = String(bpm)
         this.#bpmValue.textContent = String(bpm)
         this.#bpmToggle.textContent = String(bpm)
@@ -137,6 +172,11 @@ export default class TransportControls {
             this.#toolbar.serviceRegistry.seq.toggleStartStop()
         })
 
+        this.#life.listen(this.#modeRow, 'click', (e) => {
+            const btn = /** @type {HTMLElement|null} */ (/** @type {Element} */ (e.target).closest('.tb-mode-btn'))
+            if (btn) this.#chooseMode(btn.dataset.mode)
+        })
+
         this.#life.listen(this.#bpmToggle, 'click', () => {
             this.#bpmPanel.classList.toggle('open')
         })
@@ -146,7 +186,7 @@ export default class TransportControls {
             this.#bpmValue.textContent = String(bpm)
             this.#bpmToggle.textContent = String(bpm)
             this.#bpmOverride = bpm
-            this.#toolbar.serviceRegistry.seq?.setBpm(bpm)
+            this.#toolbar.serviceRegistry.seq?.setTempo(bpm)
             playbackEvents.emit(EVENTS.BPM_CHANGE, bpm)
         })
 
@@ -159,5 +199,17 @@ export default class TransportControls {
             this.#toolbar.serviceRegistry.cmd.resetPage()
             emitPageChanged()
         })
+    }
+
+    /**
+     * Chooses what plays, and shows the view of that mode: the Song view, or the
+     * grid in its place. Another view stays open; the mobile layout has no Song view.
+     * @param {string} mode
+     */
+    #chooseMode(mode) {
+        this.#toolbar.serviceRegistry.cmd.setPlayMode(mode)
+        if (isMobileViewport()) return
+        if (mode === PLAYBACK_MODE.SONG) playbackEvents.emit(EVENTS.SONG_TOGGLE)
+        else if (appState.currentView === 'song') playbackEvents.emit(EVENTS.EDIT_TOGGLE)
     }
 }

@@ -42,6 +42,8 @@ class AppState {
         selectedLfo: 'pitchLfo',
         currentPage: 0,
         currentView: 'edit',
+        /** What Play and Space play: 'pattern' or 'song'. Only the mode switch changes it, never a view. */
+        playMode: 'pattern',
         autoMode: false,
         textInput: false,
         /** Seconds per sequencer tick, set from the tempo in Transport.setBpm().
@@ -73,6 +75,8 @@ class AppState {
     currentPage
     /** @type {string} */
     currentView
+    /** @type {string} */
+    playMode
     /** @type {boolean} */
     autoMode
     /** @type {boolean} */

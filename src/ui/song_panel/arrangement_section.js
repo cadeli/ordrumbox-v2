@@ -65,6 +65,9 @@ export default class ArrangementSection {
             if (appState.currentView === 'song') this.startCursorLoop()
             else this.stopCursorLoop()
         })
+        this.#panel.sub(playbackEvents, EVENTS.PLAY_MODE_CHANGE, () => {
+            if (appState.currentView === 'song') this.startCursorLoop()
+        })
     }
 
     /** Closes the menu; called by the host panel's onDestroy. */
@@ -82,21 +85,27 @@ export default class ArrangementSection {
      * @returns {number}
      */
     #transportBar() {
-        return songMeasureAtTick(this.#song, this.#panel.serviceRegistry.seq?.tick, TICK)
+        return songMeasureAtTick(this.#song, this.#panel.serviceRegistry.seq?.songTick, TICK)
     }
 
     /**
-     * Measure the cursor sits on: where the transport is while it runs, and the
-     * measure the next play starts from once it is stopped.
+     * Measure the cursor sits on: where the song is while it plays, and the
+     * measure its next play starts from otherwise.
      * @returns {number}
      */
     #cursorMeasure() {
-        const measure = this.#panel.serviceRegistry.transport?.isRunning
+        const measure = this.#isSongPlaying()
             ? this.#transportBar()
             : (this.#panel.serviceRegistry.seq?.songCursorMeasure ?? 0)
         // The running position already wraps on the loop length, but a parked
         // cursor aimed on a longer arrangement must not be drawn off this grid.
         return Math.min(measure, Math.max(0, songLengthMeasures(this.#song) - 1))
+    }
+
+    /** The transport runs the arrangement, not a pattern. */
+    #isSongPlaying() {
+        const { transport, seq } = this.#panel.serviceRegistry
+        return Boolean(transport?.isRunning && seq?.isSongMode)
     }
 
     /**
@@ -112,7 +121,7 @@ export default class ArrangementSection {
             this.#rafId = null
             // Stops on its own once the transport does, so a STOP event that
             // never arrives (panel torn down mid-play) cannot leak the loop.
-            const running = !!this.#panel.serviceRegistry.transport?.isRunning && !!this.#song
+            const running = this.#isSongPlaying() && !!this.#song
             this.#paintCursor()
             if (running) this.#rafId = requestAnimationFrame(loop)
         }
@@ -152,7 +161,7 @@ export default class ArrangementSection {
         }
         // Parked reads differently from running: a stopped cursor marks where
         // play will start, it is not a measure sounding.
-        const idle = !this.#panel.serviceRegistry.transport?.isRunning
+        const idle = !this.#isSongPlaying()
         if (idle !== this.#cursorIdle) {
             this.#cursorIdle = idle
             el.classList.toggle('sa-cursor-idle', idle)

@@ -19,7 +19,7 @@ const MEASURE_TICKS = TICK * BEATS_PER_MEASURE
 
 async function openSongView(page) {
     await bootApp(page)
-    await page.locator('.tb-view-btn[data-view="song"]').click()
+    await page.locator('.tb-mode-btn[data-mode="song"]').click()
     await page.waitForSelector('#sa-root.sa-has-song', { timeout: 10_000 })
 }
 
@@ -163,7 +163,7 @@ test.describe('Song arrangement grid', () => {
             window.__e2e.appState.songs = []
             window.__e2e.playbackEvents.emit('patternStructureChange')
         })
-        await page.locator('.tb-view-btn[data-view="song"]').click()
+        await page.locator('.tb-mode-btn[data-mode="song"]').click()
         await expect(page.locator('.sa-empty')).toBeVisible()
         await expect(page.locator('.sa-clip')).toHaveCount(0)
     })

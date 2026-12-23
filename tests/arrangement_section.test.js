@@ -54,6 +54,10 @@ beforeEach(() => {
         get tick() {
             return serviceRegistry.transport?.tick ?? 0
         },
+        get songTick() {
+            return this.tick
+        },
+        isSongMode: true,
         songCursorMeasure: 0,
         setSongCursor: vi.fn(function (measure) {
             this.songCursorMeasure = measure

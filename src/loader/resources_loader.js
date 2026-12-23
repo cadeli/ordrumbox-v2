@@ -16,7 +16,7 @@ import { getTracksArray } from '../core/tracks.js'
 import { logger } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
 import { EVENTS } from '../core/events.js'
-import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS, normalizeColorScheme } from '../core/constants.js'
+import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS, normalizeColorScheme, PLAYBACK_MODE } from '../core/constants.js'
 import SampleLoadingSection from './sample_loading_section.js'
 
 /**
@@ -32,6 +32,7 @@ import SampleLoadingSection from './sample_loading_section.js'
  * @property {number} [selectedPatternIdx]
  * @property {number} [selectedTrackIdx]
  * @property {string} [currentView]
+ * @property {string} [playMode] 'pattern' or 'song'
  * @property {number} [selectedDrumkitNum] legacy name of selectedDrumkitIdx
  * @property {number} [selectedPatternNum] legacy name of selectedPatternIdx
  * @property {number} [selectedTrackNum] legacy name of selectedTrackIdx
@@ -84,6 +85,7 @@ export default class ResourcesLoader {
         playbackEvents.on(EVENTS.TOOLS_TOGGLE, () => this.saveSession())
         playbackEvents.on(EVENTS.DRUMKIT_MANAGER_TOGGLE, () => this.saveSession())
         playbackEvents.on(EVENTS.SONG_TOGGLE, () => this.saveSession())
+        playbackEvents.on(EVENTS.PLAY_MODE_CHANGE, () => this.saveSession())
         playbackEvents.on(EVENTS.ABOUT_TOGGLE, () => this.saveSession())
         playbackEvents.on(EVENTS.MASTER_TOGGLE, () => this.saveSession())
         playbackEvents.on(EVENTS.SYNTH_TOGGLE, () => this.saveSession())
@@ -330,6 +332,7 @@ export default class ResourcesLoader {
         delete s.selectedTrackNum
         s.currentView = this.#serviceRegistry?.viewManager?.currentView ?? appState.currentView ?? 'edit'
         appState.currentView = s.currentView
+        s.playMode = appState.playMode
         this.saveSettings()
     }
 
@@ -340,6 +343,7 @@ export default class ResourcesLoader {
         if (typeof s.selectedPatternIdx === 'number') appState.selectedPatternIdx = s.selectedPatternIdx
         if (typeof s.selectedTrackIdx === 'number') appState.selectedTrackIdx = s.selectedTrackIdx
         if (typeof s.currentView === 'string') appState.currentView = s.currentView
+        appState.playMode = s.playMode === PLAYBACK_MODE.SONG ? PLAYBACK_MODE.SONG : PLAYBACK_MODE.PATTERN
     }
 
     #persistTimer = null

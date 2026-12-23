@@ -22,11 +22,13 @@ describe('Toolbar UI Layout', () => {
         serviceRegistry.seq = {
             toggleStartStop: vi.fn(),
             setBpm: vi.fn(),
+            setTempo: vi.fn(),
         }
         const realCmd = new Commander()
         serviceRegistry.cmd = {
             setPatternBeatCount: (pattern, beatCount) => realCmd.setPatternBeatCount(pattern, beatCount),
             setSelectedPatternIdx: vi.fn(),
+            setPlayMode: (mode) => realCmd.setPlayMode(mode),
             setSelectedDrumkitIdx: vi.fn(),
             cleanPattern: vi.fn(),
             resetPage: vi.fn(() => {
@@ -103,7 +105,28 @@ describe('Toolbar UI Layout', () => {
 
         expect(valDisplay.textContent).toBe('140')
         expect(toggle.textContent).toBe('140')
-        expect(serviceRegistry.seq.setBpm).toHaveBeenCalledWith(140)
+        expect(serviceRegistry.seq.setTempo).toHaveBeenCalledWith(140)
+    })
+
+    it('lights the play mode, and shows the view of the mode clicked', () => {
+        const [pattern, song] = document.querySelectorAll('.tb-mode-btn')
+        const pressed = () => [pattern, song].map((btn) => btn.getAttribute('aria-pressed'))
+        const showSong = vi.fn()
+        const showGrid = vi.fn()
+        playbackEvents.on(EVENTS.SONG_TOGGLE, showSong)
+        playbackEvents.on(EVENTS.EDIT_TOGGLE, showGrid)
+        expect(pressed()).toEqual(['true', 'false'])
+
+        song.click()
+        expect(appState.playMode).toBe('song')
+        expect(pressed()).toEqual(['false', 'true'])
+        expect(showSong).toHaveBeenCalledTimes(1)
+
+        appState.currentView = 'song'
+        pattern.click()
+        expect(appState.playMode).toBe('pattern')
+        expect(pressed()).toEqual(['true', 'false'])
+        expect(showGrid).toHaveBeenCalledTimes(1)
     })
 
     it('contains the pattern, drumkit and beats selectors', () => {

@@ -181,10 +181,12 @@ export default class PlaybackOverlaySection {
         if (!pattern || !editor.container || !editor.layoutCache) return
         this.ensurePlayhead()
 
-        const tickCount = TICK * (pattern.beatCount ?? 4)
-        if (tickCount <= 0) return
-
-        const loopTick = (transport.tick ?? 0) % tickCount
+        const loopTick = editor.serviceRegistry.seq?.selectedPatternTick?.() ?? null
+        if (loopTick === null) {
+            // The song is playing other patterns than this one.
+            this.hidePlayhead()
+            return
+        }
 
         if (loopTick === this.#prevLoopTick && this.#playhead.style.display !== 'none') return
         this.#prevLoopTick = loopTick

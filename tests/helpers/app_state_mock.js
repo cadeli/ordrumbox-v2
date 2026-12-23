@@ -21,6 +21,7 @@ export function makeAppStateMock(fields = {}) {
         selectedLfo: 'pitchLfo',
         currentPage: 0,
         currentView: 'edit',
+        playMode: 'pattern',
         autoMode: false,
         textInput: false,
         secondsPerTick: 0.5,

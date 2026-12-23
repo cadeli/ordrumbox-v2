@@ -43,7 +43,9 @@ export const EVENTS = Object.freeze({
     MASTER_TOGGLE: 'masterToggle',
     ABOUT_TOGGLE: 'aboutToggle',
     SONG_TOGGLE: 'songToggle', // Song view (ViewManager), not a slot panel
-    /** The visible view changed — playback mode follows it (pattern vs song). */
+    /** Payload: the new appState.playMode. The mode switch chose the pattern or the song. */
+    PLAY_MODE_CHANGE: 'playModeChange',
+    /** The visible view changed. What plays goes on: the view is not the play mode. */
     VIEW_CHANGED: 'viewChanged',
     DRUMKIT_MANAGER_TOGGLE: 'drumkitManagerToggle',
     PATTERN_SETTINGS_TOGGLE: 'patternSettingsToggle',

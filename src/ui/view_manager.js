@@ -199,8 +199,6 @@ export default class ViewManager {
         else if (def.activePanel === 'song') this.#songPanel?.show()
 
         setViewMode(view)
-        // Playback mode follows the visible view: the sequencer re-anchors its
-        // transport only when that switches between pattern and song mode.
         playbackEvents.emit(EVENTS.VIEW_CHANGED, view)
     }
 

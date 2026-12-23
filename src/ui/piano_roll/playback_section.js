@@ -68,9 +68,13 @@ export default class PlaybackSection {
         this.ensurePlayhead()
 
         const { stepsPerBeat } = this.#editor.pageInfo()
-        const tickCount = TICK * (pattern.beatCount ?? 4)
-        if (tickCount <= 0) return
-        const loopTick = (transport.tick ?? 0) % tickCount
+        const loopTick = this.#editor.serviceRegistry.seq?.selectedPatternTick?.() ?? null
+        if (loopTick === null) {
+            // The song is playing other patterns than this one.
+            this.hidePlayhead()
+            this.clearIllumination()
+            return
+        }
         if (loopTick === this.#prevLoopTick && this.#playhead.style.display !== 'none') return
         this.#prevLoopTick = loopTick
 

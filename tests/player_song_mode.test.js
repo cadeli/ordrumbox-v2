@@ -12,9 +12,8 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import Player from '../src/audio/player.js'
-import { PLAYBACK_MODE } from '../src/logic/song_playback.js'
 import FlatNote from '../src/model/flat_note.js'
-import { TICK } from '../src/core/constants.js'
+import { TICK, PLAYBACK_MODE } from '../src/core/constants.js'
 import { BEATS_PER_MEASURE } from '../src/model/song_schema.js'
 
 const MEASURE = TICK * BEATS_PER_MEASURE // one measure in ticks
@@ -94,7 +93,7 @@ describe('Player — song playback mode', () => {
         }
     })
 
-    it('is in pattern mode in every view but the song one', () => {
+    it('is in song mode only when the play mode is the song', () => {
         for (const view of ['edit', 'proll', 'synth']) {
             const { player } = makePlayer({ patterns, song, view })
             expect(player.isSongMode).toBe(false)

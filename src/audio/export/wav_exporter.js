@@ -1,5 +1,5 @@
 import Engine from '../engine.js'
-import { TICK } from '../../core/constants.js'
+import { TICK, PLAYBACK_MODE } from '../../core/constants.js'
 import { bufferToWav } from './wav_encoder.js'
 
 import { getAutoGeneratorService } from '../../state/service_loader.js'
@@ -187,10 +187,7 @@ export default class WavExporter {
                 patterns,
                 getSelectedPatternIdx: () => 0,
                 getAutoGenerator: getAutoGeneratorService,
-                // Song mode: the engine derives its playback mode from the view
-                // (Engine.getPlaybackMode), so getCurrentView is the switch
-                // that puts it in arrangement mode.
-                getCurrentView: () => 'song',
+                getPlaybackMode: () => PLAYBACK_MODE.SONG,
                 getSongs: () => [song],
                 getSelectedSongIdx: () => 0,
                 TICK,

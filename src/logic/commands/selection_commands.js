@@ -1,3 +1,4 @@
+import { PLAYBACK_MODE } from '../../core/constants.js'
 import { appState } from '../../state/app_state.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { playbackEvents } from '../../state/event_bus.js'
@@ -110,6 +111,20 @@ export default class SelectionCommands {
     /** @returns {void} */
     resetPage() {
         appState.currentPage = 0
+    }
+
+    /**
+     * The mode switch: what Play and Space play. From the song to the pattern
+     * while the song plays, the pattern heard now becomes the selected one.
+     * @param {string} mode 'pattern' or 'song'
+     */
+    setPlayMode(mode) {
+        const next = mode === PLAYBACK_MODE.SONG ? PLAYBACK_MODE.SONG : PLAYBACK_MODE.PATTERN
+        if (appState.playMode === next) return
+        const heardIdx = next === PLAYBACK_MODE.PATTERN ? (this.#registry?.seq?.heardSongPatternIdx?.() ?? -1) : -1
+        appState.playMode = next
+        playbackEvents.emit(EVENTS.PLAY_MODE_CHANGE, next)
+        if (heardIdx >= 0 && heardIdx !== appState.selectedPatternIdx) void this.setSelectedPatternIdx(heardIdx)
     }
 
     /** @param {string} view */

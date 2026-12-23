@@ -18,9 +18,6 @@
 
 import { BEATS_PER_MEASURE, songBpm, songLengthMeasures } from '../model/song_schema.js'
 
-/** Playback modes: loop the selected pattern, or follow a song arrangement. */
-export const PLAYBACK_MODE = Object.freeze({ PATTERN: 'pattern', SONG: 'song' })
-
 /**
  * @typedef {object} SongSource
  * @property {import('../model/pattern_schema.js').Pattern} pattern       the pattern to sound

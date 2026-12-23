@@ -1,14 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import {
-    PLAYBACK_MODE,
-    resolveSongSources,
-    songMeasureAtTick,
-    songPatterns,
-    tickToSongMeasures,
-    measureToTick,
-    songTempo,
-} from '../src/logic/song_playback.js'
-import { TICK } from '../src/core/constants.js'
+import { resolveSongSources, songMeasureAtTick, songPatterns, tickToSongMeasures, measureToTick, songTempo } from '../src/logic/song_playback.js'
+import { TICK, PLAYBACK_MODE } from '../src/core/constants.js'
 import { BEATS_PER_MEASURE } from '../src/model/song_schema.js'
 
 const MEASURE = TICK * BEATS_PER_MEASURE // one measure in ticks

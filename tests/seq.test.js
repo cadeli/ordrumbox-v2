@@ -396,7 +396,7 @@ describe('Sequencer', () => {
 
         /** Starts playback so the transport is anchored on the given view. */
         async function startIn(view) {
-            appState.currentView = view
+            appState.playMode = view === 'song' ? 'song' : 'pattern'
             const seq = new Sequencer({ serviceRegistry })
             const transport = makeTransport()
             const engine = makeEngine()
@@ -406,15 +406,15 @@ describe('Sequencer', () => {
             return { seq, transport, engine }
         }
 
-        it('is the pattern bpm outside the song view and the arrangement bpm inside it', async () => {
+        it('is the pattern bpm in pattern mode and the arrangement bpm in song mode, whatever the view', async () => {
             withArrangement(150)
             const seq = new Sequencer({ serviceRegistry })
 
-            appState.currentView = 'edit'
             expect(seq.currentPlaybackTempo()).toBe(140)
-            appState.currentView = 'synth'
-            expect(seq.currentPlaybackTempo()).toBe(140)
+            // looking at the song does not choose it
             appState.currentView = 'song'
+            expect(seq.currentPlaybackTempo()).toBe(140)
+            appState.playMode = 'song'
             expect(seq.currentPlaybackTempo()).toBe(150)
         })
 
@@ -441,7 +441,7 @@ describe('Sequencer', () => {
             transport.setBpm.mockClear()
             engine.invalidateCache.mockClear()
 
-            appState.currentView = 'synth'
+            appState.currentView = 'song'
             seq.syncPlaybackMode()
 
             expect(transport.setBpm).not.toHaveBeenCalled()
@@ -456,8 +456,8 @@ describe('Sequencer', () => {
             transport.tick = 42
             transport.setBpm.mockClear()
 
-            // leaving the arrangement for a pattern view
-            appState.currentView = 'proll'
+            // back from the arrangement to the pattern
+            appState.playMode = 'pattern'
             seq.syncPlaybackMode()
 
             expect(transport.setBpm).toHaveBeenCalledWith(140)
@@ -467,11 +467,61 @@ describe('Sequencer', () => {
         })
     })
 
+    describe('song mode', () => {
+        beforeEach(() => {
+            const rock = makePattern({ id: 'rock', bpm: 140, beatCount: 4 })
+            const bass = makePattern({ id: 'bass', bpm: 90, beatCount: 4 })
+            appState.patterns = [rock, bass]
+            appState.songs = [
+                {
+                    id: 'demo',
+                    name: 'Demo',
+                    bpm: 120,
+                    clips: [
+                        { pattern: 'rock', startMeasure: 0, measureCount: 1 },
+                        { pattern: 'bass', startMeasure: 1, measureCount: 1 },
+                    ],
+                },
+            ]
+            appState.playMode = 'song'
+        })
+
+        it('needs a song to play', () => {
+            const seq = new Sequencer({ serviceRegistry })
+            expect(seq.isSongMode).toBe(true)
+            appState.songs = []
+            expect(seq.isSongMode).toBe(false)
+        })
+
+        it('sets the tempo of what the mode plays', () => {
+            const seq = new Sequencer({ serviceRegistry })
+            seq.setTempo(100)
+            expect([appState.songs[0].bpm, appState.patterns[0].bpm]).toEqual([100, 140])
+            appState.playMode = 'pattern'
+            seq.setTempo(150)
+            expect([appState.songs[0].bpm, appState.patterns[0].bpm]).toEqual([100, 150])
+        })
+
+        it('places the playhead of the selected pattern only while the song plays it', () => {
+            const seq = new Sequencer({ serviceRegistry })
+            serviceRegistry.transport = { isRunning: true, tick: 4 * 32 + 5 }
+            expect(seq.selectedPatternTick()).toBe(null)
+            expect(seq.heardSongPatternIdx()).toBe(1)
+            appState.selectedPatternIdx = 1
+            expect(seq.selectedPatternTick()).toBe(5)
+        })
+    })
+
     // ── arrangement cursor: the ruler click ─────────────────────────────
 
     describe('song cursor', () => {
         // one measure is 4 beats of 32 ticks
         const MEASURE_TICKS = 4 * 32
+
+        function playSong() {
+            appState.songs = [{ id: 'demo', name: 'Demo', bpm: 120, clips: [] }]
+            appState.playMode = 'song'
+        }
 
         /** A transport stub the cursor tests can aim. */
         function makeTransport(isRunning) {
@@ -490,7 +540,7 @@ describe('Sequencer', () => {
         }
 
         it('starts a song from the measure the cursor was put on', async () => {
-            appState.currentView = 'song'
+            playSong()
             const seq = new Sequencer({ serviceRegistry })
             serviceRegistry.transport = makeTransport(false)
             serviceRegistry.audioEngine = {
@@ -509,7 +559,6 @@ describe('Sequencer', () => {
         // A song measure would land mid-pattern, so the pattern view keeps its
         // own zero even after the cursor was moved.
         it('starts a pattern from its own zero', async () => {
-            appState.currentView = 'edit'
             const seq = new Sequencer({ serviceRegistry })
             serviceRegistry.transport = makeTransport(false)
             serviceRegistry.audioEngine = {
@@ -523,7 +572,8 @@ describe('Sequencer', () => {
             expect(serviceRegistry.transport.tick).toBe(0)
         })
 
-        it('jumps a running transport there, re-anchored on the audio clock', () => {
+        it('jumps a playing song there, re-anchored on the audio clock', () => {
+            playSong()
             const seq = new Sequencer({ serviceRegistry })
             serviceRegistry.transport = makeTransport(true)
             serviceRegistry.audioCtx.currentTime = 12

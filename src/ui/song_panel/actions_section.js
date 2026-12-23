@@ -6,7 +6,8 @@ import { showToast } from '../../core/notify.js'
 import { downloadJson } from '../components/ui_utils.js'
 import { songMeasureAtTick } from '../../logic/song_playback.js'
 import { TICK } from '../../core/constants.js'
-import { emitStructureChanged } from '../../state/event_bus.js'
+import { EVENTS } from '../../core/events.js'
+import { emitStructureChanged, playbackEvents } from '../../state/event_bus.js'
 import DemoDialog from './demo_dialog.js'
 
 export default class ActionsSection {
@@ -29,6 +30,9 @@ export default class ActionsSection {
         const value = editor.arrangementSelect.value
         if (value === '') return
         this.#editor.serviceRegistry.cmd.setSelectedSongIdx(Number(value))
+        // In song mode the tempo is the selected song's.
+        editor.serviceRegistry.seq?.applyTempo?.()
+        playbackEvents.emit(EVENTS.BPM_CHANGE)
         editor.sync()
     }
 
@@ -182,7 +186,7 @@ export default class ActionsSection {
 
         const pattern = appState.patterns?.find((p) => p.id === patternId)
         const label = pattern?.name ?? patternId
-        const startMeasure = Math.floor(songMeasureAtTick(song, this.#editor.serviceRegistry.seq?.tick, TICK))
+        const startMeasure = Math.floor(songMeasureAtTick(song, this.#editor.serviceRegistry.seq?.songTick, TICK))
 
         editor.listMenu.show(
             label,

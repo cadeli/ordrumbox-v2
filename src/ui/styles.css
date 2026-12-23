@@ -471,6 +471,35 @@ body {
     border-color: var(--black);
 }
 
+/* ---- Pattern / song mode switch: one track, the chosen side lit ---- */
+.tb-mode-row {
+    display: flex;
+    border: 1px solid var(--black);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+#tb .tb-mode-btn {
+    border: 0;
+    border-radius: 0;
+    padding: 4px 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    font-weight: bold;
+    text-transform: uppercase;
+}
+#tb .tb-mode-btn.active {
+    background: var(--toy-pink);
+    color: var(--black);
+}
+
+/* The bar has one row of fixed height: the brand gives way before the controls wrap */
+@media (max-width: 1440px) {
+    #tb .tb-brand {
+        display: none;
+    }
+}
+
 /* ---- Generation Buttons ---- */
 .tb-gen-btn {
     background: transparent;
@@ -4435,6 +4464,7 @@ html.is-compact {
     }
 
     /* Mobile: compact page/beats/gen controls in toolbar */
+    #tb .tb-mode-group .tb-label,
     #tb .tb-page-group .tb-label,
     #tb .tb-beats-group .tb-label,
     #tb .tb-gen-group .tb-label {

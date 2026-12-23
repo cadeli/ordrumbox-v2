@@ -39,6 +39,10 @@ function makeMockPattern(beatCount = 4) {
 }
 
 function makeMockEditor() {
+    // mirrors Sequencer.selectedPatternTick in pattern mode
+    serviceRegistry.seq = {
+        selectedPatternTick: () => serviceRegistry.transport.tick % (TICK * (appState.selectedPattern?.beatCount ?? 4)),
+    }
     const container = document.createElement('div')
     container.innerHTML = '<div class="pp-header"></div>'
     document.body.appendChild(container)

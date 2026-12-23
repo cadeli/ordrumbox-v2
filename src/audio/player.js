@@ -1,3 +1,4 @@
+import { PLAYBACK_MODE } from '../core/constants.js'
 import Sound from './sound.js'
 import { resolveSelectedPatternIdxGetter } from './selected_pattern_idx.js'
 import FlatNote from '../model/flat_note.js'
@@ -9,7 +10,7 @@ import { isMelodicTrack } from '../core/drum_taxonomy.js'
 import { getTracksArray, hasAnySolo, shouldTrackPlay } from '../core/tracks.js'
 import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
-import { PLAYBACK_MODE, resolveSongSources, songTempo, tickToSongMeasures } from '../logic/song_playback.js'
+import { resolveSongSources, songTempo, tickToSongMeasures } from '../logic/song_playback.js'
 
 export default class Player {
     static TAG = 'Player'
@@ -143,8 +144,8 @@ export default class Player {
     }
 
     /**
-     * Song mode only when the arrangement view is the visible one AND a song is
-     * actually selected — the engine owns that decision (see getPlaybackMode).
+     * Song mode only when the mode switch is on the song AND a song is actually
+     * selected.
      */
     get isSongMode() {
         return this.getPlaybackMode() === PLAYBACK_MODE.SONG && this.getSong() != null
