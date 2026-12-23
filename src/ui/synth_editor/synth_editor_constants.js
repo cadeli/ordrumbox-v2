@@ -100,9 +100,12 @@ export const SYNTH_PARAM_META = Object.fromEntries([
     ['modEnvelope.release', { min: 0, max: 0.5, step: 0.001, unit: 's' }],
 ])
 
+/** `filter.slope` is a 12/24 dB switch: the worklet cannot modulate it. */
 export const SYNTH_LFO_TARGETS = [
     'NOT',
-    ...Object.keys(SYNTH_PARAM_META).filter((k) => !k.startsWith('lfo.') && !k.startsWith('lfo2.')),
+    ...Object.keys(SYNTH_PARAM_META).filter(
+        (k) => !k.startsWith('lfo.') && !k.startsWith('lfo2.') && k !== 'filter.slope',
+    ),
 ]
 export const SYNTH_GROUP_MERGE = {
     master: ['masterVolume', 'subGain', 'pitchPunch'],
