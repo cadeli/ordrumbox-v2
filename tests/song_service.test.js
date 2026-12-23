@@ -149,7 +149,6 @@ describe('SongService', () => {
             expect(appState.currentPage).toBe(0)
         })
 
-
         it('uses fallback name when data.name is null', async () => {
             const data = { patterns: [], selectedPatternIdx: 0 }
             const name = await songService.applyToAppState(data, 'FallbackName')
@@ -258,6 +257,3 @@ describe('SongService — arrangements', () => {
         expect(appState.selectedSongIdx).toBe(0)
     })
 })
-
-// .odbox files exported before the retriggerNum → retriggerCount rename still
-// have to keep their retrigger value (no fixPattern runs on this path).

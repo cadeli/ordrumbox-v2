@@ -80,22 +80,21 @@ test('the arrangement listbox switches the selected arrangement', async ({ page 
     await bootApp(page)
     await page.locator('.tb-view-btn[data-view="song"]').click()
 
+    // the starter library ships one arrangement: a demo brings the second one
+    await page.locator('#sg-demos').click()
+    await page.locator('[data-demo-song]').first().click()
+    await expect(page.locator('[data-demo-song]').first()).toContainText('✓')
+    await page.locator('[data-demo-close]').click()
+
     const sel = page.locator('#sg-arrangement-select')
-    await expect(sel).toBeVisible()
-    const optionCount = await sel.locator('option').count()
-    expect(optionCount, 'the library ships at least one arrangement').toBeGreaterThanOrEqual(1)
+    await expect(sel.locator('option')).toHaveCount(2)
+    const names = await sel.locator('option').allTextContents()
+    expect(names[0]).not.toBe(names[1])
 
-    // The shipped library.json carries a second arrangement — switch to it, then back.
-    if (optionCount >= 2) {
-        const names = await page.evaluate(() => window.__e2e.appState.songs.map((s) => s.name))
-
-        await sel.selectOption('1')
-        expect(await page.evaluate(() => window.__e2e.appState.selectedSongIdx)).toBe(1)
-        await expect(page.locator('#sa-title')).toHaveText(names[1])
-
-        await sel.selectOption('0')
-        expect(await page.evaluate(() => window.__e2e.appState.selectedSongIdx)).toBe(0)
-        await expect(page.locator('#sa-title')).toHaveText(names[0])
+    for (const idx of [0, 1]) {
+        await sel.selectOption(String(idx))
+        await expect(page.locator('#sa-title')).toHaveText(names[idx])
+        expect(await page.evaluate(() => window.__e2e.appState.selectedSongIdx)).toBe(idx)
     }
 })
 
@@ -108,7 +107,7 @@ test('the arrangement listbox switches the selected arrangement', async ({ page 
 test('le track editor et le note editor restent actionnables dans la vue Song', async ({ page }) => {
     await bootApp(page)
     await page.locator('.tb-view-btn[data-view="song"]').click()
-    await page.waitForTimeout(300)
+    await expect(page.locator('#song-panel')).toBeVisible()
 
     const te = page.locator('#te-panel')
     const ne = page.locator('#ne-container')
@@ -172,7 +171,7 @@ test('la liste des patterns defile au-dela du pli', async ({ page }) => {
         playbackEvents.emit('patternStructureChange')
     })
     await page.locator('.tb-view-btn[data-view="song"]').click()
-    await page.waitForTimeout(300)
+    await expect(page.locator('#song-panel')).toBeVisible()
 
     // the panel must not overflow its own box any more
     const panel = page.locator('#song-panel')

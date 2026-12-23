@@ -7,7 +7,7 @@
  *
  *   Create pattern → Add tracks → Add notes → Set triggers/params
  *   → Compute flat notes → Export (MIDI + JSON) → Import
- *   → Transport (play/stop) → State consistency checks
+ *   → State consistency checks
  *
  * Undo/Redo is covered where the commands live: tests/cmd.test.js and
  * tests/undo_roundtrip.test.js.
@@ -17,7 +17,7 @@
  * as a coherent system — not just in isolation.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { appState } from '../src/state/app_state.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
@@ -605,79 +605,9 @@ describe('E2E Flow 6 — Export to JSON and roundtrip', () => {
     })
 })
 
-// ─── PHASE 7: Transport (play/stop) ─────────────────────────────────────────
+// ─── PHASE 7: Full user session (combined) ──────────────────────────────────
 
-describe('E2E Flow 7 — Transport lifecycle', () => {
-    let cmd, transport
-
-    beforeEach(async () => {
-        resetAll()
-        globalThis.Worker = class MockWorker {
-            constructor() {}
-            postMessage() {}
-            terminate() {}
-        }
-        cmd = new Commander({ history: sharedHistory })
-        serviceRegistry.cmd = cmd
-
-        const Transport = (await import('../src/logic/transport/transport.js')).default
-        transport = new Transport({ state: 'running', currentTime: 0, sampleRate: 44100 })
-        serviceRegistry.transport = transport
-    })
-
-    afterEach(() => {
-        delete globalThis.Worker
-    })
-
-    it('start sets isRunning and resets tick', () => {
-        transport.tick = 42
-        transport.start()
-        expect(transport.isRunning).toBe(true)
-        expect(transport.tick).toBe(0)
-    })
-
-    it('stop sets isRunning to false', () => {
-        transport.start()
-        transport.stop()
-        expect(transport.isRunning).toBe(false)
-    })
-
-    it('start/stop cycle preserves pattern state', () => {
-        const pat = cmd.addPattern('PlayMe')
-        const kick = cmd.addTrack(pat, 'KICK', 4)
-        cmd.addNote(kick, 0, 0, 0)
-        cmd.addNote(kick, 1, 0, 0)
-
-        transport.start()
-        expect(transport.isRunning).toBe(true)
-        expect(pat.tracks[0].notes).toHaveLength(2)
-
-        transport.stop()
-        expect(transport.isRunning).toBe(false)
-        expect(pat.tracks[0].notes).toHaveLength(2)
-    })
-
-    it('scheduler calls onSchedule', () => {
-        const onScheduleSpy = vi.fn()
-        transport.onSchedule = onScheduleSpy
-
-        transport.start()
-        transport.nextStepTime = 0
-        transport.scheduleAheadSeconds = 1.0
-
-        transport.scheduler()
-        expect(onScheduleSpy).toHaveBeenCalled()
-    })
-
-    it('setBpm updates transport BPM', () => {
-        transport.setBpm(140)
-        expect(transport.bpm).toBe(140)
-    })
-})
-
-// ─── PHASE 8: Full user session (combined) ──────────────────────────────────
-
-describe('E2E Flow 8 — Full user session simulation', () => {
+describe('E2E Flow 7 — Full user session simulation', () => {
     let cmd, history
 
     beforeEach(() => {

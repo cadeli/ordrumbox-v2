@@ -322,7 +322,3 @@ describe('fixPattern assigns stable ids', () => {
         expect(b.id).not.toBe('taken')
     })
 })
-
-// Files written before a note-key rename (retriggerNum → retriggerCount) keep
-// loading: the key is mapped on read, in both note shapes.
-

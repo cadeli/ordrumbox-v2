@@ -490,42 +490,6 @@ describe('Panel visibility matrix — Mobile (768×480)', () => {
         ctx = setupApp(MOBILE)
     })
 
-    describe('synth on mobile', () => {
-        it('soft-synth-panel element exists', () => {
-            playbackEvents.emit(EVENTS.SYNTH_TOGGLE)
-            expect(document.getElementById('soft-synth-panel')).not.toBeNull()
-        })
-    })
-
-    describe('Slot panels on mobile', () => {
-        it('toolsToggle shows tools panel', () => {
-            playbackEvents.emit(EVENTS.TOOLS_TOGGLE, true)
-            expect(ctx.toolsPanel.isVisible).toBe(true)
-        })
-
-        it('masterToggle shows output panel', () => {
-            playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
-            expect(document.getElementById('output-panel').style.display).toBe('block')
-        })
-    })
-
-    // One test for the whole mobile cycle, instead of one per step: it asserts
-    // the same four visibility facts plus their ordering.
-    describe('mobileSeq → mobileTrack → mobileSeq cycle', () => {
-        it('clean switch between views', () => {
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(document.getElementById('pattern-panel').classList.contains('ui-hidden')).toBe(false)
-
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(ctx.trackEditor.isVisible).toBe(true)
-            expect(document.getElementById('pattern-panel').classList.contains('ui-hidden')).toBe(true)
-
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(document.getElementById('pattern-panel').classList.contains('ui-hidden')).toBe(false)
-            expect(ctx.trackEditor.isVisible).toBe(false)
-        })
-    })
-
     // The song panel moved from the slot-panel registry (opened by the
     // toolbar's Pattern label) to the view registry (the View group's "Song"
     // button). These pin the new behaviour: it is a view, not a slot.
@@ -635,15 +599,6 @@ describe('Panel visibility matrix — Mobile landscape (800×375)', () => {
             expect(ctx.trackEditor.container.classList.contains('te-mobile-landscape')).toBe(true)
             playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
             expect(ctx.trackEditor.container.classList.contains('te-mobile-landscape')).toBe(false)
-        })
-    })
-
-    describe('NE inline in mobile landscape', () => {
-        it('ne-container present after track editor sync', () => {
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            ctx.trackEditor.sync()
-            const neContainer = ctx.trackEditor.container.querySelector('#ne-container')
-            expect(neContainer).not.toBeNull()
         })
     })
 })

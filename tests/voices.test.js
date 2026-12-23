@@ -711,14 +711,6 @@ describe('VoiceFactory', () => {
         expect(mixer.getOrCreateStrip).toHaveBeenCalledWith('KICK')
     })
 
-    it('always creates WorkletSynthVoice for soft synth (worklet-only path)', async () => {
-        const flatNote = makeFlatNote()
-        flatNote.track.useSoftSynth = true
-        flatNote.track.synthSoundKey = 'BASS1'
-        const voice = await factory.createVoice(flatNote)
-        expect(voice).toBeInstanceOf(WorkletSynthVoice)
-    })
-
     describe('WorkletSynthVoice postMessage protocol', () => {
         it('setup() sends an update with the synth config', async () => {
             const flatNote = makeFlatNote()

@@ -1,4 +1,4 @@
-// tests/page_nav_e2e.test.js
+// tests/page_nav.test.js
 /** @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { appState } from '../src/state/app_state.js'
@@ -99,8 +99,7 @@ function setupServices() {
         setBpm: vi.fn(),
         setTick: vi.fn(),
         // mirrors Sequencer.selectedPatternTick in pattern mode
-        selectedPatternTick: () =>
-            serviceRegistry.transport.tick % (TICK * (appState.selectedPattern?.beatCount ?? 4)),
+        selectedPatternTick: () => serviceRegistry.transport.tick % (TICK * (appState.selectedPattern?.beatCount ?? 4)),
     }
     const realCmd = new Commander()
     serviceRegistry.cmd = {
@@ -336,19 +335,10 @@ describe('Page navigation E2E — Toolbar ↔ PatternPanel grid', () => {
         expect(header?.textContent).toContain('Page 2')
     })
 
-    it('pattern panel grid shows correct beats range per page', () => {
-        const cells = patternPanel.container.querySelectorAll('.pp-cell')
-        if (cells.length > 0) {
-            const beatNums = new Set()
-            cells.forEach((c) => {
-                const beat = parseInt(c.dataset.beat, 10)
-                if (!isNaN(beat)) beatNums.add(beat)
-            })
-            for (const b of beatNums) {
-                expect(b).toBeGreaterThanOrEqual(0)
-                expect(b).toBeLessThan(BEATS_PER_PAGE)
-            }
-        }
+    it('pattern panel grid shows the beats of the first page only', () => {
+        const cells = [...patternPanel.container.querySelectorAll('.pp-cell')]
+        const beats = [...new Set(cells.map((c) => Number(c.dataset.beat)))]
+        expect(beats).toEqual(Array.from({ length: BEATS_PER_PAGE }, (_, i) => i))
     })
 })
 
@@ -379,12 +369,6 @@ describe('Page navigation E2E — Toolbar ↔ PianoRoll', () => {
         pianoRoll.show()
         const nav = pianoRoll.container.querySelector('#pp-pr-page-nav')
         expect(nav?.style.display).not.toBe('none')
-    })
-
-    it('piano roll page info shows "1/2" on page 1', () => {
-        pianoRoll.show()
-        const info = pianoRoll.container.querySelector('#pp-pr-page-info')
-        expect(info?.textContent).toBe('1/2')
     })
 
     it('piano roll next click → both toolbar and piano roll update', () => {

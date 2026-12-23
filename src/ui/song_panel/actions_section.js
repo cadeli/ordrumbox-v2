@@ -3,7 +3,7 @@
 
 import { appState } from '../../state/app_state.js'
 import { showToast } from '../../core/notify.js'
-import { downloadJson } from '../components/ui_utils.js'
+import { downloadJson, escapeHtml } from '../components/ui_utils.js'
 import { songMeasureAtTick } from '../../logic/song_playback.js'
 import { TICK } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
@@ -94,7 +94,7 @@ export default class ActionsSection {
                 <div class="sg-modal">
                     <div class="sg-modal-title">Load Song</div>
                     <select class="sg-modal-select" id="sg-load-select">
-                        ${keys.map((k) => `<option value="${k}">${k}</option>`).join('')}
+                        ${keys.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
                     </select>
                     <div class="sg-modal-actions">
                         <button class="ne-btn" id="sg-load-ok">Load</button>

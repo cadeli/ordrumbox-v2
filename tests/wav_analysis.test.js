@@ -168,9 +168,8 @@ describe('onset_detector', () => {
 
         expect(decoded.sampleRate).toBe(sampleRate)
 
-        if (onsets.length > 0) {
-            expect(Math.abs(onsets[0].time - onsetTime)).toBeLessThan(0.03)
-        }
+        expect(onsets.length).toBeGreaterThan(0)
+        expect(Math.abs(onsets[0].time - onsetTime)).toBeLessThan(0.03)
     })
 })
 
@@ -319,10 +318,7 @@ describe('wav analysis pipeline integration', () => {
         const { onsets } = detectOnsetsFromWav(analyzer, wav, DETECT_OPTIONS)
 
         expect(onsets.length).toBeGreaterThanOrEqual(2)
-
-        if (onsets.length >= 2) {
-            expect(onsets[1].energy).toBeGreaterThan(onsets[0].energy)
-        }
+        expect(onsets[1].energy).toBeGreaterThan(onsets[0].energy)
     })
 
     it('silent pattern produces no onsets', async () => {
@@ -383,9 +379,8 @@ describe('Analyzer with synthetic WAV', () => {
 
         const result = analyzer.analyzeWavBuffer(wav)
 
-        if (result.fundamentalHz) {
-            expect(Math.abs(result.fundamentalHz - 440) / 440).toBeLessThan(0.1)
-        }
+        expect(result.fundamentalHz).not.toBeNull()
+        expect(Math.abs(result.fundamentalHz - 440) / 440).toBeLessThan(0.1)
     })
 
     it('reports peak and RMS levels', async () => {

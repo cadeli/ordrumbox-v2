@@ -134,104 +134,9 @@ describe('Mobile tab bar', () => {
         viewManager?.destroy()
     })
 
-    function seqVisible() {
-        const el = document.getElementById('pattern-panel')
-        return el && !el.classList.contains('ui-hidden')
-    }
-
-    function teVisible() {
-        const el = document.getElementById('te-panel')
-        return el && (el.style.display === 'block' || el.style.display === 'flex')
-    }
-
-    describe('tab-to-view mapping via dispatch', () => {
-        it('dispatching mobileSeqToggle shows pattern grid', () => {
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(seqVisible()).toBe(true)
-        })
-
-        it('dispatching mobileTrackToggle shows track editor and hides pattern grid', () => {
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(seqVisible()).toBe(false)
-            expect(teVisible()).toBe(true)
-        })
-
-        it('dispatching synthToggle shows synth panel', () => {
-            playbackEvents.emit(EVENTS.SYNTH_TOGGLE)
-            const el = document.getElementById('soft-synth-panel')
-            expect(el).not.toBeNull()
-        })
-
-        it('dispatching masterToggle(true) shows master tab active', () => {
-            playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
-            const masterBtn = mobileTabBar.container.querySelector('[data-tab="master"]')
-            expect(masterBtn.classList.contains('active')).toBe(true)
-        })
-    })
-
-    describe('click on tab button triggers correct dispatch', () => {
-        it('clicking Track tab dispatches mobileTrackToggle', () => {
-            const spy = vi.fn()
-            playbackEvents.on(EVENTS.MOBILE_TRACK_TOGGLE, spy)
-            mobileTabBar.container.querySelector('[data-tab="track"]').click()
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('clicking Synth tab dispatches synthToggle', () => {
-            const spy = vi.fn()
-            playbackEvents.on(EVENTS.SYNTH_TOGGLE, spy)
-            mobileTabBar.container.querySelector('[data-tab="synth"]').click()
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('clicking Piano tab dispatches prollToggle', () => {
-            const spy = vi.fn()
-            playbackEvents.on(EVENTS.PROLL_TOGGLE, spy)
-            mobileTabBar.container.querySelector('[data-tab="proll"]').click()
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('clicking Master tab dispatches masterToggle(true)', () => {
-            const spy = vi.fn()
-            playbackEvents.on(EVENTS.MASTER_TOGGLE, spy)
-            mobileTabBar.container.querySelector('[data-tab="master"]').click()
-            expect(spy).toHaveBeenCalledWith(true)
-        })
-
-        it('clicking Sequencer tab after switching away dispatches mobileSeqToggle', () => {
-            mobileTabBar.container.querySelector('[data-tab="track"]').click()
-            const spy = vi.fn()
-            playbackEvents.on(EVENTS.MOBILE_SEQ_TOGGLE, spy)
-            mobileTabBar.container.querySelector('[data-tab="seq"]').click()
-            expect(spy).toHaveBeenCalled()
-        })
-    })
+    // Which panel each tab shows is checked in a browser: e2e/mobile-tabs.mobile.spec.js
 
     describe('active tab tracking', () => {
-        it('initial tab is seq', () => {
-            const seqBtn = mobileTabBar.container.querySelector('[data-tab="seq"]')
-            expect(seqBtn.classList.contains('active')).toBe(true)
-        })
-
-        it('active class updates when switching tabs', () => {
-            const seqBtn = mobileTabBar.container.querySelector('[data-tab="seq"]')
-            const trackBtn = mobileTabBar.container.querySelector('[data-tab="track"]')
-            const synthBtn = mobileTabBar.container.querySelector('[data-tab="synth"]')
-            const masterBtn = mobileTabBar.container.querySelector('[data-tab="master"]')
-
-            trackBtn.click()
-            expect(trackBtn.classList.contains('active')).toBe(true)
-            expect(seqBtn.classList.contains('active')).toBe(false)
-
-            synthBtn.click()
-            expect(synthBtn.classList.contains('active')).toBe(true)
-            expect(trackBtn.classList.contains('active')).toBe(false)
-
-            masterBtn.click()
-            expect(masterBtn.classList.contains('active')).toBe(true)
-            expect(synthBtn.classList.contains('active')).toBe(false)
-        })
-
         it('clicking same tab is a no-op', () => {
             const trackBtn = mobileTabBar.container.querySelector('[data-tab="track"]')
             trackBtn.click()
@@ -248,27 +153,6 @@ describe('Mobile tab bar', () => {
             playbackEvents.on(EVENTS.MOBILE_SEQ_TOGGLE, spy)
             playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
             expect(spy).toHaveBeenCalledTimes(1)
-        })
-    })
-
-    describe('mobile panel layout', () => {
-        it('track editor is visible below toolbar when mobileTrackToggle dispatched', () => {
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            const el = document.getElementById('te-panel')
-            expect(el).not.toBeNull()
-            expect(el.style.display === 'block' || el.style.display === 'flex').toBe(true)
-        })
-
-        it('synth panel exists when synthToggle dispatched', () => {
-            playbackEvents.emit(EVENTS.SYNTH_TOGGLE)
-            const el = document.getElementById('soft-synth-panel')
-            expect(el).not.toBeNull()
-        })
-
-        it('master tab active when masterToggle dispatched', () => {
-            playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
-            const masterBtn = mobileTabBar.container.querySelector('[data-tab="master"]')
-            expect(masterBtn.classList.contains('active')).toBe(true)
         })
     })
 

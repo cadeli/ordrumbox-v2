@@ -1,4 +1,4 @@
-// tests/drumkit_manager_e2e.test.js
+// tests/drumkit_manager.test.js
 /** @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { appState } from '../src/state/app_state.js'

@@ -70,7 +70,7 @@ describe('Decoupling boundaries', () => {
 
     it('track_commands.js does not import serviceRegistry', () => {
         const src = readSrc('logic/commands/track_commands.js')
-        expect(src).not.toMatch(/import.*service_registry/)
+        expect(src).not.toMatch(/import.*service_loader/)
     })
 
     it('non-UI layers do not import ui/ modules', () => {
@@ -80,23 +80,7 @@ describe('Decoupling boundaries', () => {
             const files = listSrcFiles(layer)
             for (const rel of files) {
                 const src = readSrc(rel)
-                if (rel === 'core/notify.js') continue // notify lives in core, is the toast impl
-                if (rel.startsWith('state/')) continue // state is hub, may reference ui helpers rarely — checked below
                 if (/from\s+['"][^'"]*\/ui\//.test(src) || /from\s+['"]\.\/ui\//.test(src)) {
-                    violations.push(`${layer}/${rel}`)
-                }
-            }
-        }
-        expect(violations).toEqual([])
-    })
-
-    it('logic/ and audio/ do not import ui/ directly', () => {
-        const layers = ['logic', 'audio']
-        const violations = []
-        for (const layer of layers) {
-            for (const rel of listSrcFiles(layer)) {
-                const src = readSrc(rel)
-                if (/from\s+['"][^'"]*\/ui\//.test(src)) {
                     violations.push(`${layer}/${rel}`)
                 }
             }

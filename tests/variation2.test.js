@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { TRACK_DEFAULTS, TRACK_VALUE_RANGES } from '../src/model/track_schema.js'
 import { appState } from '../src/state/app_state.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
@@ -19,6 +19,17 @@ const AUTO_ENGINE = {
     prob_note: 100,
     prob_arp: 100,
 }
+
+// Seeded draws: a failure is reproducible instead of showing up one run in many.
+beforeEach(() => {
+    let seed = 42
+    vi.spyOn(Math, 'random').mockImplementation(() => {
+        seed = (seed * 9301 + 49297) % 233280
+        return seed / 233280
+    })
+})
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('Track variation2', () => {
     let cmd

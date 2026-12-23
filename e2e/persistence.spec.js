@@ -96,41 +96,4 @@ test.describe('E2E-B: Persistence between sessions', () => {
 
         expect(after.patternCount).toBeGreaterThan(0)
     })
-
-    test('clearAllCache deletes all IDB cache', async ({ page }) => {
-        await page.goto('/')
-        await page.locator('#waiting-screen-start-btn').click()
-        await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
-        await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
-
-        await page.evaluate(async () => {
-            const { serviceRegistry } = window.__e2e
-            const ps = serviceRegistry.flatNotes
-            if (ps?.persistPatterns) ps.persistPatterns()
-            await new Promise((r) => setTimeout(r, 800))
-
-            const dbOpen = indexedDB.open('ordrumbox')
-            const db = await new Promise((res, rej) => {
-                dbOpen.onsuccess = () => res(dbOpen.result)
-                dbOpen.onerror = () => rej(dbOpen.error)
-            })
-            const storeNames = [...db.objectStoreNames]
-            for (const name of storeNames) {
-                const tx = db.transaction(name, 'readwrite')
-                tx.objectStore(name).clear()
-            }
-            db.close()
-        })
-
-        await page.reload()
-        await page.locator('#waiting-screen-start-btn').click()
-        await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
-        await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
-
-        const after = await page.evaluate(() => ({
-            patternCount: window.__e2e.appState.patterns.length,
-        }))
-
-        expect(after.patternCount).toBeGreaterThan(0)
-    })
 })

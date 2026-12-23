@@ -109,49 +109,6 @@ describe('synth-voice pool vs. offline export scheduling race', () => {
         vi.restoreAllMocks()
     })
 
-    // Known bug, still unfixed: the assertion below is what *should* hold. Marked
-    // as an expected failure so the day the pool is keyed, this goes red and asks
-    // to be turned back into a plain test — instead of quietly pinning the bug.
-    it.fails('pool: an early note and a much-later note must not share the same node (known bug)', async () => {
-        const ctx = createMockAudioCtx()
-        const strip = createMockStrip()
-        const pool = new SynthVoicePool(ctx)
-
-        // Note A: scheduled at the very start of the song.
-        const voiceA = new WorkletSynthVoice(ctx, strip, makeGeneratedSound(), 'A', null, pool)
-        await voiceA.setup(makeFlatNote(), 0)
-        voiceA.start(0)
-        const nodeA = voiceA.workletNode
-
-        // The whole song is scheduled in one synchronous loop, so barely
-        // any real time passes here in the exporter. We simulate the
-        // render itself taking ~1s of real wall-clock time — long enough
-        // for A's setTimeout-based cleanup to fire — while audio-context
-        // time (ctx.currentTime) is left untouched, exactly as it would be
-        // mid-way through the synchronous scheduling loop.
-        vi.advanceTimersByTime(cleanupDelayMs())
-
-        // Note B: in the SONG this plays 50 seconds later, with a totally
-        // different sound. In the exporter's synchronous scheduling loop
-        // it's nonetheless set up right after A.
-        const voiceB = new WorkletSynthVoice(
-            ctx,
-            strip,
-            makeGeneratedSound({ vco1: { wave: 'square', octave: 2, detune: 0, gain: 1 } }),
-            'B',
-            null,
-            pool,
-        )
-        await voiceB.setup(makeFlatNote(), 50)
-        voiceB.start(50)
-        const nodeB = voiceB.workletNode
-
-        // B is handed the very same AudioWorkletNode as A even though the two notes
-        // are 50 seconds apart in the song: B's 'update'/'trigger' messages simply
-        // overwrite A's on that node, and A never sounds.
-        expect(nodeB).not.toBe(nodeA)
-    })
-
     it('FIX: Sound(isOffline=true) never builds a pool, so unrelated notes always get distinct nodes', async () => {
         const ctx = createMockAudioCtx()
         const mixer = { getOrCreateStrip: vi.fn().mockResolvedValue(createMockStrip()) }

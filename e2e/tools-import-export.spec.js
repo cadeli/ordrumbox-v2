@@ -59,24 +59,17 @@ test.describe('Tools panel — Import / Export', () => {
         const importTab = page.locator('.ne-tab-btn[data-ne-tab="import"]')
         await importTab.click()
 
-        const tmpFile = writeMidiTempFile()
-        const fileInput = page.locator('#tp-import-midi-file')
-        await fileInput.setInputFiles(tmpFile)
+        const before = await page.evaluate(() => window.__e2e.appState.patterns.length)
+        await page.locator('#tp-import-midi-file').setInputFiles(writeMidiTempFile())
+        await expect.poll(() => page.evaluate(() => window.__e2e.appState.patterns.length)).toBe(before + 1)
 
-        await page.waitForFunction(
-            () => {
-                const p = window.__e2e?.appState?.patterns
-                return p && p.length > 0 && p[0].tracks?.length >= 2
-            },
-            { timeout: 10_000 },
+        const tracks = await page.evaluate(() =>
+            window.__e2e.appState.patterns.at(-1).tracks.map((t) => ({ name: t.name, notes: t.notes.length })),
         )
-
-        const state = await page.evaluate(() => ({
-            trackCount: window.__e2e.appState.patterns[0]?.tracks?.length ?? 0,
-            trackNames: window.__e2e.appState.patterns[0]?.tracks?.map((t) => t.name) ?? [],
-        }))
-        expect(state.trackCount).toBeGreaterThanOrEqual(2)
-        expect(state.trackNames.some((n) => n === 'KICK' || n === 'SNARE')).toBe(true)
+        expect(tracks).toEqual([
+            { name: 'KICK', notes: 4 },
+            { name: 'SNARE', notes: 1 },
+        ])
     })
 
     test('MIDI export triggers download with .mid extension', async ({ page }) => {

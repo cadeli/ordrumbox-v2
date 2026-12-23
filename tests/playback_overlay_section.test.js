@@ -113,37 +113,36 @@ describe('PlaybackOverlaySection', () => {
         })
     })
 
-    describe('resetPrevLoopTick', () => {
-        it('resets internal state so next frame recomputes', () => {
-            overlay.resetPrevLoopTick()
-            expect(() => overlay.resetPrevLoopTick()).not.toThrow()
-        })
-    })
-
     describe('startRafLoop / stopRafLoop', () => {
-        it('starts and stops without error', () => {
-            serviceRegistry.transport = { isRunning: false, tick: 0 }
-            serviceRegistry.audioEngine = { mixer: null }
-            expect(() => {
-                overlay.startRafLoop()
-                overlay.stopRafLoop()
-            }).not.toThrow()
+        beforeEach(() => {
+            globalThis.requestAnimationFrame.mockReturnValue(7)
         })
 
         it('does not start a second loop if one is running', () => {
-            serviceRegistry.transport = { isRunning: false, tick: 0 }
-            serviceRegistry.audioEngine = { mixer: null }
             overlay.startRafLoop()
-            expect(() => overlay.startRafLoop()).not.toThrow()
+            overlay.startRafLoop()
+            expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
+        })
+
+        it('stop cancels the pending frame, and the loop can start again', () => {
+            overlay.startRafLoop()
             overlay.stopRafLoop()
+            expect(globalThis.cancelAnimationFrame).toHaveBeenCalledWith(7)
+
+            overlay.startRafLoop()
+            expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(2)
         })
 
         it('loop exits when transport is not running', () => {
             serviceRegistry.transport = { isRunning: false, tick: 0 }
             serviceRegistry.audioEngine = { mixer: null }
+            overlay.ensurePlayhead()
+            const playhead = editor.container.querySelector('.pp-playhead')
+            playhead.style.display = 'block'
             overlay.startRafLoop()
-            expect(() => runOneFrame(overlay)).not.toThrow()
-            overlay.stopRafLoop()
+            runOneFrame()
+            expect(globalThis.requestAnimationFrame, 'no further frame is asked for').toHaveBeenCalledTimes(1)
+            expect(playhead.style.display).toBe('none')
         })
     })
 
@@ -158,18 +157,6 @@ describe('PlaybackOverlaySection', () => {
             appState.showVus = true
             overlay.syncVusVisibility()
             expect(editor.container.classList.contains('pp-vus-hidden')).toBe(false)
-        })
-    })
-
-    describe('resetVuAndWaveform', () => {
-        it('does not throw when container has no vu elements', () => {
-            expect(() => overlay.resetVuAndWaveform()).not.toThrow()
-        })
-    })
-
-    describe('clearCaches', () => {
-        it('clears internal caches without error', () => {
-            expect(() => overlay.clearCaches()).not.toThrow()
         })
     })
 

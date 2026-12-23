@@ -203,10 +203,8 @@ describe('MidiImportService', () => {
         const service = new MidiImportService({ registry: serviceRegistry })
         await service.importFile(file)
 
-        const pattern = mockAddPattern.mock.results[0]?.value
-        if (pattern) {
-            expect(pattern.bpm).toBe(120)
-        }
+        const pattern = mockAddPattern.mock.results[0].value
+        expect(pattern.bpm).toBe(120)
     })
 
     it('sets correct beatCount on created pattern', async () => {
@@ -229,10 +227,8 @@ describe('MidiImportService', () => {
         const service = new MidiImportService({ registry: serviceRegistry })
         await service.importFile(file)
 
-        const pattern = mockAddPattern.mock.results[0]?.value
-        if (pattern) {
-            expect(pattern.beatCount).toBeGreaterThanOrEqual(4)
-        }
+        const pattern = mockAddPattern.mock.results[0].value
+        expect(pattern.beatCount).toBeGreaterThanOrEqual(4)
     })
 
     it('places notes on correct beats and steps', async () => {

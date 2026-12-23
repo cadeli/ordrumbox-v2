@@ -51,16 +51,6 @@ test.describe('Playback and AudioContext', () => {
 
         await playBtn.click()
     })
-
-    test('clicking a grid cell plays a note', async ({ page }) => {
-        const cell = page.locator('.pp-cell').first()
-        if (await cell.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await cell.click()
-
-            const isRunning = await page.evaluate(() => window.__e2e.serviceRegistry?.transport?.isRunning ?? false)
-            expect(typeof isRunning).toBe('boolean')
-        }
-    })
 })
 
 test.describe('Drumkit loading', () => {
@@ -76,11 +66,10 @@ test.describe('Drumkit loading', () => {
         })
 
         const kitSelector = page.locator('.tb-group:has(.tb-label:text-is("Drumkit")) select')
-        const optionCount = await kitSelector.locator('option').count()
-        if (optionCount > 1) {
-            await kitSelector.selectOption({ index: 1 })
-            await page.waitForLoadState('networkidle')
-        }
+        const loaded = page.waitForResponse((response) => /\.wav$/i.test(response.url()))
+        await kitSelector.selectOption({ index: 1 })
+        await loaded
+        await page.waitForLoadState('networkidle')
 
         expect(failedRequests, `Failed samples: ${failedRequests.join(', ')}`).toHaveLength(0)
     })

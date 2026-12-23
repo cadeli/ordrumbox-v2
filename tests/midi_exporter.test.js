@@ -248,28 +248,6 @@ describe('MidiExporter', () => {
 // ── Parameterized: MIDI export across different subdivisions ──────────────────
 
 describe.each(PARAM_SETS)('MidiExporter — spb=%i bpm=%i beats=%i (%s)', (stepsPerBeat, bpm, beatCount) => {
-    it('returns a valid Uint8Array', () => {
-        const exporter = new MidiExporter()
-        const pattern = makePattern({
-            bpm,
-            beatCount,
-            tracks: [makeTrack('KICK', [makeNote(0, 0)], { stepsPerBeat, beatCount })],
-        })
-        const result = exporter.export(pattern)
-        expect(result).toBeInstanceOf(Uint8Array)
-    })
-
-    it('starts with MThd header', () => {
-        const exporter = new MidiExporter()
-        const pattern = makePattern({
-            bpm,
-            beatCount,
-            tracks: [makeTrack('KICK', [makeNote(0, 0)], { stepsPerBeat, beatCount })],
-        })
-        const result = exporter.export(pattern)
-        expect(String.fromCharCode(result[0], result[1], result[2], result[3])).toBe('MThd')
-    })
-
     it('tempo track encodes correct BPM', () => {
         const exporter = new MidiExporter()
         const pattern = makePattern({
@@ -291,13 +269,18 @@ describe.each(PARAM_SETS)('MidiExporter — spb=%i bpm=%i beats=%i (%s)', (steps
         const pattern = makePattern({
             bpm,
             beatCount,
-            tracks: [makeTrack('KICK', [makeNote(0, 0)], { stepsPerBeat, beatCount })],
+            // last step of the first beat: its tick depends on the subdivision
+            tracks: [makeTrack('KICK', [makeNote(0, stepsPerBeat - 1)], { stepsPerBeat, beatCount })],
         })
         const result = exporter.export(pattern)
         const chunks = parseChunks(Array.from(result))
         const kickChunk = chunks[2]
         const events = parseMTrkEvents(result, kickChunk.dataOffset, kickChunk.length)
-        const on = events.find((e) => e.type === 'midi' && e.status === 0x90)
+        const onIdx = events.findIndex((e) => e.type === 'midi' && e.status === 0x90)
+        const on = events[onIdx]
+        const absTick = events.slice(0, onIdx + 1).reduce((sum, e) => sum + e.delta, 0)
+        // the engine rounds to its 32 ticks per beat; MIDI has 96
+        expect(absTick).toBe(Math.round((32 * (stepsPerBeat - 1)) / stepsPerBeat) * 3)
         expect(on.note).toBe(36)
         expect(on.channel).toBe(9)
     })

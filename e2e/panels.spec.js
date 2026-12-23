@@ -42,7 +42,7 @@ test.describe('Slot panels — mutual exclusion via real clicks', () => {
 })
 
 test.describe('Toolbar view buttons — real click → panel visible', () => {
-    test('Track Editor toggle shows/hides #te-panel', async ({ page }) => {
+    test('Track Editor button shows #te-panel', async ({ page }) => {
         await page.goto('/')
         await dismissWaitingScreen(page)
         await page.waitForSelector('.tb-view-btn', { timeout: 5000 })
@@ -52,8 +52,6 @@ test.describe('Toolbar view buttons — real click → panel visible', () => {
 
         await gridBtn.click()
         await expect(page.locator('#te-panel')).toBeVisible({ timeout: 3000 })
-
-        await gridBtn.click()
     })
 
     test('Soft Synth toggle shows/hides #soft-synth-panel', async ({ page }) => {

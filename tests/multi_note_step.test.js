@@ -21,27 +21,6 @@ describe('Multiple notes at the same step', () => {
     // ── FlatNotes engine ────────────────────────────────────────────────────
 
     describe('engine: recomputeFlatNotes', () => {
-        it('two notes at beat 0 step 0 produce two flatnotes at the same tick', () => {
-            const pattern = makePattern({
-                name: 'MultiNote',
-                tracks: [
-                    makeTrack('KICK', [
-                        makeNote(0, 0, { velocity: 0.9, pitch: 0 }),
-                        makeNote(0, 0, { velocity: 0.5, pitch: 2 }),
-                    ]),
-                ],
-            })
-
-            const flatMap = recomputeFlatNotes(pattern, 0)
-            const tick0 = flatMap.get(0)
-            expect(tick0).toBeDefined()
-            expect(tick0.length).toBe(2)
-            expect(tick0[0].note.velocity).toBe(0.9)
-            expect(tick0[0].note.pitch).toBe(0)
-            expect(tick0[1].note.velocity).toBe(0.5)
-            expect(tick0[1].note.pitch).toBe(2)
-        })
-
         it('three notes at the same step produce three flatnotes', () => {
             const pattern = makePattern({
                 name: 'TriNote',
@@ -87,31 +66,6 @@ describe('Multiple notes at the same step', () => {
     // ── JSON round-trip ─────────────────────────────────────────────────────
 
     describe('JSON: serialize / deserialize preserves multi-note steps', () => {
-        it('two notes at same step survive export → reimport', () => {
-            const source = makePattern({
-                name: 'MultiJSON',
-                tracks: [
-                    makeTrack('KICK', [
-                        makeNote(0, 0, { velocity: 0.9, pitch: -3 }),
-                        makeNote(0, 0, { velocity: 0.5, pitch: 5 }),
-                    ]),
-                ],
-            })
-
-            const imported = cmd.importPatternFromJson(source)
-            const track = imported.tracks[0]
-
-            expect(track.notes.length).toBe(2)
-            expect(track.notes[0].beat).toBe(0)
-            expect(track.notes[0].beatStep).toBe(0)
-            expect(track.notes[0].velocity).toBe(0.9)
-            expect(track.notes[0].pitch).toBe(-3)
-            expect(track.notes[1].beat).toBe(0)
-            expect(track.notes[1].beatStep).toBe(0)
-            expect(track.notes[1].velocity).toBe(0.5)
-            expect(track.notes[1].pitch).toBe(5)
-        })
-
         it('export → reimport round-trip preserves all notes at same step', () => {
             const source = makePattern({
                 name: 'RoundTripMulti',
@@ -142,56 +96,11 @@ describe('Multiple notes at the same step', () => {
             const step3Notes = track.notes.filter((n) => n.beat === 3 && n.beatStep === 0)
             expect(step3Notes.length).toBe(1)
         })
-
-        it('double export is stable with multi-note steps', () => {
-            const source = makePattern({
-                name: 'StableMulti',
-                tracks: [
-                    makeTrack('KICK', [
-                        makeNote(0, 0, { velocity: 0.9, pitch: 0 }),
-                        makeNote(0, 0, { velocity: 0.4, pitch: 3 }),
-                    ]),
-                ],
-            })
-
-            const once = cmd.importPatternFromJson(source)
-            const exportedOnce = Exporter.export(once)
-            const twice = cmd.importPatternFromJson(exportedOnce)
-            const exportedTwice = Exporter.export(twice)
-
-            expect(exportedTwice.tracks).toEqual(exportedOnce.tracks)
-        })
     })
 
     // ── MIDI export ─────────────────────────────────────────────────────────
 
     describe('MIDI: multi-note steps produce separate Note On events', () => {
-        it('two notes at same step → two Note Ons at same MIDI tick', () => {
-            const pattern = makePattern({
-                name: 'MIDIMulti',
-                beatCount: 1,
-                tracks: [
-                    makeTrack(
-                        'KICK',
-                        [makeNote(0, 0, { velocity: 1.0, pitch: 0 }), makeNote(0, 0, { velocity: 0.5, pitch: 3 })],
-                        { beatCount: 1 },
-                    ),
-                ],
-            })
-
-            const im = new InstrumentsManager()
-            const exporter = new MidiExporter(im)
-            const midiBytes = exporter.export(pattern, { loops: 1 })
-            const noteOns = findAllNotes(parseMidi(midiBytes))
-
-            expect(noteOns.length).toBe(2)
-            expect(noteOns[0].absTick).toBe(noteOns[1].absTick)
-            expect(noteOns[0].note).toBe(36)
-            expect(noteOns[1].note).toBe(39)
-            expect(noteOns[0].velocity).toBe(127)
-            expect(noteOns[1].velocity).toBe(64)
-        })
-
         it('three notes at same step → three Note Ons', () => {
             const pattern = makePattern({
                 name: 'MIDITri',

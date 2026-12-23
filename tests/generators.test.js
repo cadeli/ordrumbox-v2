@@ -180,6 +180,7 @@ describe('Generators', () => {
         it('roll sets loop point correctly', () => {
             const track = makeTrack('SNARE', [], { beatCount: 4, stepsPerBeat: 4 })
             new SnareGenerator().generateNewSnare(track, 'roll')
+            expect(track.loopAtStep).toBe(4) // one beat of 4 steps
         })
 
         it('syncopated produces notes only within loop point (beat < 2)', () => {
@@ -275,6 +276,16 @@ describe('Generators', () => {
     // ── Hat Generator ──────────────────────────────────────────────
 
     describe('Hat Generator', () => {
+        it('chhRoll puts a roll that tightens up on the last beat of the four', () => {
+            const track = makeTrack('CHH', [], { beatCount: 4, stepsPerBeat: 4 })
+            new HatGenerator().generateNewHat(track, 'chhRoll')
+            const roll = track.notes.filter((n) => n.retriggerCount > 1)
+            expect(roll.length).toBeGreaterThan(0)
+            expect(roll.every((n) => n.beat === 3)).toBe(true)
+            const counts = roll.map((n) => n.retriggerCount)
+            expect(counts).toEqual([...counts].sort((a, b) => a - b))
+        })
+
         it('chhBasic produces notes only in beat 0 within step range', () => {
             const track = makeTrack('CHH', [], { beatCount: 4, stepsPerBeat: 4 })
             new HatGenerator().generateNewHat(track, 'chhBasic')
@@ -599,8 +610,9 @@ describe('Generators', () => {
         })
 
         it('loop point is set after generation', () => {
-            const track = makeTrack('PERC')
+            const track = makeTrack('PERC', [], { beatCount: 4, stepsPerBeat: 4, loopAtStep: 1 })
             new PercGenerator().generateNewPerc(track, 'basic')
+            expect(track.loopAtStep).toBe(16) // four beats of 4 steps
         })
     })
 
@@ -630,21 +642,18 @@ describe('Generators', () => {
             expect(detectTrackType(name)).toBe(expected)
         })
 
-        it.each(['KICK', 'SNARE', 'CHH', 'BASS', 'PERC'])('generateTrack for %s does not throw', async (name) => {
-            const pattern = cmd.addPattern('T')
-            const track = cmd.addTrack(pattern, name, 4)
-            track.beatCount = 4
-            const autoGen = new AutoGenerator({ registry: serviceRegistry })
-            await expect(autoGen.generateTrack(track, 'basic')).resolves.not.toThrow()
-        })
-
-        it('generateTrack for COWBELL runs the cowbell generator', async () => {
-            const pattern = cmd.addPattern('T')
-            const track = cmd.addTrack(pattern, 'COWBELL', 4)
-            track.beatCount = 4
-            const autoGen = new AutoGenerator({ registry: serviceRegistry })
-            await expect(autoGen.generateTrack(track, 'basic')).resolves.not.toThrow()
-        })
+        it.each(['KICK', 'SNARE', 'CHH', 'BASS', 'PERC', 'COWBELL'])(
+            'generateTrack for %s writes notes inside the track',
+            async (name) => {
+                const pattern = cmd.addPattern('T')
+                const track = cmd.addTrack(pattern, name, 4)
+                track.beatCount = 4
+                const autoGen = new AutoGenerator({ registry: serviceRegistry })
+                await autoGen.generateTrack(track, 'basic')
+                expect(track.notes.length).toBeGreaterThan(0)
+                expect(track.notes.every((n) => n.beat < 4 && n.beatStep < track.stepsPerBeat)).toBe(true)
+            },
+        )
 
         it('changeTrack clears track notes and regenerates', async () => {
             const pattern = cmd.addPattern('T')
@@ -665,8 +674,10 @@ describe('Generators', () => {
             const pattern = cmd.addPattern('T')
             const track = cmd.addTrack(pattern, 'SNARE', 4)
             track.beatCount = 4
+            track.auto_density = 1 // the first section is an intro, sparse enough to be empty
             const autoGen = new AutoGenerator({ registry: serviceRegistry })
-            await expect(autoGen.changeTrack(0, pattern, track)).resolves.not.toThrow()
+            await autoGen.changeTrack(0, pattern, track)
+            expect(track.notes.length).toBeGreaterThan(0)
         })
     })
 
@@ -849,7 +860,9 @@ describe('Generators', () => {
 
             const bass = Object.values(pattern.tracks).find((t) => detectTrackType(t.name) === 'BASS')
             const kick = Object.values(pattern.tracks).find((t) => detectTrackType(t.name) === 'KICK')
-            if (bass && kick) expect(bass.auto_variation).toBeGreaterThan(kick.auto_variation)
+            expect(bass).toBeDefined()
+            expect(kick).toBeDefined()
+            expect(bass.auto_variation).toBeGreaterThan(kick.auto_variation)
         })
 
         it('the manual Var Pos / Var Prop sliders are never touched by the generator', async () => {
