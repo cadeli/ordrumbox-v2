@@ -5,6 +5,8 @@
 - Node.js >= 18
 - `npm install` done (installs `@modelcontextprotocol/sdk`)
 
+This page is about the server of this repository, `ordrumboxMcpserver.mjs`. It edits the JSON files of `assets/data/`; it does not control a running app. The app keeps its patterns in the browser cache, so to see the changes use **Clear Patterns** in the Cache tab of the Tools Panel (your unexported pattern edits are lost), then reload the page.
+
 ## Quick Start (standalone)
 
 ```bash
@@ -15,7 +17,17 @@ The server listens on **stdin/stdout** using the JSON-RPC protocol — it's mean
 
 ---
 
-## Tool Configuration
+## Data Directory
+
+The server reads and writes `assets/data/`. To work on another folder, set `ORDRUMBOX_MCP_DATA_DIR`; it must contain a `library.json` and a `patterns/` folder.
+
+```bash
+ORDRUMBOX_MCP_DATA_DIR=/path/to/data node ordrumboxMcpserver.mjs
+```
+
+---
+
+## Client Configuration
 
 ### opencode
 
@@ -97,10 +109,8 @@ _"Add a lowpass filter to the KICK and some reverb to the SNARE."_
 
 ### 5. Browse samples
 
-- `listKitSamples({})` → list all WAV files (paths relative to `assets/kits/`, e.g. `real/kick.wav`)
-- `analyzeSamples({ samples: ["real/kick.wav"] })` → get duration, pitch, spectral data
-
----
+- `listKitSamples({})` → list all WAV files (paths relative to `assets/kits/`, e.g. `matt/KICK.wav`)
+- `analyzeSamples({ samples: ["matt/KICK.wav"] })` → get duration, pitch, spectral data
 
 ### 6. Arrange the song
 
@@ -113,29 +123,7 @@ _"Add a lowpass filter to the KICK and some reverb to the SNARE."_
 
 ## Available Tools
 
-| Tool                           | Purpose                                                        |
-| ------------------------------ | -------------------------------------------------------------- |
-| `createNewPattern`             | Create empty pattern                                           |
-| `addNotesToPattern`            | Add notes (step-based) with full trigger/retrigger/arp support |
-| `updateTrack`                  | Update track properties + note overrides                       |
-| `savePatternToJson`            | Export pattern to file                                         |
-| `loadPattern`                  | Read pattern data                                              |
-| `listPatterns`                 | List all pattern names                                         |
-| `listAllInstrumentsNames`      | Get valid track names (66 instruments)                         |
-| `setPatternBpm`                | Set tempo (schema 20–300; the app toolbar slider uses 20–250)  |
-| `setPatternTags`               | Set genre/category tags                                        |
-| `setPatternBeatCount`          | Set number of beats                                            |
-| `setPatternDescription`        | Add description text                                           |
-| `listKitSamples`               | List available WAV samples                                     |
-| `analyzeSamples`               | Analyse audio characteristics                                  |
-| `listArrangements`             | List arrangements (songs) with their clips                     |
-| `createArrangement`            | Create an arrangement, optionally filled with clips            |
-| `addPatternToArrangement`      | Place a pattern at a measure in an arrangement                 |
-| `removePatternFromArrangement` | Remove clips by measure and/or by pattern                      |
-| `selectPattern`                | Select the current pattern for the MCP session (in-memory)     |
-| `setColorScheme`               | Set the UI color scheme in settings (1–3)                      |
-
-See `MCP_TOOLS.md` for full parameter details.
+The server exposes 19 tools: patterns, notes and tracks, samples, arrangements, and the color scheme. [MCP_TOOLS.md](MCP_TOOLS.md) describes each one with its parameters.
 
 ---
 

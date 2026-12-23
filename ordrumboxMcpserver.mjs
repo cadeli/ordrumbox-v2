@@ -16,6 +16,7 @@ import { WAVE_TYPES } from './src/audio/fx_values.js'
 
 import { getTracksArray } from './src/core/tracks.js'
 import { normalizeColorScheme } from './src/core/constants.js'
+import { PATTERN_DEFAULTS } from './src/model/pattern_schema.js'
 import { normalizeTrack, TRACK_VALUE_RANGES } from './src/model/track_schema.js'
 import {
     compactArrayToNote,
@@ -50,7 +51,7 @@ function formatPatternsWithNotesOnLine(patterns) {
 }
 
 /**
- * library.json is `{ infos, patterns, songs }` in current releases (older files
+ * library.json is `{ info, patterns, songs }` in current releases (older files
  * were a bare pattern array) — same `json.patterns ?? json` rule as loadSong().
  * `songs` is the arrangement list; a file without one simply has no
  * arrangement yet.
@@ -140,7 +141,7 @@ async function savePatternToDisk(pattern) {
 }
 
 export function normalizePattern(source) {
-    const pattern = { ...source }
+    const pattern = { ...PATTERN_DEFAULTS, ...source }
     delete pattern.loopPointBeat
     delete pattern.loopPointStep
     pattern.tracks = getTracksArray(source).map((t) => {
@@ -366,7 +367,7 @@ async function updatePatternInIndex(pattern) {
     const { doc, patterns, songs } = await readSongIndex()
     const idx = patterns.findIndex((p) => p.name === pattern.name)
     if (idx >= 0) {
-        patterns[idx] = pattern
+        patterns[idx] = Exporter.export(pattern)
     }
     await writeSongIndex(doc, patterns, songs)
 }
@@ -374,7 +375,7 @@ async function updatePatternInIndex(pattern) {
 /** Append a pattern to library.json and write it back, arrangements untouched. */
 async function addPatternToIndex(pattern) {
     const { doc, patterns, songs } = await readSongIndex()
-    patterns.push(pattern)
+    patterns.push(Exporter.export(pattern))
     await writeSongIndex(doc, patterns, songs)
 }
 
@@ -388,12 +389,23 @@ const num = (key, description) => {
 }
 const int = (key, description) => ({ ...num(key, description), type: 'integer' })
 const bool = (description) => ({ type: 'boolean', description })
+/** Every arpeggio shape the note model accepts. */
+const ARP_SCHEMA = {
+    type: ['string', 'array', 'object', 'null'],
+    description:
+        'Arpeggio: "0,4,7", [0, 4, 7], a mode ("up", "down", "updown", "random") or { intervals, mode }; null disables',
+    items: { type: 'number' },
+    properties: {
+        intervals: { type: 'array', items: { type: 'number' } },
+        mode: { type: 'string', enum: ['up', 'down', 'updown', 'random'] },
+    },
+}
 const lfo = (description) => ({
     type: ['object', 'null'],
     description,
     properties: {
         type: { type: 'string', enum: WAVE_TYPES },
-        freq: { type: 'number', description: 'Cycles per pattern' },
+        freq: { type: 'number', description: 'Cycles per 4 beats (capped at 2)' },
         min: { type: 'number', description: 'Modulation floor' },
         max: { type: 'number', description: 'Modulation ceiling' },
         phase: { type: 'number', description: 'Phase offset (0-1)' },
@@ -457,10 +469,7 @@ export const tools = [
                                 maximum: 16,
                                 description: 'Retrigger step spacing (1-16)',
                             },
-                            arp: {
-                                type: 'string',
-                                description: 'Arpeggio pattern (up, down, upDown, random, or custom indices)',
-                            },
+                            arp: ARP_SCHEMA,
                             euclideanFill: {
                                 type: 'integer',
                                 minimum: 0,
@@ -515,9 +524,6 @@ export const tools = [
                                 'highpass',
                                 'bandpass',
                                 'notch',
-                                'peaking',
-                                'lowshelf',
-                                'highshelf',
                                 'allpass',
                             ],
                             description: 'Filter type',
@@ -605,7 +611,7 @@ export const tools = [
                         arpTriggerProbability: { type: 'number', minimum: 0, maximum: 1 },
                         retriggerCount: { type: 'number', minimum: 1, maximum: 16 },
                         rate: { type: 'number', minimum: 1, maximum: 16 },
-                        arp: { type: 'string' },
+                        arp: ARP_SCHEMA,
                         euclideanFill: { type: 'integer', minimum: 0, maximum: 16 },
                         euclideanRotation: { type: 'integer', minimum: 0, maximum: 15 },
                         velocity: { type: 'number', minimum: 0, maximum: 1 },
@@ -721,7 +727,7 @@ export const tools = [
     {
         name: 'createArrangement',
         description:
-            'Creates an arrangement (song) and optionally fills it with clips. Bars are 0-based measures; a clip lasts as long as its pattern unless "measureCount" says otherwise.',
+            'Creates an arrangement (song) and optionally fills it with clips. Measures are 0-based; a clip lasts as long as its pattern unless "measureCount" says otherwise.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -906,7 +912,7 @@ export async function handleToolCall(toolName, args, onError) {
             const normalizedTrackName = String(inst.id).trim().toUpperCase()
 
             const cmd = new Commander()
-            let track = cmd.getTrackFromType(pattern, normalizedTrackName)
+            let track = getTrackFromType(pattern, normalizedTrackName)
             let action = 'updated'
 
             if (!track) {
@@ -929,6 +935,7 @@ export async function handleToolCall(toolName, args, onError) {
                     'rate',
                     'arp',
                     'euclideanFill',
+                    'euclideanRotation',
                     'velocity',
                     'pan',
                     'pitch',
@@ -965,6 +972,7 @@ export async function handleToolCall(toolName, args, onError) {
             }
 
             const filePath = await savePatternToDisk(pattern)
+            await updatePatternInIndex(pattern)
 
             return {
                 content: [

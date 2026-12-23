@@ -15,7 +15,9 @@ npx playwright test    # e2e tests (auto-starts dev server)
 npx playwright test --project=desktop-chromium   # desktop only
 npx playwright test --project=mobile-chromium    # mobile only
 npm run build          # vite build → dist/
-npm run typecheck      # tsc --noEmit (jsconfig.json, // @ts-check files)
+npm run typecheck      # tsc --noEmit (jsconfig.json, every src/**/*.js file)
+npm run lint           # ESLint (lint:fix to apply fixes)
+npm run format         # Prettier (format:check to only check)
 ```
 
 ## Architecture
@@ -41,14 +43,29 @@ index.html → src/main.js (bootstrap after "Start" click)
         ui/                      ← vanilla JS panel components
         ui/synth_editor/         ← soft synth UI
         ui/track_editor/         ← track editor UI
-        ui/pattern_panel/        ← pattern grid (coordinator + 9 section modules
-                                   + labels.js; note editing lives in
-                                   pattern_grid_drag.js)
+        ui/pattern_panel/        ← pattern grid (coordinator + 10 section modules;
+                                   note editing lives in pattern_grid_drag.js)
         ui/piano_roll/           ← piano roll (coordinator + section modules:
                                    viewport/render/menu/playback/drag, plus
                                    the pure hit_test.js helper)
         ui/toolbar/              ← transport + view switch
 ```
+
+### MCP server (`ordrumboxMcpserver.mjs`)
+
+Standalone Node process (stdio, JSON-RPC) that reuses the app's commands and model, and edits the files of `assets/data/`. It has no channel to a running app. `ORDRUMBOX_MCP_DATA_DIR` redirects it to another folder (used by the tests). Every pattern write goes both to `patterns/<name>.json` and to `library.json`, through `Exporter.export()`. Tests: `tests/mcp_*.test.js`.
+
+### Documentation
+
+One place per subject; link to it instead of repeating it:
+
+- `README.md` — presentation, development setup, links
+- `userguide-ordrumbox-v2.html` — using the app (panels, controls, shortcuts)
+- `MCP_SETUP.md` / `MCP_TOOLS.md` — installing the MCP server / its tools
+- `docs/pattern-json-format.md` — pattern files, with file and runtime key names
+- `docs/file-formats.md` — library, `.odbox` songs, kits, synth presets, settings
+
+`tests/docs_format.test.js` fails when a model key is missing from the pattern spec, when its example is no longer valid, or when a tool or an `updateTrack` property is missing from `MCP_TOOLS.md`.
 
 ### Service worker (`sw.js`)
 
@@ -88,6 +105,7 @@ Test helpers in `tests/helpers/`:
 - `midi_builder.js`, `midi_reader.js` — MIDI test utilities
 - `wav_builder.js` — WAV file builder for tests
 - `worklet_mocks.js` — AudioWorklet mocks
+- `app_state_mock.js`, `loop_candidate_steps.js`, `onset_detector.js` — app state mock, loop and audio onset helpers
 
 ### E2E tests (playwright)
 
@@ -116,6 +134,7 @@ import { bootApp } from './fixtures.js'
 #### E2E helpers
 
 - `e2e/helpers/synth_render.js` — `renderSynthBatch(page, configs, opts)` renders one offline slot per config object in a single OfflineAudioContext
+- `e2e/helpers/ui_session.js` — shared UI session helpers
 - `e2e/fixtures.js` — `bootApp(page)`, `stackClipOnMeasure(page, measure)`
 
 ## Undo policy
@@ -148,7 +167,7 @@ Guarded by `tests/undo_policy.test.js`.
 - **File format**: the JSON files (`assets/data/library.json`, `kits.json`, `synth_presets.json`, `patterns/*.json`, pattern exports, `.odbox` songs, kit exports) use the key names of the orDrumbox Rust app (`ordrumbox-v2-r`, its `README.md` lists them), so both apps share them. The runtime model, IndexedDB and the MCP tool arguments keep the names below. `src/patterns/file_format.js` is the only place that knows both: every read (`libraryFromFile`, `patternFromFile` via `importPatternFromJson`, `kitFromFile`) and write (`Exporter.export`, `libraryToFile`, `kitToFile`) goes through it, and a read leaves a runtime object unchanged. Guarded by `tests/file_format.test.js`. `settings.json` is not shared: it stays this app's own.
 - **Persisted key**: `beatCount`. `beatCount` lives on both the pattern and each track (a track's value is independent). Legacy spellings (`nbBeats`) are no longer mapped on read.
 - **Persisted key**: `retriggerCount`. Legacy spellings (`retriggerNum`) are no longer mapped on read.
-- **Persisted key**: `stepPercent` — the note position percent within its beat, `Math.round(beatStep * 100 / stepsPerBeat)`. Recalculated on import and stripped on export (never in a file), but app-state notes carry it, so it sits in IndexedDB. Legacy spellings (`steppc`) are no longer mapped on read.
+- **Persisted key**: `stepPercent` — the note position percent within its beat, `Math.round(beatStep * 100 / stepsPerBeat)`. Recalculated on import and stripped from pattern exports, but app-state notes carry it, so it sits in IndexedDB and in `.odbox` songs, which are written in full. Legacy spellings (`steppc`) are no longer mapped on read.
 - **Persisted key**: `sampleId`. It points at the sample in `soundRegistry.sounds` (synth presets keep their own `synthSoundKey`), and it is the only key that links a track to its sound. Legacy spellings (`soundId`) are no longer mapped on read.
 - **Persisted key**: `startMeasure` / `measureCount` (clip) and `loopMeasureCount` (song). Legacy spellings (`startBar` / `bars` / `loopBars`) are no longer mapped on read.
 - **Persisted key**: `colorScheme` (1–3) — stored in IndexedDB with the other settings, with one external-writer exception: `assets/data/settings.json` overrides it for the boot following an MCP `setColorScheme` write (there is no live browser channel). The shipped file does **not** carry the key, and `#applyFileColorScheme()` applies the file value only when it differs from the last file value applied (`colorSchemeFromFile`), so an MCP write wins once, then the in-app choice stands again. The `c` key cycles 1→2→3 (`cycleColorScheme()` in `src/keyboard_shortcuts.js` — emits `COLOR_SCHEME_CHANGE`, applied by `main.js` and persisted via `saveSettings()`); plain shortcuts ignore Ctrl/Cmd/Alt so Ctrl+C stays copy. `COLOR_SCHEME_COUNT` / `normalizeColorScheme()` are in `src/core/constants.js` (anything but 1/2/3 falls back to 1); `applyColorScheme()` in `src/ui/theme.js` tags `<html data-scheme>` and drops the token cache — called only from `main.js` (`primeColorScheme()` + the `COLOR_SCHEME_CHANGE` subscriber), since bootstrap/loader layers must not import `ui/`. Schemes 2 and 3 are `:root[data-scheme]` overrides in `src/ui/styles.css` that re-tint the shell only (toys + semantic signals stay shared).
@@ -193,6 +212,7 @@ In these specific paths **only**:
 src/
   audio/           — Web Audio API engine, voices, worklets, export,
                     fx_values.js (waveform/filter/delay parameter values)
+  bootstrap/       — startup sequence, services, panels, global listeners
   cache/           — IndexedDB caching
   core/            — constants, IDB wrapper, logger, timer worker, and the pure
                     domain modules: numbers.js (clamp/toFiniteNumber), notes.js
@@ -202,14 +222,15 @@ src/
                     object; range draws stay inline)
   loader/          — asset/resource loading
   logic/           — sequencer, LFO, history, commands, generators, MIDI, services
-  model/           — data models (flat_note, instrument, track/pattern schema)
-  patterns/        — pattern engine, flat notes, defaults, variation
+  model/           — data models (flat_note, instrument, track/pattern/song schema)
+  patterns/        — pattern engine, flat notes, defaults, variation,
+                    file format (file <-> runtime names), exporter, fixer
   state/           — app state, service loader (DI container), sound registry
   ui/              — all UI panels and components
 
 e2e/               — Playwright end-to-end specs
   fixtures.js      — bootApp() helper
-  helpers/         — synth_render.js (batched OfflineAudioContext)
+  helpers/         — synth_render.js (batched OfflineAudioContext), ui_session.js
   *.spec.js        — test files
 
 tests/             — Vitest unit tests
@@ -218,5 +239,7 @@ tests/             — Vitest unit tests
   *.test.js        — test files
 
 assets/            — data/, images/, kits/
+docs/              — file format specifications
+scripts/           — service worker build, GM mapping dump, WAV processing
 tools/             — live-vs-export.html (manual browser tool)
 ```

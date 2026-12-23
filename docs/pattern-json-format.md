@@ -1,315 +1,238 @@
 # Pattern JSON Format
 
-Complete specification of the orDrumbox v2 pattern format.
+The format of a pattern **file**: `assets/data/patterns/*.json`, pattern exports, and the entries of the `patterns` array in `library.json` and `.odbox` songs. The other files are described in [file-formats.md](file-formats.md).
 
-Source of truth files:
+## File names and runtime names
 
-- `src/model/pattern_schema.js` — `PATTERN_DEFAULTS`
-- `src/core/tracks.js` — `getTracksArray()` (tracks normalization)
-- `src/model/track_schema.js` — `TRACK_DEFAULTS`, `TRACK_VALUE_RANGES`
-- `src/core/note_schema.js` — `NOTE_DEFAULTS`, `NOTE_KEY_ORDER`, `NOTE_RECALCULATED`
-- `src/patterns/exporter.js` — serialization / compaction
-- `src/patterns/fixer.js` — deserialization / normalization
-- `src/logic/commands/pattern_import.js` — `validatePatternJson()`, `importPatternFromJson()`
+Files use the key names of the orDrumbox Rust app, so both apps share them. The running app, IndexedDB and the MCP tool arguments use other names for some keys. `src/patterns/file_format.js` converts between the two and is the only place that knows both.
+
+In the tables below, **File key** is what a file contains and **Runtime key** is the name in the app and in the MCP tools ("same" when they are identical). A file written with runtime names is still read correctly; the exporter always writes file names.
+
+Source of truth:
+
+- `src/patterns/file_format.js`: file ↔ runtime names
+- `src/model/pattern_schema.js`: `PATTERN_DEFAULTS`
+- `src/model/track_schema.js`: `TRACK_DEFAULTS`, `TRACK_VALUE_RANGES`
+- `src/core/note_schema.js`: `NOTE_DEFAULTS`, `NOTE_KEY_ORDER`, `NOTE_RECALCULATED`
+- `src/patterns/exporter.js`: serialization and compaction
+- `src/patterns/fixer.js`, `src/logic/commands/pattern_import.js`: validation and import
+
+Every property is optional: a missing one takes its default, and the exporter omits values that are at their default. Unknown track and note keys are kept, so a file written by the Rust app does not lose its extra data.
 
 ---
 
-## Top-level pattern object
+## Pattern object
 
-| Property      | Type       | Default                       | Description                                                   |
-| ------------- | ---------- | ----------------------------- | ------------------------------------------------------------- |
-| `application` | `string`   | `"online-ordrumbox"`          | Application identifier. Stamped on export, not user-settable. |
-| `url`         | `string`   | `"https://www.ordrumbox.com"` | Application URL. Stamped on export, not user-settable.        |
-| `name`        | `string`   | `""`                          | Pattern name (what the dropdowns and MCP tools address).      |
-| `id`          | `string`   | `""`                          | Stable id assigned once at creation (arrangements reference it). Always written when set. |
-| `beatCount`   | `integer`  | `4`                           | Beats per pattern (not per track). Range: 1–16.               |
-| `bpm`         | `number`   | `120`                         | Tempo in beats per minute.                                    |
-| `description` | `string`   | `""`                          | Free-text description.                                        |
-| `tags`        | `string[]` | `[]`                          | Arbitrary tags for categorization.                            |
-| `tracks`      | `Track[]`  | `[]`                          | Array of track objects.                                       |
+| File key        | Runtime key         | Type       | Default | Description                                                          |
+| --------------- | ------------------- | ---------- | ------- | -------------------------------------------------------------------- |
+| `id`            | same                | `string`   | `""`    | Stable id, assigned once. Songs refer to it. Always written when set |
+| `name`          | same                | `string`   | `""`    | Pattern name                                                         |
+| `beatCount`     | same                | `integer`  | `4`     | Beats in the pattern (1–16)                                          |
+| `bpm`           | same                | `number`   | `120`   | Tempo                                                                |
+| `description`   | same                | `string`   | `""`    | Free text                                                            |
+| `tags`          | same                | `string[]` | `[]`    | Free tags. A runtime `{ style, type }` map is written as a list      |
+| `tracks`        | same                | `Track[]`  | `[]`    | Tracks. An object with numeric keys is accepted too                  |
+| `autoGenre`     | `_autoGenGenre`     | `string`   | —       | State of the auto generator                                          |
+| `autoScale`     | `_autoGenScale`     | `string`   | —       | State of the auto generator                                          |
+| `autoKeyOffset` | `_autoGenKeyOffset` | `number`   | —       | State of the auto generator                                          |
 
-### Implicit rules
-
-- Any missing property is filled from `PATTERN_DEFAULTS` on import.
-- `application` and `url` are stamped by the exporter; they are **not** stripped on import — they pass through as-is if present.
-- `tracks` is always normalized to an array by `getTracksArray()` (src/core/tracks.js). An object with numeric keys (`{ "0": {...}, "1": {...} }`) is accepted.
+`application`, `url` and `_revision` are never written to a pattern file.
 
 ---
 
 ## Track object
 
-| Property             | Type              | Default         | Range                                                | Description                                                                             |
-| -------------------- | ----------------- | --------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `name`               | `string`          | `""`            | —                                                    | Display name (e.g. `"KICK"`, `"SNARE"`).                                                |
-| `sampleId`           | `string`          | `"NOT_DEFINED"` | —                                                    | URL or key of the assigned sample. `"NOT_DEFINED"` = no sound.                          |
-| `useAutoAssignSound` | `boolean`         | `true`          | —                                                    | Auto-assign sound by track name on load. Forced to `false` if `useSoftSynth` is `true`. |
-| `beatCount`          | `integer`         | `4`             | 1–16                                                 | Beats in this track. Independent of the pattern-level `beatCount`.                      |
-| `stepsPerBeat`       | `integer`         | `4`             | 1–8                                                  | Subdivision per beat. Total steps = `beatCount × stepsPerBeat`.                         |
-| `loopAtStep`         | `integer \| null` | `null`          | 0–1024                                               | Loop point in steps. `null` = no loop (full track).                                     |
-| `swingResolution`    | `integer`         | `1`             | 1–8                                                  | Swing grid resolution.                                                                  |
-| `swingAmount`        | `number`          | `0`             | 0–1                                                  | Swing intensity.                                                                        |
-| `velocity`           | `number`          | `1`             | 0–1                                                  | Track velocity multiplier.                                                              |
-| `velocityLfo`        | `Lfo \| null`     | `null`          | —                                                    | LFO modulating velocity. `null` = disabled.                                             |
-| `pitch`              | `integer`         | `0`             | -24–24                                               | Track pitch offset in semitones.                                                        |
-| `pitchLfo`           | `Lfo \| null`     | `null`          | —                                                    | LFO modulating pitch. `null` = disabled.                                                |
-| `pan`                | `number`          | `0`             | -1–1                                                 | Stereo pan. `-1`=left, `0`=center, `1`=right.                                           |
-| `panLfo`             | `Lfo \| null`     | `null`          | —                                                    | LFO modulating pan. `null` = disabled.                                                  |
-| `solo`               | `boolean`         | `false`         | —                                                    | Solo mode.                                                                              |
-| `mute`               | `boolean`         | `false`         | —                                                    | Mute mode.                                                                              |
-| `auto`               | `boolean`         | `false`         | —                                                    | Auto mode.                                                                              |
-| `useSoftSynth`       | `boolean`         | `false`         | —                                                    | Use built-in synth instead of sample playback.                                          |
-| `mono`               | `boolean`         | `false`         | —                                                    | Mono mode (monophonic).                                                                 |
-| `variation`          | `integer`         | `0`             | 0–100                                                | Track variation amount (budget-based randomization).                                    |
-| `variation2`         | `integer`         | `0`             | 0–100                                                | Track variation 2 amount.                                                               |
-| `filterType`         | `string`          | `"allpass"`     | `"lowpass"`, `"highpass"`, `"bandpass"`, `"notch"`, `"allpass"` | Filter type. `"allpass"` = no filtering. The track editor exposes only lowpass/highpass/bandpass; `notch` is accepted on a track (file/MCP). `peaking`/`lowshelf`/`highshelf` are synth-only and fall back to `lowpass`. |
-| `filterFreq`         | `number`          | `20`            | 20–20000                                             | Filter cutoff frequency in Hz.                                                          |
-| `filterQ`            | `number`          | `0.707`         | 0.707–18.707                                         | Filter resonance (Q factor). The synth editor uses its own 0.1–24 knob range.           |
-| `filterFreqLfo`      | `Lfo \| null`     | `null`          | —                                                    | LFO modulating filter frequency. `null` = disabled.                                     |
-| `filterQLfo`         | `Lfo \| null`     | `null`          | —                                                    | LFO modulating filter Q. `null` = disabled.                                             |
-| `reverbType`         | `string`          | `"none"`        | —                                                    | Reverb algorithm. `"none"` = disabled.                                                  |
-| `reverbAmount`       | `number`          | `0`             | 0–1                                                  | Reverb wet/dry mix.                                                                     |
-| `delayType`          | `string`          | `"tape"`        | —                                                    | Delay algorithm.                                                                        |
-| `delayTime`          | `number`          | `1`             | 0–4                                                  | Delay time multiplier (relative to beat).                                               |
-| `delayDepth`         | `number`          | `0`             | 0–1                                                  | Delay wet/dry mix.                                                                      |
-| `fxSelected`         | `string`          | `"reverb"`      | `"reverb"`, `"delay"`                                | Currently selected FX slot in the UI.                                                   |
-| `saturationType`     | `string`          | `"soft"`        | —                                                    | Saturation algorithm.                                                                   |
-| `saturationAmount`   | `number`          | `0`             | 0–1                                                  | Saturation drive.                                                                       |
-| `sat`                | `boolean`         | `true`          | —                                                    | Saturation enabled.                                                                     |
-| `reverbOn`           | `boolean`         | `true`          | —                                                    | Reverb enabled.                                                                         |
-| `delayOn`            | `boolean`         | `true`          | —                                                    | Delay enabled.                                                                          |
-| `synthSoundKey`      | `string \| null`  | `null`          | —                                                    | Synth preset key (for soft synth).                                                      |
-| `notes`              | `Note[]`          | `[]`            | —                                                    | Note array. Objects or compact arrays.                                                  |
+This table is also the reference for track values: the ranges are `TRACK_VALUE_RANGES`, applied by `updateTrack()` in the app and by the MCP tools. Importing a file does not clamp.
 
-### Additional generator/probability properties
+| File key          | Runtime key          | Type              | Default         | Range / values                                        | Description                                                                    |
+| ----------------- | -------------------- | ----------------- | --------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `name`            | same                 | `string`          | `""`            | —                                                     | Instrument name (`"KICK"`, `"SNARE"`…)                                         |
+| `samplePath`      | `sampleId`           | `string`          | `"NOT_DEFINED"` | —                                                     | Assigned sample                                                                |
+| `autoAssign`      | `useAutoAssignSound` | `boolean`         | `true`          | —                                                     | Pick the sample from the track name. Forced to `false` when `useSynth` is true |
+| `beatCount`       | same                 | `integer`         | `4`             | 1–16                                                  | Beats in this track, independent of the pattern                                |
+| `stepsPerBeat`    | same                 | `integer`         | `4`             | 1–8                                                   | Steps in a beat                                                                |
+| `loopLength`      | `loopAtStep`         | `integer \| null` | `null`          | 0–1024                                                | Loop point in steps. Missing = the whole track (`beatCount × stepsPerBeat`)    |
+| `swingResolution` | same                 | `integer`         | `1`             | 1–8                                                   | Swing grid resolution                                                          |
+| `swingAmount`     | same                 | `number`          | `0`             | 0–1                                                   | Swing intensity                                                                |
+| `volume`          | `velocity`           | `number`          | `1`             | 0–1                                                   | Track volume                                                                   |
+| `volumeLfo`       | `velocityLfo`        | `Lfo \| null`     | `null`          | —                                                     | LFO on the volume                                                              |
+| `transpose`       | `pitch`              | `integer`         | `0`             | -24–24                                                | Track pitch offset in semitones                                                |
+| `transposeLfo`    | `pitchLfo`           | `Lfo \| null`     | `null`          | —                                                     | LFO on the pitch                                                               |
+| `pan`             | same                 | `number`          | `0`             | -1–1                                                  | Stereo pan. When missing, taken from the drum type of the track name           |
+| `panLfo`          | same                 | `Lfo \| null`     | `null`          | —                                                     | LFO on the pan                                                                 |
+| `solo`            | same                 | `boolean`         | `false`         | —                                                     | Solo                                                                           |
+| `mute`            | same                 | `boolean`         | `false`         | —                                                     | Mute                                                                           |
+| `mono`            | same                 | `boolean`         | `false`         | —                                                     | A new note cuts the previous one                                               |
+| `useSynth`        | `useSoftSynth`       | `boolean`         | `false`         | —                                                     | Play a synth preset instead of a sample                                        |
+| `synthPreset`     | `synthSoundKey`      | `string \| null`  | `null`          | —                                                     | Preset key (e.g. `"BASS_ANALOG"`)                                              |
+| `filterType`      | same                 | `string`          | `"allpass"`     | `lowpass`, `highpass`, `bandpass`, `notch`, `allpass` | `allpass` = no filtering. The track editor does not offer `notch`              |
+| `filterCutoff`    | `filterFreq`         | `number`          | `20`            | 20–20000                                              | Cutoff frequency in Hz                                                         |
+| `filterCutoffLfo` | `filterFreqLfo`      | `Lfo \| null`     | `null`          | —                                                     | LFO on the cutoff                                                              |
+| `filterQ`         | same                 | `number`          | `0.707`         | 0.707–18.707                                          | Resonance                                                                      |
+| `filterQLfo`      | same                 | `Lfo \| null`     | `null`          | —                                                     | LFO on the resonance                                                           |
+| `reverbType`      | same                 | `string`          | `"none"`        | `none`, `room`, `hall`, `plate`, `spring`, `gated`    | Reverb type                                                                    |
+| `reverbMix`       | `reverbAmount`       | `number`          | `0`             | 0–1                                                   | Reverb mix                                                                     |
+| `reverbOn`        | same                 | `boolean`         | `true`          | —                                                     | Reverb enabled                                                                 |
+| `delayType`       | same                 | `string`          | `"tape"`        | `none`, `slap`, `tape`, `pingpong`                    | Delay type                                                                     |
+| `delayBeats`      | `delayTime`          | `number`          | `1`             | 0–4                                                   | Delay time in beats                                                            |
+| `delayMix`        | `delayDepth`         | `number`          | `0`             | 0–1                                                   | Delay mix                                                                      |
+| `delayOn`         | same                 | `boolean`         | `true`          | —                                                     | Delay enabled                                                                  |
+| `saturationType`  | same                 | `string`          | `"soft"`        | `soft`, `hard`, `tape`                                | Saturation type                                                                |
+| `saturationMix`   | `saturationAmount`   | `number`          | `0`             | 0–1                                                   | Saturation drive                                                               |
+| `saturationOn`    | `sat`                | `boolean`         | `true`          | —                                                     | Saturation enabled                                                             |
+| `hitVariation`    | `variation`          | `number`          | `0`             | 0–100                                                 | Variation of position, velocity and pitch                                      |
+| `noteVariation`   | `variation2`         | `number`          | `0`             | 0–100                                                 | Variation of the per-note properties                                           |
+| `probability`     | same                 | `number`          | `1`             | 0–1                                                   | Base probability of every note                                                 |
+| `noteKeys`        | same                 | `string[]`        | —               | —                                                     | Header of the compact note format                                              |
+| `notes`           | same                 | `Note[]`          | `[]`            | —                                                     | Notes, as compact arrays or as objects                                         |
 
-These are present on tracks when the auto-generation system is used:
+The runtime key `fxSelected` (the FX slot shown in the UI) is never written to a file.
 
-| Property           | Type      | Default | Range | Description                             |
-| ------------------ | --------- | ------- | ----- | --------------------------------------- |
-| `probability`      | `number`  | `1`     | —     | Track-level probability.                |
-| `prob_pitch`       | `integer` | `50`    | 0–100 | Pitch variation probability.            |
-| `prob_velocity`    | `integer` | `50`    | 0–100 | Velocity variation probability.         |
-| `prob_silence`     | `integer` | `50`    | 0–100 | Silence insertion probability.          |
-| `prob_fill`        | `integer` | `50`    | 0–100 | Fill probability.                       |
-| `prob_ghost`       | `integer` | `50`    | 0–100 | Ghost note probability.                 |
-| `prob_retrig`      | `integer` | `50`    | 0–100 | Retrigger probability.                  |
-| `prob_euclid`      | `integer` | `50`    | 0–100 | Euclidean fill probability.             |
-| `prob_note`        | `integer` | `50`    | 0–100 | Note variation probability.             |
-| `prob_arp`         | `integer` | `50`    | 0–100 | Arpeggio probability.                   |
-| `pitch_range`      | `integer` | `12`    | 1–24  | Pitch range for random generation.      |
-| `pitch_scale_lock` | `boolean` | `false` | —     | Lock pitch to scale.                    |
-| `auto_variant`     | `string`  | `""`    | —     | Auto-variant mode key.                  |
-| `auto_density`     | `number`  | `-1`    | -1–1  | Auto-density. `-1` = use track default. |
+### Auto-generation properties
 
-### Implicit rules
-
-- **Compact format**: tracks are serialized with only non-default values. Missing properties are restored from `TRACK_DEFAULTS` on import.
-- If `useSoftSynth` is `true`, `useAutoAssignSound` is forced to `false`.
-- `pan` is only derived when the file omits it: `fixTrackPanning(track)` fills a **missing** `pan` from the track's drum type (never from the track's position in the array). A `pan` the file carries is kept as-is.
-- Values are rounded to 2 decimals on export for: `velocity`, `pan`, `reverbAmount`, `delayDepth`, `delayTime`, `saturationAmount`, `swingAmount`, `filterFreq`, `filterQ`.
+| File key                    | Runtime key        | Type      | Default | Range / values                                   | Description                                      |
+| --------------------------- | ------------------ | --------- | ------- | ------------------------------------------------ | ------------------------------------------------ |
+| `autoMode`                  | `auto`             | `boolean` | `false` | —                                                | Regenerate the track at each loop                |
+| `autoPitchChance`           | `prob_pitch`       | `number`  | `50`    | 0–100                                            | Chance that the pitch is randomized              |
+| `autoVelocityChance`        | `prob_velocity`    | `number`  | `50`    | 0–100                                            | Chance that the velocity is randomized           |
+| `autoSilenceChance`         | `prob_silence`     | `number`  | `50`    | 0–100                                            | Chance of a rest                                 |
+| `autoFillChance`            | `prob_fill`        | `number`  | `50`    | 0–100                                            | Chance of a fill                                 |
+| `autoGhostChance`           | `prob_ghost`       | `number`  | `50`    | 0–100                                            | Chance of a ghost note                           |
+| `autoRetriggerChance`       | `prob_retrig`      | `number`  | `50`    | 0–100                                            | Chance of retriggers                             |
+| `autoEuclideanChance`       | `prob_euclid`      | `number`  | `50`    | 0–100                                            | Chance of a euclidean variant                    |
+| `autoArpChance`             | `prob_arp`         | `number`  | `50`    | 0–100                                            | Chance of an arpeggio                            |
+| `autoNoteProbabilityChance` | `prob_note`        | `number`  | `50`    | 0–100                                            | Chance that the note probability is randomized   |
+| `autoNoteProbabilityRange`  | `prob_note_depth`  | `number`  | `100`   | 0–100                                            | How far that draw goes (100 reaches down to 0.2) |
+| `pitchRange`                | `pitch_range`      | `integer` | `12`    | 1–24                                             | Span of the pitch randomization, in semitones    |
+| `pitchScaleLock`            | `pitch_scale_lock` | `boolean` | `false` | —                                                | Keep randomized pitches in the scale             |
+| `autoVariant`               | `auto_variant`     | `string`  | `""`    | `""`, `basic`, `fill`, `roll`, `sparse`, `dense` | Variation applied at each loop                   |
+| `autoDensity`               | `auto_density`     | `number`  | `-1`    | -1–1                                             | Density offset per loop, -1 = automatic          |
+| `autoHitVariation`          | `auto_variation`   | `number`  | —       | —                                                | Written by the generator                         |
+| `autoNoteVariation`         | `auto_variation2`  | `number`  | —       | —                                                | Written by the generator                         |
 
 ---
 
 ## LFO object
 
-Used by `velocityLfo`, `pitchLfo`, `panLfo`, `filterFreqLfo`, `filterQLfo` (track LFOs).
+Used by `volumeLfo`, `transposeLfo`, `panLfo`, `filterCutoffLfo` and `filterQLfo`. `null` disables the LFO.
 
-| Property | Type     | Default  | Description                                                                 |
-| -------- | -------- | -------- | --------------------------------------------------------------------------- |
-| `type`   | `string` | `"sine"` | Waveform: `"sine"`, `"triangle"`, `"sawtooth"`, `"square"`, `"random"`.     |
-| `freq`   | `number` | `1`      | Cycles per **4 beats** (`freq` is capped at 2; one cycle always spans 4 beats). |
-| `min`    | `number` | *from target* | Modulation minimum (target property range).                              |
-| `max`    | `number` | *from target* | Modulation maximum (target property range).                              |
-| `phase`  | `number` | `0`      | Phase offset in cycles (0–1).                                               |
-
-When `null`, the LFO is disabled.
+| Key     | Type     | Default      | Description                                        |
+| ------- | -------- | ------------ | -------------------------------------------------- |
+| `type`  | `string` | `"sine"`     | `sine`, `triangle`, `sawtooth`, `square`, `random` |
+| `freq`  | `number` | `1`          | Cycles per 4 beats, capped at 2                    |
+| `min`   | `number` | target's min | Lowest value of the sweep                          |
+| `max`   | `number` | target's max | Highest value of the sweep                         |
+| `phase` | `number` | `0`          | Phase offset in cycles (0–1)                       |
 
 ---
 
 ## Note object
 
-| Property                | Type               | Default | Description                                                            |
-| ----------------------- | ------------------ | ------- | ---------------------------------------------------------------------- |
-| `velocity`              | `number`           | `0.8`   | Playback volume (0–1).                                                 |
-| `beat`                  | `integer`          | `0`     | Beat index within the track (0-based).                                 |
-| `beatStep`              | `integer`          | `0`     | Step index **within the beat** (0-based, 0 to `stepsPerBeat - 1`).      |
-| `pitch`                 | `integer`          | `0`     | Pitch offset in semitones.                                             |
-| `pan`                   | `number`           | `0`     | Stereo pan (-1=left, 0=center, 1=right).                               |
-| `every`                 | `integer`          | `1`     | Fire once every N **pattern passes**: `(loop + pos) % every === 0`. Not "every N steps". |
-| `pos`                   | `integer`          | `0`     | Phase offset inside the `every` cycle (0–15), not sub-step micro-timing. |
-| `prob`                  | `number`           | `1`     | Trigger probability (0–1). 1 = certain.                                |
-| `rate`                  | `integer`          | `1`     | Retrigger/arp spacing code: 1–7 → `rate/8` of a step, 8–16 → `rate - 7` steps (8 = 1 step). |
-| `retriggerCount`        | `integer`          | `1`     | Number of hits: the initial trigger plus its repeats (1 = the note alone). With `arp`, it is the number of arp notes. |
-| `arp`                   | `string \| number[] \| object \| null` | `null` | Arpeggio: interval array (`[0, 4, 7]`), numeric string `"0,4,7"`, mode keyword (`"up"`, `"down"`, `"updown"`, `"random"` — default major-scale set), or `{intervals: number[], mode?: "up"\|"down"\|"updown"\|"random"}`. `null` = disabled. |
-| `arpTriggerProbability` | `number`           | `1`     | Probability (0–1) that each arp note **and each plain retrigger repeat** is played. |
-| `euclideanFill`         | `integer`          | `0`     | Euclidean pulses over the span to the next note (0–16). 0 = disabled.  |
-| `euclideanRotation`     | `integer`          | `0`     | Euclidean phase rotation in steps (0–15).                              |
-| `_arpScale`             | `string \| null`   | —       | Note-editor arpeggio scale override (editor state, survives the compact format). |
-| `_arpType`              | `string \| null`   | —       | Note-editor arpeggio type override (editor state, survives the compact format). |
+| File key               | Runtime key             | Type                                   | Default | Range | Description                                                                                     |
+| ---------------------- | ----------------------- | -------------------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------- |
+| `velocity`             | same                    | `number`                               | `0.8`   | 0–1   | Note volume                                                                                     |
+| `beat`                 | same                    | `integer`                              | `0`     | ≥ 0   | Beat in the track, 0-based                                                                      |
+| `step`                 | `beatStep`              | `integer`                              | `0`     | ≥ 0   | Step **within the beat**, 0 to `stepsPerBeat - 1`                                               |
+| `pitch`                | same                    | `integer`                              | `0`     | —     | Pitch offset in semitones. Not renamed, unlike the track's                                      |
+| `pan`                  | same                    | `number`                               | `0`     | -1–1  | Stereo pan                                                                                      |
+| `cycle`                | `every`                 | `integer`                              | `1`     | 1–16  | Play once every N **passes of the pattern**: `(pass + cycleOffset) % cycle === 0`               |
+| `probability`          | `prob`                  | `number`                               | `1`     | 0–1   | Probability that the note plays                                                                 |
+| `retriggerRate`        | `rate`                  | `integer`                              | `1`     | 1–16  | Spacing of the hits: 1–7 = `rate/8` step, 8–16 = `rate - 7` steps (8 = 1 step)                  |
+| `retriggerCount`       | same                    | `integer`                              | `1`     | 1–16  | Number of hits, first one included. With `arp`, the number of arpeggio notes                    |
+| `arp`                  | same                    | `string \| number[] \| object \| null` | `null`  | —     | See below                                                                                       |
+| `retriggerProbability` | `arpTriggerProbability` | `number`                               | `1`     | 0–1   | Probability of each arpeggio note, retrigger and euclidean hit. The note itself is not affected |
+| `euclideanPulses`      | `euclideanFill`         | `integer`                              | `0`     | 0–16  | Euclidean pulses up to the next note, 0 = off                                                   |
+| `euclideanRotation`    | same                    | `integer`                              | `0`     | 0–15  | Rotation of the euclidean hits, in steps                                                        |
+| `cycleOffset`          | `pos`                   | `integer`                              | `0`     | 0–15  | Which pass of the `cycle` plays. Not a timing offset                                            |
+| `arpScale`             | `_arpScale`             | `string`                               | —       | —     | Scale chosen in the Note Editor                                                                 |
+| `arpDirection`         | `_arpType`              | `string`                               | —       | —     | Direction chosen in the Note Editor                                                             |
 
-### Properties never serialized
+`arp` takes one of these forms:
 
-| Property      | Description                                                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `stepPercent` | Step percent — recalculated as `Math.round(beatStep * 100 / stepsPerBeat)`. The legacy `steppc` spelling is mapped on read. |
+- an array of semitone intervals: `[0, 4, 7]`
+- the same as text: `"0,4,7"`
+- a direction, played on a default major-scale set: `"up"`, `"down"`, `"updown"`, `"random"`
+- an object: `{ "intervals": [0, 4, 7], "direction": "up" }` (`direction` is `mode` at runtime)
 
-### Implicit rules
+Runtime notes also carry `stepPercent`, computed as `Math.round(beatStep * 100 / stepsPerBeat)`. Pattern files never contain it.
 
-- `normalizeNoteGridPosition()` runs on every note at import time: if `beatStep >= stepsPerBeat`, the overflow is added to `beat` (the step wraps into the next beat) and `stepPercent` is recomputed from the wrapped `beatStep`.
-- Values are rounded to 2 decimals on export for: `velocity`, `pan`, `prob`, `rate`.
+On import, a `step` beyond the end of its beat moves the note into the following beats.
 
 ---
 
-## Compact note format
+## Compact notes
 
-The compact format replaces note objects with arrays to reduce JSON size by ~40%.
-
-### How it works
-
-1. The exporter analyzes all notes in a track and builds `noteKeys` — an ordered list of property names that have non-default values anywhere in the track.
-2. Each note is serialized as an array where index `i` corresponds to `noteKeys[i]`.
-3. Trailing default values are omitted from each note array.
-
-**Example:**
+The exporter writes notes as arrays, which makes files about 40% smaller. `noteKeys` lists the properties used in the track, and position `i` of each note holds the value of `noteKeys[i]`. Default values at the end of a note are left out.
 
 ```json
 {
-    "noteKeys": ["velocity", "beat", "beatStep", "pitch"],
+    "noteKeys": ["velocity", "beat", "step", "pitch"],
     "notes": [[0.4], [0.9, 1], [0.35, 1, 2], [0.35, 2, 2, -3]]
 }
 ```
 
-| Note                      | Decoded values (keys = `["velocity", "beat", "beatStep", "pitch"]`) |
-| ------------------------- | -------------------------------------------------------------------- |
-| `[0.4]`                   | velocity 0.4 — the rest are defaults (trailing defaults are omitted)  |
-| `[0.9, 1]`                | velocity 0.9, beat 1                                                  |
-| `[0.35, 1, 2]`            | velocity 0.35, beat 1, beatStep 2                                     |
-| `[0.35, 2, 2, -3]`        | velocity 0.35, beat 2, beatStep 2, pitch -3                           |
+| Note               | Meaning                                      |
+| ------------------ | -------------------------------------------- |
+| `[0.4]`            | velocity 0.4, everything else at its default |
+| `[0.9, 1]`         | velocity 0.9, beat 1                         |
+| `[0.35, 1, 2]`     | velocity 0.35, beat 1, step 2                |
+| `[0.35, 2, 2, -3]` | velocity 0.35, beat 2, step 2, pitch -3      |
 
-### Compact vs legacy detection
+A note with only default values is an empty array, so a track may contain `"notes": [[]]`.
 
-A track is in compact format if:
-
-- `track.noteKeys` is an array, AND
-- `track.notes` is non-empty, AND
-- `track.notes[0]` is an array (not an object), AND
-- `areValidNoteKeys(track.noteKeys)` passes: distinct keys, all known, in `NOTE_KEY_ORDER` order.
-
-If a track uses arrays but its `noteKeys` header fails that check, the import **refuses the track** (reports an error and skips it) instead of decoding positionally by guesswork.
-
-On import, compact notes are expanded to objects and `noteKeys` is deleted.
+`noteKeys` must not repeat a key, and known keys must follow the order of the note table above. Unknown keys are allowed. If the header breaks these rules, the import reports an error and drops the notes of that track.
 
 ---
 
-## Minimal valid pattern
+## Examples
+
+The smallest valid pattern is `{}`.
+
+A fuller one, mixing object and compact notes:
 
 ```json
 {
-    "tracks": []
-}
-```
-
-All properties are optional. Missing values are filled from defaults.
-
----
-
-## Maximal example
-
-```json
-{
-    "application": "online-ordrumbox",
-    "url": "https://www.ordrumbox.com",
-    "beatCount": 4,
+    "id": "demo-beat",
+    "name": "Demo Beat",
     "bpm": 128,
     "description": "A test pattern",
     "tags": ["test", "demo"],
     "tracks": [
         {
             "name": "KICK",
-            "sampleId": "samples/kick.wav",
-            "useAutoAssignSound": false,
-            "beatCount": 4,
-            "stepsPerBeat": 4,
-            "velocity": 0.9,
-            "pitch": -2,
+            "samplePath": "matt/KICK.wav",
+            "autoAssign": false,
+            "volume": 0.9,
+            "transpose": -2,
             "pan": -0.3,
             "filterType": "lowpass",
-            "filterFreq": 800,
+            "filterCutoff": 800,
             "filterQ": 1.2,
-            "reverbAmount": 0.3,
-            "delayDepth": 0.15,
-            "delayTime": 0.5,
-            "saturationAmount": 0.4,
-            "velocityLfo": {
-                "type": "sine",
-                "freq": 2,
-                "min": 0.3,
-                "max": 1,
-                "phase": 0
-            },
+            "saturationMix": 0.4,
+            "volumeLfo": { "type": "sine", "freq": 2, "min": 0.3, "max": 1, "phase": 0 },
             "notes": [
-                {
-                    "velocity": 1,
-                    "beat": 0,
-                    "beatStep": 0,
-                    "pitch": 0
-                },
-                {
-                    "velocity": 0.7,
-                    "beat": 0,
-                    "beatStep": 2,
-                    "pitch": 0,
-                    "prob": 0.5
-                },
-                {
-                    "velocity": 0.85,
-                    "beat": 1,
-                    "beatStep": 0,
-                    "pitch": -3,
-                    "rate": 4,
-                    "arp": [0, 7, 12]
-                }
+                { "velocity": 1 },
+                { "velocity": 0.7, "step": 2, "probability": 0.5 },
+                { "velocity": 0.85, "beat": 1, "pitch": -3, "retriggerCount": 3, "retriggerRate": 4, "arp": [0, 7, 12] }
             ]
         },
         {
             "name": "SNARE",
-            "sampleId": "samples/snare.wav",
-            "useAutoAssignSound": false,
-            "beatCount": 4,
-            "stepsPerBeat": 4,
+            "noteKeys": ["velocity", "beat", "step", "cycle", "retriggerCount", "cycleOffset"],
             "notes": [
-                {
-                    "velocity": 0.9,
-                    "beat": 0,
-                    "beatStep": 4
-                },
-                {
-                    "velocity": 0.6,
-                    "beat": 0,
-                    "beatStep": 12,
-                    "retriggerCount": 3
-                }
+                [0.9, 1],
+                [0.6, 3, 2, 4, 3, 1]
             ]
         },
         {
-            "name": "SYNTH",
-            "useSoftSynth": true,
-            "synthSoundKey": "saw_pad",
-            "beatCount": 4,
+            "name": "BASS",
+            "autoAssign": false,
+            "useSynth": true,
+            "synthPreset": "BASS_ANALOG",
             "stepsPerBeat": 8,
-            "pitchLfo": {
-                "type": "triangle",
-                "freq": 4,
-                "min": -5,
-                "max": 5,
-                "phase": 0
-            },
-            "noteKeys": ["velocity", "beat", "beatStep", "pitch"],
-            "notes": [
-                [0.6, 0, 0, 0],
-                [0.6, 0, 4, 7],
-                [0.6, 1, 0, 12]
-            ]
+            "loopLength": 16,
+            "noteKeys": ["beat", "step", "pitch"],
+            "notes": [[], [0, 4, 7], [1, 0, 12]]
         }
     ]
 }
@@ -317,65 +240,26 @@ All properties are optional. Missing values are filled from defaults.
 
 ---
 
-## Validation limits
+## Import
 
-Enforced by `validatePatternJson()` on import:
+`validatePatternJson()` rejects a file when:
 
-| Check                                                         | Limit    |
-| ------------------------------------------------------------- | -------- |
-| Top-level must be a non-null object                           | —        |
-| `tracks` must be an object (array or keyed object) if present | —        |
-| Track count                                                   | ≤ 64     |
-| Total note count across all tracks                            | ≤ 10,000 |
-| Each track entry must be a non-null object                    | —        |
+- the top level is not an object
+- `tracks` is present but is not an array or an object
+- a track is not an object
+- there are more than 64 tracks, or more than 10,000 notes in total
 
----
+`importPatternFromJson()` then:
 
-## Value clamping ranges
+1. Converts file names to runtime names (`patternFromFile()`).
+2. Copies the pattern, its tracks and its notes, expanding compact notes.
+3. Runs `fixPattern()`, which makes sure the pattern has an `id`, fills a missing `pan` and every other missing default, forces `useAutoAssignSound` to `false` on synth tracks, and moves notes whose step overflows their beat.
 
-Applied by `updateTrack()` and MCP tools. Out-of-range values are clamped:
+## Export
 
-| Property           | Min | Max   |
-| ------------------ | --- | ----- |
-| `velocity`         | 0   | 1     |
-| `pan`              | -1  | 1     |
-| `pitch`            | -24 | 24    |
-| `beatCount`        | 1   | 16    |
-| `stepsPerBeat`     | 1   | 8     |
-| `loopAtStep`       | 0   | 1024  |
-| `swingResolution`  | 1   | 8     |
-| `swingAmount`      | 0   | 1     |
-| `filterFreq`       | 20  | 20000 |
-| `filterQ`          | 0.707 | 18.707 |
-| `reverbAmount`     | 0   | 1     |
-| `delayTime`        | 0   | 4     |
-| `delayDepth`       | 0   | 1     |
-| `saturationAmount` | 0   | 1     |
-| `variation`        | 0   | 100   |
-| `variation2`       | 0   | 100   |
-| `prob_*`           | 0   | 100   |
-| `pitch_range`      | 1   | 24    |
-| `auto_density`     | -1  | 1     |
+`Exporter.export()`:
 
----
-
-## Import flow
-
-1. `JSON.parse(text)` — the raw string is parsed (caller's responsibility; must be wrapped in try/catch).
-2. `validatePatternJson(data)` (`src/logic/commands/pattern_import.js`) — structural validation: non-null object, `tracks` shape, ≤ 64 tracks, ≤ 10,000 notes in total.
-3. `importPatternFromJson(data, addPattern, addTrack, addNote)` — copies the pattern/tracks/notes into a fresh pattern — a track whose compact notes carry an unreadable `noteKeys` header is reported and skipped — then calls `fixPattern()` on the result.
-4. `fixPattern()` (`src/patterns/fixer.js`) — stamps `application`/`url` if missing, ensures a stable pattern `id`, then calls `fixTrackDefaults()` on every track.
-5. `fixTrackDefaults()`:
-    - Expands compact note arrays to objects.
-    - Fills a **missing** `pan` from the track's drum type (a `pan` the file carries is kept).
-    - Applies `TRACK_DEFAULTS` for missing properties.
-    - Forces `useAutoAssignSound = false` if `useSoftSynth` is `true`.
-    - Normalizes every note: `normalizeNoteGridPosition()` (wraps `beatStep` overflow into the next beat, recomputes `stepPercent`), then `normalizeNote()`.
-
-## Export flow
-
-1. `Exporter.export(pattern)` — stamps `application` and `url`.
-2. `cleanPattern()` — strips top-level defaults (and the runtime `_revision` key); keeps `id` even when it looks default, so arrangement references never dangle.
-3. `cleanTrack()` — strips default track properties and the `noteKeys` header (it is re-derived below).
-4. `encodeNotes()` — cleans each note (drops defaults and the recalculated `stepPercent`), detects the used keys via `detectUsedKeys()`, encodes each note as a compact array and attaches `noteKeys` to the track. Notes that are *all* default are kept as empty arrays (`"notes": [[]]`), never dropped.
-5. Values are rounded to 2 decimals for the properties listed above.
+1. Drops the values at their default and the recalculated keys. It keeps `id`, and it keeps a `pan` that differs from the one the track name would give.
+2. Rounds to 2 decimals. Tracks: volume, pan, swing amount, cutoff, Q, and the reverb, delay and saturation values. Notes: velocity, pan, probability and retrigger rate.
+3. Writes the notes in compact form with their `noteKeys`.
+4. Converts runtime names to file names (`patternToFile()`), dropping the runtime-only keys.

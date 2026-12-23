@@ -1,6 +1,6 @@
 {
     "name": "ordrumbox",
-    "version": "1.0.0",
+    "version": "2.0.1",
     "description": "MinFact /online ordrumbox v2.0",
     "main": "electron-main.cjs",
     "private": true,

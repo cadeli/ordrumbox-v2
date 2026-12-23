@@ -4,7 +4,7 @@ const express = require('express')
 const server = express()
 const PORT = 3001
 
-// On utilise un petit serveur interne pour éviter les problèmes de CORS avec les fichiers locaux
+// A small internal server avoids CORS issues with local files
 function startInternalServer() {
     server.use(express.static(path.join(__dirname, 'dist')))
     server.listen(PORT, '127.0.0.1')
@@ -22,7 +22,7 @@ function createWindow() {
     })
 
     win.loadURL(`http://127.0.0.1:${PORT}`)
-    // win.webContents.openDevTools(); // Optionnel pour le debug
+    // win.webContents.openDevTools(); // Optional, for debugging
 }
 
 app.whenReady().then(() => {
