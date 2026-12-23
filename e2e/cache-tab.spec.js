@@ -29,6 +29,7 @@ test.describe('Tools panel — Cache tab', () => {
     })
 
     test('Clear Drumkits empties the kits only, Clear Samples the samples only', async ({ page }) => {
+        page.on('dialog', (dialog) => dialog.accept())
         await page.locator('#tp-cache-clear-drumkits').click()
         await expect(rows(page, 'DK')).toHaveCount(0)
         await expect(rows(page, 'SMP')).not.toHaveCount(0)
@@ -53,7 +54,25 @@ test.describe('Tools panel — Cache tab', () => {
         await expect(page.locator(`.tp-cache-item-key:text-is("${key}")`)).toHaveCount(0)
     })
 
+    test('no button deletes anything when its confirmation is refused', async ({ page }) => {
+        const all = page.locator('#tp-cache-list .tp-cache-item')
+        const count = await all.count()
+        let dialogCount = 0
+        page.on('dialog', (dialog) => {
+            dialogCount++
+            return dialog.dismiss()
+        })
+        for (const id of ['patterns', 'drumkits', 'samples', 'all']) {
+            await page.locator(`#tp-cache-clear-${id}`).click()
+        }
+        expect(dialogCount).toBe(4)
+
+        await page.locator('#tp-cache-refresh').click()
+        await expect(all).toHaveCount(count)
+    })
+
     test('the app boots with its patterns after a Factory Reset', async ({ page }) => {
+        page.on('dialog', (dialog) => dialog.accept())
         await page.locator('#tp-cache-clear-all').click()
         await expect(page.locator('#tp-cache-list')).toContainText('No cached files')
 

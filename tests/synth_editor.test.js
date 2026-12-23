@@ -105,6 +105,28 @@ describe('SynthEditor sub-panel toolbar', () => {
         expect(soundRegistry.generatedSounds.BASS1.masterVolume).toBe(0.8)
     })
 
+    it('an edit starts from the preset value while an LFO moves the knob', async () => {
+        await editor.showPanel()
+        editor.model.draft.lfo = { target: 'filter.freq', wave: 'square', freq: 1, depth: 0.5, sync: 0 }
+        serviceRegistry.audioCtx = { currentTime: 0.1 }
+        const base = editor.model.draft.filter.freq
+        const knob = editor.knobs.find((k) => k.key === 'filter.freq')
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+        await frame()
+        await frame()
+        expect(knob.displayedValue).not.toBe(base)
+
+        knob.el
+            .querySelector('.or-knob')
+            .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+        expect(editor.model.draft.filter.freq).toBe(base + knob.step)
+
+        editor.model.draft.lfo.target = 'NOT'
+        await frame()
+        await frame()
+        expect(knob.displayedValue).toBe(base + knob.step)
+    })
+
     it('sets bypassFilter flag on draft when toggling filter bypass', async () => {
         await editor.showPanel()
 

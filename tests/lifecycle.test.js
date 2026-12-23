@@ -125,7 +125,7 @@ describe('Lifecycle', () => {
             document.body.appendChild(btn)
             const first = vi.fn()
             life.listen(btn, 'click', first)
-            const bus = { on: vi.fn(() => vi.fn()), }
+            const bus = { on: vi.fn(() => vi.fn()) }
             life.sub(bus, 'evt', handler)
 
             life.reset()

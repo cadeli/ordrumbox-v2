@@ -40,6 +40,8 @@ export class BaseControl {
     #extraClass
     #onChange
     #value
+    /** @type {number|null} LFO value on display, null when the real value shows */
+    #modulated
     #defaultValue
     #valSpan
     #gestureTargets
@@ -58,6 +60,7 @@ export class BaseControl {
         this.#extraClass = cfg.extraClass ?? ''
         this.#onChange = cfg.onChange ?? null
         this.#value = cfg.value ?? cfg.min
+        this.#modulated = null
         this.#defaultValue = cfg.defaultValue ?? cfg.value ?? cfg.min
 
         this.el = null // div.ne-row — available after mount() / createElement()
@@ -83,10 +86,10 @@ export class BaseControl {
      * @param {boolean} [triggerCallback=false]
      */
     setValue(val, triggerCallback = false) {
-        if (this.#value === val && !triggerCallback) return
+        if (this.#value === val && this.#modulated === null && !triggerCallback) return
         this.#value = val
-        if (this.#valSpan) this.#valSpan.textContent = this.formatValue(val)
-        this.applyValue(val)
+        this.#modulated = null
+        this.#paint(val)
         if (triggerCallback) this.#onChange?.(val, this.#key)
     }
 
@@ -100,9 +103,43 @@ export class BaseControl {
         this.setValue(val, true)
     }
 
-    /** @returns {number} current value */
+    /** @returns {number} current value, never the LFO one on display */
     getValue() {
         return this.#value
+    }
+
+    /** @returns {number} value on display: the LFO one while it animates the control */
+    get displayedValue() {
+        return this.#modulated ?? this.#value
+    }
+
+    /** @returns {boolean} whether the user is dragging the control */
+    get isAdjusting() {
+        return false
+    }
+
+    /**
+     * Shows an LFO value without touching the real one, which stays the start
+     * point of every edit. Ignored while the user drags the control.
+     * @param {number} val
+     */
+    showModulated(val) {
+        if (this.isAdjusting || this.#modulated === val) return
+        this.#modulated = val
+        this.#paint(val)
+    }
+
+    /** Puts the real value back on display once the LFO lets go. */
+    clearModulated() {
+        if (this.#modulated === null) return
+        this.#modulated = null
+        this.#paint(this.#value)
+    }
+
+    /** @param {number} val */
+    #paint(val) {
+        if (this.#valSpan) this.#valSpan.textContent = this.formatValue(val)
+        this.applyValue(val)
     }
 
     /**
@@ -156,7 +193,7 @@ export class BaseControl {
     /** Opens prompt for entering raw numeric value */
     promptDirectInput() {
         const val = promptNumericInput(this.#label, this.#min, this.#max, this.#value, this.#unit, (num) =>
-            this.sanitizePromptInput(num)
+            this.sanitizePromptInput(num),
         )
         if (val !== null) this.setValue(val, true)
     }

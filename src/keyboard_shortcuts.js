@@ -1,17 +1,15 @@
 import { appState } from './state/app_state.js'
-import { getAutoAssignService, getAutoGeneratorService } from './state/service_loader.js'
 import { soundRegistry } from './state/sound_registry.js'
 import { playbackEvents, emitStructureChanged, emitTrackChanged } from './state/event_bus.js'
 import { detectTrackType } from './core/drum_taxonomy.js'
 import { getTracksArray } from './core/tracks.js'
 import { pickRandom, pickRandomKey } from './core/random.js'
 import { COLOR_SCHEME_COUNT, normalizeColorScheme } from './core/constants.js'
-import ResourcesLoader from './loader/resources_loader.js'
 import { logger } from './core/logger.js'
 import { showToast } from './core/notify.js'
 import { EVENTS } from './core/events.js'
+import { isTextEntry } from './core/text_entry.js'
 import { Exporter } from './patterns/exporter.js'
-import { downloadBlob } from './core/download.js'
 
 const PHYSICAL_TRACK_MUTE_KEYS = [
     'Digit1',
@@ -35,6 +33,9 @@ let getSeq
 let getFlatNotes
 let getResourcesLoader
 let getAudioEngine
+let getAutoAssign
+let getAutoGenerator
+let downloadJson
 
 function toggleTrackMute(trackIdx) {
     const track = getTracksArray(appState.selectedPattern ?? {})[trackIdx]
@@ -54,23 +55,29 @@ async function generatePattern() {
     // currently selected one.
     const previousIdx = appState.selectedPatternIdx
     const newIdx = appState.patterns.length
-    getCmd().addPattern()
-    await getCmd().setSelectedPatternIdx(newIdx)
-    getCmd().resetPage?.()
-    emitPatternStructureChange()
-
-    const autoGen = await getAutoGeneratorService()
-    const generated = await autoGen.generatePattern()
-
-    if (!generated) {
-        getCmd().removePattern?.(newIdx)
+    const generated = await getCmd().recordTransaction('Generate pattern', async () => {
+        const added = getCmd().addPattern()
+        try {
+            await getCmd().setSelectedPatternIdx(newIdx)
+            getCmd().resetPage?.()
+            emitPatternStructureChange()
+            const autoGen = await getAutoGenerator()
+            const pattern = await autoGen.generatePattern()
+            if (pattern) return pattern
+        } catch (err) {
+            logger.warn('KeyboardShortcuts', 'pattern generation failed', err)
+        }
+        // leave no half-built pattern behind
+        getCmd().removePattern?.(appState.patterns.indexOf(added))
         await getCmd().setSelectedPatternIdx(Math.min(previousIdx, appState.patterns.length - 1))
-        emitPatternStructureChange()
+        return null
+    })
+
+    emitPatternStructureChange()
+    if (!generated) {
         showToast('Pattern generation failed', 'error')
         return
     }
-
-    emitPatternStructureChange()
     showToast(`Pattern "${generated.name ?? 'pattern'}" generated`, 'success')
 }
 
@@ -103,8 +110,7 @@ function saveCurrentPattern() {
         return
     }
     const data = Exporter.export(pattern)
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    downloadBlob(blob, `ordrumbox-${pattern.name ?? 'pattern'}.json`)
+    downloadJson(data, `ordrumbox-${pattern.name ?? 'pattern'}.json`)
     showToast(`Pattern "${pattern.name ?? 'pattern'}" exported`, 'success')
 }
 
@@ -176,7 +182,7 @@ async function convertToGeneratedSounds() {
 
     if (Object.keys(soundRegistry.generatedSounds).length === 0) {
         try {
-            await getResourcesLoader().loadGeneratedSounds(ResourcesLoader.GENERATED_SOUNDS_URL)
+            await getResourcesLoader().loadGeneratedSounds()
         } catch (e) {
             logger.error('KeyboardShortcuts', 'Failed to load generated sounds', e)
             showToast('Failed to load generated sounds', 'error')
@@ -268,9 +274,13 @@ async function autoAssignAllTracks() {
     // by the same before/after snapshot.
     await getCmd()?.recordTransaction('Auto-assign all tracks', async () => {
         for (const track of tracks) {
-            getCmd().updateTrack(track, { useAutoAssignSound: true, useSoftSynth: false }, { desc: `Auto-assign on ${track.name}` })
+            getCmd().updateTrack(
+                track,
+                { useAutoAssignSound: true, useSoftSynth: false },
+                { desc: `Auto-assign on ${track.name}` },
+            )
         }
-        const autoAssign = await getAutoAssignService()
+        const autoAssign = await getAutoAssign()
         autoAssign.autoAssignSounds(selectedPattern)
     })
 
@@ -320,16 +330,7 @@ function getKeyboardShortcut(code, key) {
 }
 
 async function handleKeyboardShortcut(event) {
-    const target = event.target
-
-    if (
-        target &&
-        (target.tagName === 'TEXTAREA' ||
-            target.isContentEditable ||
-            (target.tagName === 'INPUT' && /^(text|search|password|email|url|tel)$/i.test(target.type ?? 'text')))
-    ) {
-        return
-    }
+    if (isTextEntry(event.target)) return
 
     const modShortcut = getModShortcut(event)
     if (modShortcut) {
@@ -364,6 +365,9 @@ async function handleKeyboardShortcut(event) {
  * @param {() => typeof import('./patterns/flat_notes.js')} [deps.getFlatNotes]
  * @param {() => import('./loader/resources_loader.js').default} [deps.getResourcesLoader]
  * @param {() => import('./audio/engine.js').default|null} [deps.getAudioEngine] - engine created at runtime
+ * @param {() => Promise<import('./logic/services/auto_assign.js').default>} [deps.getAutoAssign]
+ * @param {() => Promise<import('./logic/generators/auto_generator.js').default>} [deps.getAutoGenerator]
+ * @param {(data: unknown, filename: string) => void} [deps.downloadJson]
  * @returns {void}
  */
 export function initKeyboardShortcuts(deps) {
@@ -372,6 +376,9 @@ export function initKeyboardShortcuts(deps) {
     getFlatNotes = deps.getFlatNotes ?? (() => null)
     getResourcesLoader = deps.getResourcesLoader ?? (() => null)
     getAudioEngine = deps.getAudioEngine ?? (() => null)
+    getAutoAssign = deps.getAutoAssign
+    getAutoGenerator = deps.getAutoGenerator
+    downloadJson = deps.downloadJson
     document.addEventListener(
         'keydown',
         (event) => {

@@ -42,8 +42,8 @@ export function sortSamplesForCurrentKit(editor, samples) {
         if (aSelected !== bSelected) return aSelected - bSelected
         const kitCompare = String(a.kitName ?? '').localeCompare(String(b.kitName ?? ''))
         if (kitCompare !== 0) return kitCompare
-        const sortKeyA = a.display_name ?? a.url ?? ''
-        const sortKeyB = b.display_name ?? b.url ?? ''
+        const sortKeyA = a.displayName ?? a.url ?? ''
+        const sortKeyB = b.displayName ?? b.url ?? ''
         return sortKeyA.localeCompare(sortKeyB)
     })
 }

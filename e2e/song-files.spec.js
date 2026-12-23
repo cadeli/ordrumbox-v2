@@ -80,6 +80,29 @@ test.describe('Song files', () => {
         expect(await songContent(page)).toEqual(saved)
     })
 
+    test('one undo brings back the song a load replaced, arrangements included', async ({ page }) => {
+        await editSong(page, 'My saved song')
+        await page.locator('#sg-save').click()
+        await expect(page.getByText('Song "My saved song" saved')).toBeVisible()
+        await page.evaluate(() => {
+            const { cmd } = window.__e2e.serviceRegistry
+            cmd.addPattern('Unsaved')
+            cmd.addSong({ name: 'Unsaved arrangement' })
+            cmd.addPatternAtMeasure('Unsaved', 0)
+        })
+        const replaced = await songContent(page)
+
+        await page.locator('#sg-load').click()
+        await page.locator('#sg-load-select').selectOption('My saved song')
+        await page.locator('#sg-load-ok').click()
+        await expect.poll(() => songContent(page).then(({ songs }) => songs.length)).toBe(replaced.songs.length - 1)
+        // the load is recorded once its samples are there
+        await expect(page.locator('button[title^="Undo"][title*="Load song"]')).toBeVisible()
+
+        await page.locator('button[title^="Undo"]').click()
+        expect(await songContent(page)).toEqual(replaced)
+    })
+
     test('a song whose name holds quotes and markup loads back', async ({ page }) => {
         const name = 'My "best" <b>beat</b> & co'
         await editSong(page, name)

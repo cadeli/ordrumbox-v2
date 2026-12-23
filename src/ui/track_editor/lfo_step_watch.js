@@ -30,6 +30,7 @@ export default class LfoStepWatch {
             const transport = this.#editor.serviceRegistry.transport
             if (!transport?.isRunning) {
                 this.#rafId = null
+                this.#clearLfoValues()
                 return
             }
             try {
@@ -52,6 +53,7 @@ export default class LfoStepWatch {
             this.#rafId = null
         }
         this.#lastTick = -1
+        this.#clearLfoValues()
         if (this.#lfoBridge) {
             this.#lfoBridge.destroy()
             this.#lfoBridge = null
@@ -74,13 +76,25 @@ export default class LfoStepWatch {
         const track = this.#editor.track
         if (!lfoValues || !track) return
         ALL_TRACK_PROPS.forEach((p) => {
-            if (!p.lfoKey || !track[p.lfoKey]) return
+            if (!p.lfoKey) return
             const ctrl = this.#editor.getControl(p.key)
             if (!ctrl) return
+            if (!track[p.lfoKey]) {
+                ctrl.clearModulated()
+                return
+            }
             const raw = lfoValues[p.key] ?? 0
-            ctrl.setValue(p.denormalize ? p.denormalize(raw) : raw)
+            ctrl.showModulated(p.denormalize ? p.denormalize(raw) : raw)
         })
         this.#editor.knobBar.applyLfo(lfoValues, track)
+    }
+
+    /** The controls go back to the track's own values. */
+    #clearLfoValues() {
+        for (const p of ALL_TRACK_PROPS) {
+            if (p.lfoKey) this.#editor.getControl(p.key)?.clearModulated()
+        }
+        this.#editor.knobBar?.clearLfo()
     }
 
     async #update() {
@@ -92,6 +106,8 @@ export default class LfoStepWatch {
         const result = this.#lfoValuesForTick(tick)
         if (!result) return
         const values = result instanceof Promise ? await result : result
+        // The worklet answers later: playback may have stopped in between.
+        if (!this.#rafId) return
         if (values && transport.tick === tick) this.#applyLfoValues(values)
     }
 }

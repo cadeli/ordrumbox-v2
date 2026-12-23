@@ -272,13 +272,6 @@ export default class MidiManager extends EventTarget {
         return this.externalSyncEnabled
     }
 
-    setExternalSyncEnabled = (enabled) => {
-        this.externalSyncEnabled = !!enabled
-        this.resetExternalClockTracking()
-        this.dispatchEvent(new Event('statusChange'))
-        return this.externalSyncEnabled
-    }
-
     resetExternalClockTracking = () => {
         this.clockPulseTimes = []
         this.clockStartTime = null
@@ -330,10 +323,6 @@ export default class MidiManager extends EventTarget {
         if (!seq.isRunning) {
             seq.toggleStartStop()
         }
-    }
-
-    estimateExternalBpm = () => {
-        return estimateBpmFromClockPulses(this.clockPulseTimes)
     }
 
     /**

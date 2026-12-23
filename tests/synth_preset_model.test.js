@@ -2,6 +2,7 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SynthPresetModel from '../src/ui/synth_editor/synth_preset_model.js'
+import WorkletSynthVoice from '../src/audio/voices/worklet_synth_voice.js'
 import { cacheGeneratedSounds } from '../src/cache/idb_cache.js'
 
 vi.mock('../src/cache/idb_cache.js', () => ({
@@ -74,9 +75,41 @@ describe('loadPreset', () => {
         expect(model.editKey).toBe('BASS1')
         expect(model.original).toBeDefined()
         expect(model.draft).not.toBe(model.original)
-        expect(model.draft.noise.filterType).toBe('highpass')
         expect(model.draft.subGain).toBe(0)
         expect(model.draft.masterVolume).toBe(0.8)
+    })
+
+    it.each([
+        ['an empty preset', {}],
+        ['noise only', { noise: { mix: 0.5 } }],
+        ['a lone oscillator', { vco1: { gain: 1, wave: 'square' } }],
+        [
+            'partial groups',
+            {
+                vco1: { gain: 1 },
+                filter: { type: 'highpass' },
+                envelope: { attack: 0.2 },
+                lfo: { target: 'filter.freq' },
+                modEnvelope: { target: 'pitch' },
+            },
+        ],
+    ])('opening %s does not change what it plays', (_name, preset) => {
+        const heard = (sound) => {
+            const postMessage = vi.fn()
+            const voice = new WorkletSynthVoice(/** @type {any} */ ({}), /** @type {any} */ ({}), sound)
+            voice.workletNode = { port: { postMessage } }
+            voice.updateGeneratedSound(sound)
+            const params = { ...postMessage.mock.calls[0][0] }
+            // the pitch of a silent oscillator is not heard
+            for (const n of [1, 2, 3]) if (!params[`osc${n}Gain`]) delete params[`osc${n}Freq`]
+            return params
+        }
+        const { model } = makeModel({ P: preset })
+        const before = heard(preset)
+
+        model.loadPreset('P')
+
+        expect(heard(model.draft)).toEqual(before)
     })
 
     it('returns false for a missing key and keeps the session', () => {
@@ -231,8 +264,14 @@ describe('computeLfoMod', () => {
 
     it('scales a sine modulation by depth and the target scale', () => {
         const { model } = makeModel()
-        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(-0.5, 5)
-        expect(model.computeLfoMod({ target: 'filter.freq', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(-500, 5)
+        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(
+            -0.5,
+            5,
+        )
+        expect(model.computeLfoMod({ target: 'filter.freq', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(
+            -500,
+            5,
+        )
     })
 
     it('falls back to the audio context time when no time is given', () => {

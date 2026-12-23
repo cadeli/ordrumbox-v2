@@ -7,6 +7,7 @@ import { playbackEvents } from '../src/state/event_bus.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
 import PianoRollPanel from '../src/ui/piano_roll_panel.js'
+import { getNoteSubPositions } from '../src/patterns/note_positions.js'
 import { EVENTS } from '../src/core/events.js'
 import { MIDDLE_C, MIDI_MAX, MIDI_MIN, NOTE_HEIGHT, TOTAL_KEYS } from '../src/ui/piano_roll/piano_roll_constants.js'
 import { showToast } from '../src/core/notify.js'
@@ -51,6 +52,7 @@ const TEST_PATTERN = {
 
 function makeCmd() {
     return {
+        recordTransaction: (_desc, fn) => fn(),
         addNote: vi.fn((track, beat, beatStep, pitch = 0) => {
             const note = { beat, beatStep, pitch, velocity: 0.8, every: 1, prob: 1 }
             track.notes.push(note)
@@ -157,11 +159,11 @@ describe('PianoRollPanel', () => {
     function clickNoteAtStepPitch(step, pitch) {
         const track = getTrack()
         const row = noteRow({ pitch }, track.pitch ?? 0)
-        clickGrid(stepToClickX(step, panel.cellWidth), rowToClickY(row))
+        clickGrid(stepToClickX(step, panel.viewport.cellWidth), rowToClickY(row))
     }
 
     function pressKey(key, { shiftKey = false } = {}) {
-        panel.onKeyDown(
+        document.dispatchEvent(
             new KeyboardEvent('keydown', {
                 key,
                 shiftKey,
@@ -186,7 +188,7 @@ describe('PianoRollPanel', () => {
     function openMenuAtStepPitch(step, pitch) {
         const track = getTrack()
         const row = noteRow({ pitch }, track.pitch ?? 0)
-        return contextMenuGrid(stepToClickX(step, panel.cellWidth), rowToClickY(row))
+        return contextMenuGrid(stepToClickX(step, panel.viewport.cellWidth), rowToClickY(row))
     }
 
     function menuLabels() {
@@ -209,16 +211,16 @@ describe('PianoRollPanel', () => {
             const grid = getGrid()
             const track = getTrack()
             const pageSteps = 4 * track.stepsPerBeat
-            const expected = pageSteps * panel.cellWidth
+            const expected = pageSteps * panel.viewport.cellWidth
             expect(parseFloat(grid.style.width)).toBeCloseTo(expected, 0)
         })
 
         it('cell width fills available space', () => {
             const scrollEl = panel.container.querySelector('#pp-piano-scroll')
             Object.defineProperty(scrollEl, 'clientWidth', { value: 800, configurable: true })
-            panel.measureCellWidth()
+            panel.viewport.measureCellWidth()
             const available = 800 - 80
-            expect(panel.cellWidth).toBe(Math.max(16, available / (4 * 4)))
+            expect(panel.viewport.cellWidth).toBe(Math.max(16, available / (4 * 4)))
         })
     })
 
@@ -234,27 +236,27 @@ describe('PianoRollPanel', () => {
         })
 
         it('navigates to next page', () => {
-            panel.nextPage()
+            panel.viewport.nextPage()
             const info = panel.container.querySelector('#pp-pr-page-info')
             expect(info.textContent).toBe('2/2')
         })
 
         it('does not go past last page', () => {
-            panel.nextPage()
-            panel.nextPage()
+            panel.viewport.nextPage()
+            panel.viewport.nextPage()
             const info = panel.container.querySelector('#pp-pr-page-info')
             expect(info.textContent).toBe('2/2')
         })
 
         it('navigates to previous page', () => {
-            panel.nextPage()
-            panel.prevPage()
+            panel.viewport.nextPage()
+            panel.viewport.prevPage()
             const info = panel.container.querySelector('#pp-pr-page-info')
             expect(info.textContent).toBe('1/2')
         })
 
         it('does not go before first page', () => {
-            panel.prevPage()
+            panel.viewport.prevPage()
             const info = panel.container.querySelector('#pp-pr-page-info')
             expect(info.textContent).toBe('1/2')
         })
@@ -272,7 +274,7 @@ describe('PianoRollPanel', () => {
         })
 
         it('shows different notes after page switch', () => {
-            panel.nextPage()
+            panel.viewport.nextPage()
             const notes = getNotes()
             const track = getTrack()
             const stepsPerBeat = track.stepsPerBeat
@@ -291,7 +293,7 @@ describe('PianoRollPanel', () => {
             const note = track.notes[0]
             const step = note.beat * track.stepsPerBeat + note.beatStep
             clickNoteAtStepPitch(step, note.pitch ?? 0)
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
         })
 
         it('applies selected class to clicked note', () => {
@@ -308,19 +310,19 @@ describe('PianoRollPanel', () => {
             const note = track.notes[0]
             const step = note.beat * track.stepsPerBeat + note.beatStep
             clickNoteAtStepPitch(step, note.pitch ?? 0)
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
 
             clickNoteAtStepPitch(step, note.pitch ?? 0)
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
             expect(track.notes).not.toContain(note)
         })
 
         it('clears selection on hide', () => {
             const track = getTrack()
             const note = track.notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             panel.hide()
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
         })
     })
 
@@ -438,47 +440,41 @@ describe('PianoRollPanel', () => {
 
     describe('keyboard navigation', () => {
         it('ArrowRight moves cursor step forward', () => {
-            panel.cursorStep = 0
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(0, 48)
             pressKey('ArrowRight')
-            expect(panel.cursorStep).toBe(1)
+            expect(panel.selection.step).toBe(1)
         })
 
         it('ArrowLeft moves cursor step backward', () => {
-            panel.cursorStep = 5
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(5, 48)
             pressKey('ArrowLeft')
-            expect(panel.cursorStep).toBe(4)
+            expect(panel.selection.step).toBe(4)
         })
 
         it('ArrowUp moves cursor pitch up', () => {
-            panel.cursorStep = 0
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(0, 48)
             pressKey('ArrowUp')
-            expect(panel.cursorRow).toBe(49)
+            expect(panel.selection.row).toBe(49)
         })
 
         it('ArrowDown moves cursor pitch down', () => {
-            panel.cursorStep = 0
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(0, 48)
             pressKey('ArrowDown')
-            expect(panel.cursorRow).toBe(47)
+            expect(panel.selection.row).toBe(47)
         })
 
         it('ArrowRight wraps to start at end of pattern', () => {
             const track = getTrack()
             const totalSteps = track.beatCount * track.stepsPerBeat
-            panel.cursorStep = totalSteps - 1
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(totalSteps - 1, 48)
             pressKey('ArrowRight')
-            expect(panel.cursorStep).toBe(0)
+            expect(panel.selection.step).toBe(0)
         })
 
         it('Enter creates a note at cursor on empty step', () => {
             const track = getTrack()
             const initialCount = track.notes.length
-            panel.cursorStep = 3
-            panel.cursorRow = 60 - MIDI_MIN
+            panel.selection.moveCursorTo(3, 60 - MIDI_MIN)
             pressKey('Enter')
             expect(track.notes.length).toBe(initialCount + 1)
         })
@@ -487,42 +483,40 @@ describe('PianoRollPanel', () => {
             const track = getTrack()
             const note = track.notes[0]
             const spb = track.stepsPerBeat
-            panel.cursorStep = note.beat * spb + note.beatStep
-            panel.cursorRow = noteRow(note, track.pitch ?? 0)
+            panel.selection.moveCursorTo(note.beat * spb + note.beatStep, noteRow(note, track.pitch ?? 0))
             pressKey('Enter')
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
         })
 
         it('Enter deletes note when cursor is on already selected note', () => {
             const track = getTrack()
             const note = track.notes[0]
             const spb = track.stepsPerBeat
-            panel.cursorStep = note.beat * spb + note.beatStep
-            panel.cursorRow = noteRow(note, track.pitch ?? 0)
+            panel.selection.moveCursorTo(note.beat * spb + note.beatStep, noteRow(note, track.pitch ?? 0))
 
             pressKey('Enter')
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
 
             pressKey('Enter')
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
             expect(track.notes).not.toContain(note)
         })
 
         it('Delete removes selected note', () => {
             const track = getTrack()
             const note = track.notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('Delete')
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
             expect(track.notes).not.toContain(note)
         })
 
         it('Backspace removes selected note', () => {
             const track = getTrack()
             const note = track.notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('Backspace')
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
             expect(track.notes).not.toContain(note)
         })
     })
@@ -530,7 +524,7 @@ describe('PianoRollPanel', () => {
     describe('shift+arrow note editing', () => {
         function selectNote(index) {
             const note = getTrack().notes[index]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             return note
         }
 
@@ -562,27 +556,27 @@ describe('PianoRollPanel', () => {
             const note = selectNote(3)
             pressKey('ArrowRight', { shiftKey: true })
             expect(note.pitch).toBe(5)
-            expect(panel.cursorRow).toBe(noteRow(note))
+            expect(panel.selection.row).toBe(noteRow(note))
         })
 
         it('Shift+ArrowLeft lowers the pitch of the selected note', () => {
             const note = selectNote(3)
             pressKey('ArrowLeft', { shiftKey: true })
             expect(note.pitch).toBe(3)
-            expect(panel.cursorRow).toBe(noteRow(note))
+            expect(panel.selection.row).toBe(noteRow(note))
         })
 
         it('keeps the cursor on the note step while nudging', () => {
             const note = selectNote(4)
             pressKey('ArrowRight', { shiftKey: true })
-            expect(panel.cursorStep).toBe(2 * getTrack().stepsPerBeat)
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.step).toBe(2 * getTrack().stepsPerBeat)
+            expect(panel.selection.note).toBe(note)
         })
 
         it('keeps the selection and repaints the note on a velocity nudge', () => {
             const note = selectNote(0)
             pressKey('ArrowDown', { shiftKey: true })
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
             expect(getGrid().querySelectorAll('.pp-pr-note.selected')).toHaveLength(1)
             const el = getGrid().querySelector('.pp-pr-note.selected')
             expect(el.style.opacity).toBe((0.25 + 0.75 * 0.75).toFixed(2))
@@ -614,20 +608,19 @@ describe('PianoRollPanel', () => {
             const bottom = { beat: 4, beatStep: 1, pitch: MIDI_MIN - MIDDLE_C, velocity: 0.8 }
             track.notes.push(top, bottom)
 
-            panel.selectedNote = top
+            panel.selection.selectNote(top)
             pressKey('ArrowRight', { shiftKey: true })
             expect(top.pitch).toBe(MIDI_MAX - MIDDLE_C)
 
-            panel.selectedNote = bottom
+            panel.selection.selectNote(bottom)
             pressKey('ArrowLeft', { shiftKey: true })
             expect(bottom.pitch).toBe(MIDI_MIN - MIDDLE_C)
         })
 
         it('falls back to cursor navigation when no note is selected', () => {
-            panel.cursorStep = 4
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(4, 48)
             pressKey('ArrowUp', { shiftKey: true })
-            expect(panel.cursorRow).toBe(49)
+            expect(panel.selection.row).toBe(49)
             expect(serviceRegistry.cmd.updateNote).not.toHaveBeenCalled()
         })
     })
@@ -647,7 +640,7 @@ describe('PianoRollPanel', () => {
 
         it('shows the new velocity over the note', () => {
             const note = getTrack().notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('ArrowUp', { shiftKey: true })
             expect(gauge().textContent).toBe('C4  MIDI 60\nvel:0.85 ▲')
             expect(gauge().style.display).toBe('block')
@@ -655,14 +648,14 @@ describe('PianoRollPanel', () => {
 
         it('shows the new pitch with a down arrow', () => {
             const note = getTrack().notes[3]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('ArrowLeft', { shiftKey: true })
             expect(gauge().textContent).toBe('D#4  MIDI 63\npitch:+3 ▼')
         })
 
         it('fades out ~700ms after the last press', () => {
             const note = getTrack().notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('ArrowUp', { shiftKey: true })
 
             vi.advanceTimersByTime(699)
@@ -675,7 +668,7 @@ describe('PianoRollPanel', () => {
 
         it('stays visible while the key repeats', () => {
             const note = getTrack().notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('ArrowUp', { shiftKey: true })
             vi.advanceTimersByTime(500)
             pressKey('ArrowUp', { shiftKey: true })
@@ -690,7 +683,7 @@ describe('PianoRollPanel', () => {
             const title = () => getGrid().querySelector('.pp-pr-note[data-note="0"]').getAttribute('title')
             expect(title()).toMatch(/^C4/)
 
-            panel.selectedNote = getTrack().notes[0]
+            panel.selection.selectNote(getTrack().notes[0])
             pressKey('ArrowUp', { shiftKey: true })
             expect(title()).toBeNull()
 
@@ -700,15 +693,14 @@ describe('PianoRollPanel', () => {
 
         it('is hidden with the panel', () => {
             const note = getTrack().notes[0]
-            panel.selectedNote = note
+            panel.selection.selectNote(note)
             pressKey('ArrowUp', { shiftKey: true })
             panel.hide()
             expect(gauge().style.display).toBe('none')
         })
 
         it('shows nothing when no note is selected', () => {
-            panel.cursorStep = 4
-            panel.cursorRow = 48
+            panel.selection.moveCursorTo(4, 48)
             pressKey('ArrowUp', { shiftKey: true })
             expect(gauge()).toBeNull()
         })
@@ -788,7 +780,7 @@ describe('PianoRollPanel', () => {
             const count = track.notes.length
             dragNote(0, 0, -40)
             expect(track.notes).toHaveLength(count)
-            expect(panel.selectedNote).toBe(track.notes[0])
+            expect(panel.selection.note).toBe(track.notes[0])
         })
 
         it('keeps a plain click adding and deleting notes', () => {
@@ -806,7 +798,7 @@ describe('PianoRollPanel', () => {
             const gauge = panel.container.querySelector('.pp-tooltip-gauge')
             expect(gauge.textContent).toBe('C4  MIDI 60\nvel:1 ▲')
             expect(gauge.style.display).toBe('block')
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.selection.note).toBe(note)
         })
 
         it('keeps the pitch inside the rendered keyboard', () => {
@@ -856,13 +848,13 @@ describe('PianoRollPanel', () => {
 
     describe('playhead', () => {
         it('creates playhead element', () => {
-            panel.ensurePlayhead()
+            panel.playback.ensurePlayhead()
             const playhead = panel.container.querySelector('.pp-pr-playhead')
             expect(playhead).not.toBeNull()
         })
 
         it('playhead is hidden by default', () => {
-            panel.ensurePlayhead()
+            panel.playback.ensurePlayhead()
             const playhead = panel.container.querySelector('.pp-pr-playhead')
             expect(playhead.style.display).toBe('none')
         })
@@ -877,12 +869,12 @@ describe('PianoRollPanel', () => {
             const track = getTrack()
             const note = track.notes[0]
             const step = (note.beat ?? 0) * track.stepsPerBeat + (note.beatStep ?? 0)
-            panel.illuminateStep(step, 1)
+            panel.playback.illuminateStep(step, 1)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
         })
 
         it('does not illuminate when absStep does not match any note', () => {
-            panel.illuminateStep(999, 1)
+            panel.playback.illuminateStep(999, 1)
             expect(getPlayingNotes().length).toBe(0)
         })
 
@@ -890,10 +882,10 @@ describe('PianoRollPanel', () => {
             const track = getTrack()
             const note0 = track.notes[0]
             const step0 = (note0.beat ?? 0) * track.stepsPerBeat + (note0.beatStep ?? 0)
-            panel.illuminateStep(step0, 1)
+            panel.playback.illuminateStep(step0, 1)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
 
-            panel.illuminateStep(999, 2)
+            panel.playback.illuminateStep(999, 2)
             expect(getPlayingNotes().length).toBe(0)
         })
 
@@ -907,12 +899,12 @@ describe('PianoRollPanel', () => {
             const basePos = (retrigNote.beat ?? 0) * spb + (retrigNote.beatStep ?? 0)
             if (basePos >= 4 * spb) return
 
-            const subs = panel.getSubPositions(retrigNote, track, (track.beatCount ?? 4) * spb)
+            const subs = getNoteSubPositions(retrigNote, track, (track.beatCount ?? 4) * spb)
             if (subs.length === 0) return
             const subPos = subs[0].pos
             if (subPos >= 4 * spb) return
 
-            panel.illuminateStep(subPos, 42)
+            panel.playback.illuminateStep(subPos, 42)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
         })
 
@@ -928,7 +920,7 @@ describe('PianoRollPanel', () => {
             if (!noteBeyond) return
 
             const step = (noteBeyond.beat ?? 0) * track.stepsPerBeat + (noteBeyond.beatStep ?? 0)
-            panel.illuminateStep(step, 10)
+            panel.playback.illuminateStep(step, 10)
             const playing = Array.from(getPlayingNotes()).filter((el) => {
                 const idx = parseInt(el.dataset.note, 10)
                 return track.notes[idx] === noteBeyond
@@ -941,10 +933,10 @@ describe('PianoRollPanel', () => {
             const note = track.notes[0]
             const step = (note.beat ?? 0) * track.stepsPerBeat + (note.beatStep ?? 0)
 
-            panel.illuminateStep(step, 100)
+            panel.playback.illuminateStep(step, 100)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
 
-            panel.illuminateStep(step, 200)
+            panel.playback.illuminateStep(step, 200)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
         })
 
@@ -953,10 +945,10 @@ describe('PianoRollPanel', () => {
             const note = track.notes[0]
             const step = (note.beat ?? 0) * track.stepsPerBeat + (note.beatStep ?? 0)
 
-            panel.illuminateStep(step, 50)
+            panel.playback.illuminateStep(step, 50)
             const count1 = getPlayingNotes().length
 
-            panel.illuminateStep(step, 50)
+            panel.playback.illuminateStep(step, 50)
             expect(getPlayingNotes().length).toBe(count1)
         })
 
@@ -964,10 +956,10 @@ describe('PianoRollPanel', () => {
             const track = getTrack()
             const note = track.notes[0]
             const step = (note.beat ?? 0) * track.stepsPerBeat + (note.beatStep ?? 0)
-            panel.illuminateStep(step, 1)
+            panel.playback.illuminateStep(step, 1)
             expect(getPlayingNotes().length).toBeGreaterThan(0)
 
-            panel.clearIllumination()
+            panel.playback.clearIllumination()
             expect(getPlayingNotes().length).toBe(0)
         })
 
@@ -981,7 +973,7 @@ describe('PianoRollPanel', () => {
             if (basePos >= track.loopAtStep) return
 
             const repeatedStep = basePos + track.loopAtStep
-            panel.illuminateStep(repeatedStep, 77)
+            panel.playback.illuminateStep(repeatedStep, 77)
             const playing = Array.from(getPlayingNotes()).filter((el) => {
                 const idx = parseInt(el.dataset.note, 10)
                 return track.notes[idx] === note
@@ -1000,7 +992,7 @@ describe('PianoRollPanel', () => {
             })
             if (!noteOutside) return
             const step = (noteOutside.beat ?? 0) * spb + (noteOutside.beatStep ?? 0)
-            panel.illuminateStep(step, 88)
+            panel.playback.illuminateStep(step, 88)
             const playing = Array.from(getPlayingNotes()).filter((el) => {
                 const idx = parseInt(el.dataset.note, 10)
                 return track.notes[idx] === noteOutside
@@ -1034,7 +1026,7 @@ describe('PianoRollPanel', () => {
             panel.sync()
             const lp = getGrid()?.querySelector('.pp-pr-loop-point')
             expect(lp).not.toBeNull()
-            const expectedX = loopStep * panel.cellWidth
+            const expectedX = loopStep * panel.viewport.cellWidth
             expect(parseFloat(lp.style.left)).toBeCloseTo(expectedX, 0)
         })
 
@@ -1162,7 +1154,7 @@ describe('PianoRollPanel', () => {
 
             expect(track.notes).toHaveLength(0)
             expect(serviceRegistry.cmd.cleanTrack).toHaveBeenCalledWith(track)
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.selection.note).toBeNull()
             expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Cleared notes'), 'success')
             expect(menu()).toBeNull()
         })
@@ -1262,7 +1254,7 @@ describe('PianoRollPanel', () => {
             expect(added.beat).toBe(7)
             expect(added.beatStep).toBe(0)
             expect(added.pitch).toBe(5)
-            expect(panel.selectedNote).toBe(added)
+            expect(panel.selection.note).toBe(added)
             expect(serviceRegistry.cmd.addNote).toHaveBeenCalled()
             expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Added note (pitch 5)'), 'success')
             expect(menu()).toBeNull()
@@ -1301,6 +1293,20 @@ describe('PianoRollPanel', () => {
             const pitches = track.notes.slice(initialCount).map((n) => n.pitch)
             expect(pitches).toEqual([4, 8, 11])
             expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Added major chord'), 'success')
+        })
+
+        it('Enter after a chord on an existing root deletes the selected note, not the root', () => {
+            const track = getTrack()
+            const root = track.notes[0]
+            openMenuAtStepPitch(0, root.pitch ?? 0)
+            clickItem('Add major chord')
+            const selected = panel.selection.note
+            expect(selected).not.toBe(root)
+
+            pressKey('Enter')
+
+            expect(track.notes).not.toContain(selected)
+            expect(track.notes).toContain(root)
         })
 
         it('chord skips pitches that already exist on the step', () => {

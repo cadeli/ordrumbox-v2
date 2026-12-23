@@ -1,5 +1,4 @@
 import { showToast } from '../core/notify.js'
-import { initClickBursts } from '../core/click_bursts.js'
 import { clamp, toFiniteNumber } from '../core/numbers.js'
 import { isMobileViewport } from '../core/constants.js'
 import { isLandscape, watchOrientation } from '../core/device.js'
@@ -10,6 +9,29 @@ import { initKeyboardShortcuts } from '../keyboard_shortcuts.js'
 import { initServiceWorker } from '../service_worker.js'
 
 /**
+ * Goes fullscreen, then holds the landscape orientation. Both are extras that a browser
+ * may lack (an iPhone has neither) or refuse, and the app works without them.
+ */
+async function enterLandscapeFullscreen() {
+    // Vendor-prefixed variants are missing from the DOM types
+    const docEl = /** @type {Document['documentElement'] & Record<string, () => void>} */ (document.documentElement)
+    const requestFullscreen =
+        docEl.requestFullscreen ??
+        docEl.mozRequestFullScreen ??
+        docEl.webkitRequestFullscreen ??
+        docEl.msRequestFullscreen
+    // `lock` is still missing from the DOM types (and from some engines).
+    const orientation = /** @type {ScreenOrientation & {lock?: (o: string) => Promise<void>}} */ (screen.orientation)
+    try {
+        await requestFullscreen?.call(docEl)
+        // after the fullscreen request: browsers only lock a fullscreen page
+        await orientation?.lock?.('landscape-primary')
+    } catch (error) {
+        logger.info('Main', 'Fullscreen landscape not available', error)
+    }
+}
+
+/**
  * Global window/DOM listeners and bus subscriptions. Call once at startup.
  * @param {object} deps
  * @param {() => import('../logic/commands/commander.js').default} deps.getCmd
@@ -17,6 +39,9 @@ import { initServiceWorker } from '../service_worker.js'
  * @param {() => typeof import('../patterns/flat_notes.js')} [deps.getFlatNotes]
  * @param {() => import('../loader/resources_loader.js').default} [deps.getResourcesLoader]
  * @param {() => import('../audio/engine.js').default|null} [deps.getAudioEngine]
+ * @param {() => Promise<import('../logic/services/auto_assign.js').default>} [deps.getAutoAssign]
+ * @param {() => Promise<import('../logic/generators/auto_generator.js').default>} [deps.getAutoGenerator]
+ * @param {(data: unknown, filename: string) => void} [deps.downloadJson]
  */
 export function initGlobalListeners(deps) {
     // Device/orientation classes: `html.is-compact` mirrors isMobileViewport()
@@ -40,20 +65,7 @@ export function initGlobalListeners(deps) {
     })
 
     if (window.orientation > 1) {
-        // Vendor-prefixed variants are missing from the DOM types
-        const docEl = /** @type {Document['documentElement'] & Record<string, () => void>} */ (document.documentElement)
-        if (docEl.requestFullscreen) {
-            docEl.requestFullscreen()
-        } else if (docEl.mozRequestFullScreen) {
-            docEl.mozRequestFullScreen()
-        } else if (docEl.webkitRequestFullscreen) {
-            docEl.webkitRequestFullscreen()
-        } else if (docEl.msRequestFullscreen) {
-            docEl.msRequestFullscreen()
-        }
-        // `lock` is still missing from the DOM types (and from some engines).
-        const orientation = /** @type {ScreenOrientation & {lock: (o: string) => Promise<void>}} */ (screen.orientation)
-        orientation.lock('landscape-primary')
+        void enterLandscapeFullscreen()
     }
 
     playbackEvents.on(EVENTS.TRACK_SELECT, (data) => {
@@ -148,7 +160,9 @@ export function initGlobalListeners(deps) {
         getFlatNotes: deps.getFlatNotes,
         getResourcesLoader: deps.getResourcesLoader,
         getAudioEngine: deps.getAudioEngine,
+        getAutoAssign: deps.getAutoAssign,
+        getAutoGenerator: deps.getAutoGenerator,
+        downloadJson: deps.downloadJson,
     })
     initServiceWorker()
-    initClickBursts()
 }

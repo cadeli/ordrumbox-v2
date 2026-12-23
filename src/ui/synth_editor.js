@@ -10,7 +10,8 @@ import { playbackEvents as _playbackEventsSingleton } from '../state/event_bus.j
 import { logger } from '../core/logger.js'
 import { syncKnobs } from './components/sync_helpers.js'
 import { reportUserError, showToast } from '../core/notify.js'
-import { bindTabToggles, downloadJson } from './components/ui_utils.js'
+import { downloadJson } from './components/download.js'
+import { bindTabToggles } from './components/ui_utils.js'
 import { clamp } from '../core/numbers.js'
 
 import GroupsSection from './synth_editor/groups_section.js'
@@ -298,7 +299,9 @@ export default class SynthEditor {
                 const meta = SYNTH_PARAM_META[path]
                 const min = meta?.min ?? -Infinity
                 const max = meta?.max ?? Infinity
-                knob.setValue(clamp(base + totalMod, min, max))
+                knob.showModulated(clamp(base + totalMod, min, max))
+            } else {
+                knob.clearModulated()
             }
         }
     }
@@ -404,8 +407,6 @@ export default class SynthEditor {
         const action = target.dataset.action
         if (action === 'synth-revert') this.#revertPreset()
         else if (action === 'synth-duplicate') this.#presets.duplicatePreset()
-        else if (action === 'synth-rename') this.#presets.renamePreset()
-        else if (action === 'synth-randomize') this.#presets.randomizePreset()
         else if (action === 'synth-new') this.#presets.newPreset()
         else if (action === 'synth-delete') this.#presets.deletePreset()
         else if (action === 'synth-export') this.#exportSynth()

@@ -612,9 +612,7 @@ describe('Functional: Commander operations', () => {
     // ── arrangement clips ────────────────────────────────────────────────────────
 
     describe('arrangement clips', () => {
-
-        beforeEach(() => {
-        })
+        beforeEach(() => {})
 
         const song = (clips) => {
             appState.songs = [{ id: 'demo', name: 'Demo', bpm: 120, clips }]
@@ -718,7 +716,6 @@ describe('Functional: Commander operations', () => {
     // The loop is the grid width and what the player loops over, so it has to
     // follow the content instead of freezing at whatever the file declared.
     describe('arrangement loop follows the content', () => {
-
         beforeEach(() => {
             appState.patterns = [makePattern({ name: 'Rock', id: 'rock', beatCount: 4 })]
         })
@@ -804,7 +801,6 @@ describe('Functional: Commander operations', () => {
     // ── placement API (pattern name/id → clip) ──────────────────────────────────
 
     describe('arrangement placement API', () => {
-
         beforeEach(() => {
             appState.patterns = [
                 makePattern({ name: 'Verse', id: 'verse', beatCount: 8 }),
@@ -952,7 +948,6 @@ describe('Functional: Commander operations', () => {
     // ── arrangement CRUD ────────────────────────────────────────────────────────
 
     describe('arrangement CRUD', () => {
-
         beforeEach(() => {
             appState.patterns = [makePattern({ name: 'Verse', id: 'verse' })]
             appState.songs = []

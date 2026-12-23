@@ -4,6 +4,7 @@ import { getTracksArray } from '../../core/tracks.js'
 import { appState } from '../../state/app_state.js'
 import { clampStepsPerBeat } from '../../model/track_schema.js'
 import { reportUserError } from '../../core/notify.js'
+import { captureState, restoreState } from './state_snapshot.js'
 
 /**
  * @typedef {import('../../model/track_schema.js').Track} Track
@@ -35,9 +36,8 @@ export default class NoteCommands {
                 note.beat === selectedNote.beat &&
                 (note.pitch ?? 0) === (selectedNote.pitch ?? 0)
             ) {
-                const deletedNote = { ...note }
-                const noteIndex = track.notes.indexOf(note)
-                track.notes.splice(noteIndex, 1)
+                const noteIdx = track.notes.indexOf(note)
+                track.notes.splice(noteIdx, 1)
                 this.#host.incrementPatternVersionByTrack(track)
                 this.#host.persist()
                 const patName = findPatternForTrack(track)?.name ?? ''
@@ -45,18 +45,19 @@ export default class NoteCommands {
                     desc: `Delete note on ${track.name} in "${patName}"`,
                     params: {
                         track: track.name,
-                        beat: deletedNote.beat,
-                        beatStep: deletedNote.beatStep,
-                        pitch: deletedNote.pitch ?? 0,
+                        beat: note.beat,
+                        beatStep: note.beatStep,
+                        pitch: note.pitch ?? 0,
                     },
                     execute: () => {
-                        const i = track.notes.indexOf(deletedNote)
-                        track.notes.splice(i >= 0 ? i : noteIndex, 1)
+                        const i = track.notes.indexOf(note)
+                        if (i >= 0) track.notes.splice(i, 1)
                         this.#host.incrementPatternVersionByTrack(track)
                         this.#host.persist()
                     },
                     undo: () => {
-                        track.notes.splice(noteIndex, 0, deletedNote)
+                        // the same object: the entries before this one refer to it
+                        track.notes.splice(noteIdx, 0, note)
                         this.#host.incrementPatternVersionByTrack(track)
                         this.#host.persist()
                     },
@@ -82,7 +83,7 @@ export default class NoteCommands {
             beat,
             pitch,
         }
-        const noteIndex = track.notes.length
+        const noteIdx = track.notes.length
         track.notes.push(note)
         this.#host.incrementPatternVersionByTrack(track)
         this.#host.persist()
@@ -92,7 +93,7 @@ export default class NoteCommands {
             params: { track: track.name, beat, beatStep, pitch },
             execute: () => {
                 if (track.notes.indexOf(note) === -1) {
-                    track.notes.splice(Math.min(noteIndex, track.notes.length), 0, note)
+                    track.notes.splice(Math.min(noteIdx, track.notes.length), 0, note)
                     this.#host.incrementPatternVersionByTrack(track)
                     this.#host.persist()
                 }
@@ -158,9 +159,10 @@ export default class NoteCommands {
     pasteStepNotes(track, beat, beatStep, sourceNotes) {
         if (!track || !Array.isArray(sourceNotes)) return
         const spb = track.stepsPerBeat ?? 4
-        const before = notesAtStep(track, beat, beatStep).map((n) => ({ ...n }))
+        track.notes ??= []
+        const before = captureState(track.notes)
 
-        track.notes = (track.notes ?? []).filter((n) => !(n.beat === beat && n.beatStep === beatStep))
+        const replaced = new Set(notesAtStep(track, beat, beatStep))
 
         const added = sourceNotes.map((src) => ({
             ...NOTE_DEFAULTS,
@@ -169,26 +171,22 @@ export default class NoteCommands {
             beatStep,
             stepPercent: Math.round((beatStep * 100) / spb),
         }))
-        track.notes.push(...added)
+        track.notes = [...track.notes.filter((n) => !replaced.has(n)), ...added]
+        const after = captureState(track.notes)
 
+        const applyNotes = (snapshot) => {
+            track.notes = restoreState(snapshot)
+            this.#host.incrementPatternVersionByTrack(track)
+            this.#host.persist()
+        }
         this.#host.incrementPatternVersionByTrack(track)
         this.#host.persist()
         const patName = findPatternForTrack(track)?.name ?? ''
         this.#host.record({
             desc: `Paste step on ${track.name} in "${patName}"`,
             params: { track: track.name, beat, beatStep, notes: added.length },
-            execute: () => {
-                track.notes = (track.notes ?? []).filter((n) => !(n.beat === beat && n.beatStep === beatStep))
-                track.notes.push(...added.map((n) => ({ ...n })))
-                this.#host.incrementPatternVersionByTrack(track)
-                this.#host.persist()
-            },
-            undo: () => {
-                track.notes = (track.notes ?? []).filter((n) => !(n.beat === beat && n.beatStep === beatStep))
-                track.notes.push(...before.map((n) => ({ ...n })))
-                this.#host.incrementPatternVersionByTrack(track)
-                this.#host.persist()
-            },
+            execute: () => applyNotes(after),
+            undo: () => applyNotes(before),
         })
     }
 }

@@ -132,7 +132,6 @@ export async function renderSynthBatch(page, configs, opts = {}) {
                     getSelectedPatternIdx: () => 0,
                     getAutoGenerator: () => false,
                     TICK,
-                    secondsPerTick: 60 / bpm,
                     isOffline: true,
                 })
                 await engine.start(pattern)

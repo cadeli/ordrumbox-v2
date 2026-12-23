@@ -15,7 +15,7 @@ import { escapeHtml } from '../components/ui_utils.js'
 import ContextMenu from '../components/context_menu.js'
 import { showToast } from '../../core/notify.js'
 import { TICK } from '../../core/constants.js'
-import { songMeasureAtTick } from '../../logic/song_playback.js'
+import { songMeasureAtTick } from '../../patterns/song_playback.js'
 import { playbackEvents } from '../../state/event_bus.js'
 import { EVENTS } from '../../core/events.js'
 import { reportUserError } from '../../core/notify.js'
@@ -84,7 +84,7 @@ export default class ArrangementSection {
      * length to stay inside the grid.
      * @returns {number}
      */
-    #transportBar() {
+    #transportMeasure() {
         return songMeasureAtTick(this.#song, this.#panel.serviceRegistry.seq?.songTick, TICK)
     }
 
@@ -95,7 +95,7 @@ export default class ArrangementSection {
      */
     #cursorMeasure() {
         const measure = this.#isSongPlaying()
-            ? this.#transportBar()
+            ? this.#transportMeasure()
             : (this.#panel.serviceRegistry.seq?.songCursorMeasure ?? 0)
         // The running position already wraps on the loop length, but a parked
         // cursor aimed on a longer arrangement must not be drawn off this grid.
@@ -280,7 +280,7 @@ export default class ArrangementSection {
      * the arrangement loop length, so the measure matches what is playing.
      */
     #playheadMeasure() {
-        return Math.floor(this.#transportBar())
+        return Math.floor(this.#transportMeasure())
     }
 
     /** Pattern name: place it in the arrangement, or remove every clip using it. */
@@ -452,16 +452,5 @@ export default class ArrangementSection {
         // A re-render happens with no cursor loop running too (the arrangement
         // was edited while stopped), so the cursor is painted again here.
         this.#paintCursor()
-    }
-
-    /** Clip rectangles, as plain data — used by the tests. */
-    clipRects() {
-        const out = []
-        for (const clip of this.#song?.clips ?? []) {
-            const row = this.#rowIdx(clip.pattern)
-            if (row < 0) continue
-            out.push({ pattern: clip.pattern, row, startMeasure: clip.startMeasure, measureCount: clip.measureCount })
-        }
-        return out
     }
 }

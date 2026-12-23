@@ -18,13 +18,10 @@ function setupRegistry() {
     soundRegistry.sounds = {
         [SAMPLE_ID]: {
             url: SAMPLE_ID,
-            display_name: 'one-shot.wav',
+            displayName: 'one-shot.wav',
             kitName: 'custom',
             key: 'CLAP',
         },
-    }
-    soundRegistry.drumkits = {
-        custom: { instruments: [{ url: SAMPLE_ID, key: 'CLAP' }] },
     }
     soundRegistry.drumkitList = [{ name: 'custom', instruments: [{ url: SAMPLE_ID, key: 'CLAP' }] }]
 }
@@ -51,7 +48,6 @@ describe('DrumkitManager instrument mapping', () => {
         instrumentSelect.dispatchEvent(new Event('change'))
 
         expect(soundRegistry.sounds[SAMPLE_ID].key).toBe('KICK')
-        expect(soundRegistry.drumkits.custom.instruments[0].key).toBe('KICK')
         expect(soundRegistry.drumkitList[0].instruments[0].key).toBe('KICK')
 
         const track = { name: 'KICK', sampleId: null, useAutoAssignSound: true, useSoftSynth: false }

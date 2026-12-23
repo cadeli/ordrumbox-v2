@@ -9,7 +9,6 @@ import { stepToBeat } from '../../core/notes.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class RandomGenerator extends BaseGenerator {
     static RANDOM_CONFIG = Object.freeze({
         densityMin: 0.15,

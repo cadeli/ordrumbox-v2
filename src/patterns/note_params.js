@@ -45,8 +45,8 @@ export default class NoteParams {
     static computePitch(flatNote) {
         const notePitch = Defaults.getNoteProp(flatNote.note, 'pitch')
         const trackPitch = Defaults.getTrackProp(flatNote.track, 'pitch')
-        const fpitch = semiToneToPitch(notePitch + trackPitch)
-        return Math.floor(fpitch * 100) / 100
+        // not rounded: two decimals of a frequency ratio are up to 32 cents
+        return semiToneToPitch(notePitch + trackPitch)
     }
 
     static applyNoteParams(flatNote, secondsPerTick) {

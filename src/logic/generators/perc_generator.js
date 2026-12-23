@@ -8,7 +8,6 @@ import { soundRegistry } from '../../state/sound_registry.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class PercGenerator extends BaseGenerator {
     static PERC_GENERATION_CONFIGS = Object.freeze({
         basic: {
@@ -17,7 +16,7 @@ export default class PercGenerator extends BaseGenerator {
             loopBeats: 4,
             phrases: [
                 { beat: 0, step: 3, source: 'randomScale' },
-                { beat: 1, step: 2, source: 'reuse', reuseIndex: 0 },
+                { beat: 1, step: 2, source: 'reuse', reuseIdx: 0 },
                 { beat: 2, step: 'random', source: 'randomScale' },
                 { beat: 3, step: 3, source: 'root' },
             ],
@@ -98,7 +97,7 @@ export default class PercGenerator extends BaseGenerator {
         },
         sparse: {
             mode: 'grid',
-            scaleName: 'minor pentatonic',
+            scaleName: 'pentatonic minor',
             loopBeats: 2,
             probabilities: [0.16, 0.08, 0.22, 0.34],
             velocity: {

@@ -2,7 +2,6 @@ import { PLAYBACK_MODE } from '../../core/constants.js'
 import { appState } from '../../state/app_state.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { playbackEvents } from '../../state/event_bus.js'
-import { getAutoAssignService } from '../../state/service_loader.js'
 import { logger } from '../../core/logger.js'
 import { showToast } from '../../core/notify.js'
 import { EVENTS } from '../../core/events.js'
@@ -43,7 +42,7 @@ export default class SelectionCommands {
         try {
             const selectedPattern = appState.selectedPattern
             this.#registry.seq.setBpm(selectedPattern.bpm)
-            const autoAssign = await getAutoAssignService()
+            const autoAssign = await this.#registry.getAutoAssign()
             autoAssign.autoAssignSounds(selectedPattern)
             this.#registry.flatNotes.applyFlatNotes(selectedPattern)
             this.#registry.audioEngine?.invalidateCache()
@@ -67,7 +66,7 @@ export default class SelectionCommands {
                 // abort the sample loading and the change event below).
                 this.#registry.seq?.setBpm(selectedPattern.bpm)
                 if (Object.keys(soundRegistry.sounds).length > 0) {
-                    const autoAssign = await getAutoAssignService()
+                    const autoAssign = await this.#registry.getAutoAssign()
                     autoAssign.autoAssignSounds(selectedPattern)
                 }
                 // The awaits above give the user time to select another pattern:

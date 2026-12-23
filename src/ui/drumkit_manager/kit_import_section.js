@@ -1,27 +1,20 @@
-// src/ui/drumkit_manager/import_section.js
+// src/ui/drumkit_manager/kit_import_section.js
 // Import / save / load / normalize actions for the drumkit manager.
 
 import { playbackEvents } from '../../state/event_bus.js'
-import AudioImportService from '../../logic/services/audio_import_service.js'
 import { showToast } from '../../core/notify.js'
-import { downloadJson } from '../components/ui_utils.js'
+import { downloadJson } from '../components/download.js'
 import { logger } from '../../core/logger.js'
 import { EVENTS } from '../../core/events.js'
 
 const TAG = 'DrumkitManager'
 
-export default class ImportSection {
+export default class KitImportSection {
     #editor
-    #audioImportService
 
     /** @param {import('../drumkit_manager.js').default} editor */
     constructor(editor) {
         this.#editor = editor
-        this.#audioImportService = new AudioImportService({ registry: this.#editor.serviceRegistry })
-    }
-
-    get audioImportService() {
-        return this.#audioImportService
     }
 
     saveCurrentKit() {
@@ -44,13 +37,12 @@ export default class ImportSection {
             const data = JSON.parse(await file.text())
             const kitName = await this.#editor.serviceRegistry.drumkitService.restoreDrumkit(data)
             showToast(`Loaded drumkit "${kitName}"`, 'success')
-            this.#editor.selectedSoundKey = null
-            this.#editor.sync()
+            this.#editor.resetSelection()
         } catch (err) {
             logger.warn(TAG, `Drumkit load failed: ${err.message}`)
             showToast('Invalid drumkit JSON', 'error')
         } finally {
-            /** @type {HTMLInputElement} */ (e.target).value = ''
+            ;/** @type {HTMLInputElement} */ (e.target).value = ''
         }
     }
 
@@ -60,27 +52,27 @@ export default class ImportSection {
         if (!files || files.length === 0) return
 
         try {
-            const { kitName, fileCount, warning } = await this.#audioImportService.importDirectory(files)
+            const { kitName, fileCount, warning } =
+                await this.#editor.serviceRegistry.audioImportService.importDirectory(files)
             if (warning) {
                 showToast(warning, 'warning')
                 return
             }
             if (fileCount > 0) {
-                const assignResult = await this.#audioImportService.autoAssignSounds()
+                const assignResult = await this.#editor.serviceRegistry.audioImportService.autoAssignSounds()
                 if (assignResult?.warning) {
                     showToast(assignResult.warning, 'warning')
                 }
                 this.#editor.serviceRegistry.audioEngine?.invalidateCache()
                 playbackEvents.emit(EVENTS.PATTERN_CHANGE)
                 showToast(`Imported ${fileCount} files into kit "${kitName}"`, 'success')
-                this.#editor.selectedSoundKey = null
-                this.#editor.sync()
+                this.#editor.resetSelection()
             }
         } catch (err) {
             logger.error(TAG, 'Directory import failed', err)
             showToast('Import failed: ' + err.message, 'error')
         }
-        /** @type {HTMLInputElement} */ (e.target).value = ''
+        ;/** @type {HTMLInputElement} */ (e.target).value = ''
     }
 
     /** @param {Event} e */
@@ -111,8 +103,8 @@ export default class ImportSection {
         else showToast('No pattern selected', 'warning')
     }
 
-    onNormalizeAll() {
-        const count = this.#editor.serviceRegistry.drumkitService.normalizeAll()
+    async onNormalizeAll() {
+        const count = await this.#editor.serviceRegistry.drumkitService.normalizeAll()
         if (count > 0) {
             showToast(`Normalized ${count} sample(s)`, 'success')
             this.#editor.sync()

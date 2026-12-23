@@ -74,54 +74,21 @@ describe('lazyService', () => {
         serviceRegistry.reset()
     })
 
-    it('getAutoAssignService creates instance once', async () => {
-        const { getAutoAssignService } = await import('../src/state/service_loader.js')
-        const s1 = await getAutoAssignService()
-        expect(s1).toBeDefined()
-        expect(serviceRegistry.autoAssign).toBe(s1)
+    it.each([
+        ['getAutoAssign', 'autoAssign'],
+        ['getAutoGenerator', 'autoGenerator'],
+        ['getMidiManager', 'midiManager'],
+        ['getWavExporter', 'wavExporter'],
+    ])('%s() builds the service once and registers it', async (getter, key) => {
+        const first = await serviceRegistry[getter]()
+        expect(first).toBeTruthy()
+        expect(serviceRegistry[key]).toBe(first)
+        expect(await serviceRegistry[getter]()).toBe(first)
     })
 
-    it('getAutoGeneratorService creates instance once', async () => {
-        const { getAutoGeneratorService } = await import('../src/state/service_loader.js')
-        const s1 = await getAutoGeneratorService()
-        expect(s1).toBeDefined()
-        expect(serviceRegistry.autoGenerator).toBe(s1)
-    })
-
-    it('lazyService reuses existing instance', async () => {
-        const { getAutoAssignService } = await import('../src/state/service_loader.js')
-        serviceRegistry.autoAssign = { reused: true }
-        const s = await getAutoAssignService()
-        expect(s).toEqual({ reused: true })
-    })
-
-    it('getService rejects unknown lazy service keys', async () => {
-        const { getService } = await import('../src/state/service_loader.js')
-        await expect(getService('nope')).rejects.toThrow(/Unknown lazy service/)
-    })
-
-    it('getMidiManagerService creates instance once', async () => {
-        const { getMidiManagerService } = await import('../src/state/service_loader.js')
-        const s1 = await getMidiManagerService()
-        expect(s1).toBeDefined()
-        expect(serviceRegistry.midiManager).toBe(s1)
-        const s2 = await getMidiManagerService()
-        expect(s2).toBe(s1)
-    })
-
-    it('getHistoryService creates instance once', async () => {
-        const { getHistoryService } = await import('../src/state/service_loader.js')
-        const s1 = await getHistoryService()
-        expect(s1).toBeDefined()
-        expect(typeof s1.canUndo).toBe('boolean')
-        const s2 = await getHistoryService()
-        expect(s2).toBe(s1)
-    })
-
-    it('getService returns the same instance as the dedicated getter', async () => {
-        const { getService, getAutoGeneratorService } = await import('../src/state/service_loader.js')
-        const viaGetter = await getAutoGeneratorService()
-        const viaGeneric = await getService('autoGenerator')
-        expect(viaGeneric).toBe(viaGetter)
+    it('returns the service already registered', async () => {
+        const mine = { reused: true }
+        serviceRegistry.autoAssign = mine
+        expect(await serviceRegistry.getAutoAssign()).toBe(mine)
     })
 })

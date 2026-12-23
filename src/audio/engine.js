@@ -2,16 +2,14 @@ import { PLAYBACK_MODE } from '../core/constants.js'
 import Player from './player.js'
 import Mixer from './mixer.js'
 import { recomputeFlatNotes } from '../patterns/pattern_engine.js'
-import { songPatterns } from '../logic/song_playback.js'
+import { songPatterns } from '../patterns/song_playback.js'
 
 import { playbackEvents } from '../state/event_bus.js'
-import { instrumentsManager } from '../logic/services/instruments_manager/index.js'
 import { getTracksArray } from '../core/tracks.js'
 import { applyTrackParamsToStrip } from './strip_sync.js'
 import { logger, valueOrFallback } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
 import { pushStepLfo } from './step_lfo.js'
-import { createMidiMappingResolver, sendMidiNotes, sendTriggerMidi } from './midi_out.js'
 import { exportOffline as renderOffline } from './offline_export.js'
 import { resolveSelectedPatternIdxGetter } from './selected_pattern_idx.js'
 import { EVENTS } from '../core/events.js'
@@ -24,7 +22,7 @@ export default class Engine {
     #cachedVersion
     /** pattern -> { loop, version, map }, for multi-pattern song playback */
     #perPatternFlatNotes = new Map()
-    #resolveMidiMapping
+    #midiOut
     #workletReady
     #silentBuffer
 
@@ -40,15 +38,14 @@ export default class Engine {
      *   getPlaybackMode?: () => string,
      *   getSongs?: () => import('../model/song_schema.js').Song[],
      *   getSelectedSongIdx?: () => number,
-     *   getAutoGenerator?: () => Promise<import('../state/service_loader.js').AutoGeneratorService>,
+     *   getAutoGenerator?: () => Promise<import('./player.js').TrackGenerator>,
      *   TICK?: number,
-     *   secondsPerTick?: number,
-  *   isOffline?: boolean,
-  *   midiManager?: any,
-  *   transport?: any,
-  *   resourcesLoader?: any,
-  *   getBpm?: (() => number)|null,
-  * }} config
+     *   isOffline?: boolean,
+     *   midiOut?: import('./player.js').MidiSink|null,
+     *   transport?: any,
+     *   resourcesLoader?: any,
+     *   getBpm?: (() => number)|null,
+     * }} config
      */
     constructor(config) {
         this.audioCtx = config.audioCtx
@@ -64,15 +61,12 @@ export default class Engine {
         this.getSelectedSongIdx = config.getSelectedSongIdx ?? (() => 0)
         this.getAutoGenerator = config.getAutoGenerator
         this.TICK = config.TICK
-        this.secondsPerTick = config.secondsPerTick
-        this.instrumentsManager = instrumentsManager
         this.isOffline = !!config.isOffline
-        this.midiManager = config.midiManager ?? null
 
         this.flatNotes = new Map()
         this.#cachedPatternRef = null
         this.#cachedLoop = 0
-        this.#resolveMidiMapping = createMidiMappingResolver()
+        this.#midiOut = config.midiOut ?? null
         this.mixer = new Mixer(this.audioCtx)
         this.player = null
         this.sound = null
@@ -99,17 +93,17 @@ export default class Engine {
                     getPlaybackMode: this.getPlaybackMode,
                     getSong: this.getSong,
                     TICK: this.TICK,
-                    secondsPerTick: this.secondsPerTick,
                     isOffline: this.isOffline,
                     transport: config.transport,
                     resourcesLoader: config.resourcesLoader,
                     getBpm: config.getBpm,
+                    midiOut: this.#midiOut,
                 })
                 this.sound = this.player.sound
 
                 playbackEvents.emit(EVENTS.WORKLET_STATUS_CHANGE, 'active')
             } catch (err) {
-                logger.warn('Engine: worklet init failed, audio unavailable', err)
+                logger.warn('Engine', 'worklet init failed, audio unavailable', err)
                 playbackEvents.emit(EVENTS.WORKLET_STATUS_CHANGE, 'unavailable')
             }
         })()
@@ -195,6 +189,7 @@ export default class Engine {
         this.#cachedPatternRef = null
         this.#cachedVersion = -1
         this.#perPatternFlatNotes.clear()
+        this.#midiOut?.invalidateCache()
         if (this.player) {
             this.player.invalidateCache()
         }
@@ -211,6 +206,7 @@ export default class Engine {
                 throw new Error('Audio engine failed to initialise (worklet unavailable)')
             }
             this.isRunning = true
+            this.#midiOut?.invalidateCache()
             this.nextStepTime = this.audioCtx.currentTime
             this.mixer.start()
 
@@ -251,9 +247,7 @@ export default class Engine {
             this.mixer.transportClock.offset.setValueAtTime(0, this.audioCtx.currentTime)
         }
         this.mixer.stop()
-        if (this.midiManager) {
-            this.midiManager.sendAllNotesOff()
-        }
+        this.#midiOut?.stop()
     }
 
     playNotes = async (tick, atTime) => {
@@ -262,20 +256,6 @@ export default class Engine {
         const pattern = this.patterns[this.getSelectedPatternIdx()]
         await pushStepLfo(this.mixer, pattern, tick, atTime, this.TICK)
         await this.player.playNotes(tick, atTime)
-        sendMidiNotes(
-            {
-                audioCtx: this.audioCtx,
-                patterns: this.patterns,
-                getSelectedPatternIdx: this.getSelectedPatternIdx,
-                TICK: this.TICK,
-                player: this.player,
-                getFlatNotes: (loop) => this.getFlatNotesForCurrentPattern(loop),
-                resolveMapping: this.#resolveMidiMapping,
-                midiManager: this.midiManager,
-            },
-            tick,
-            atTime,
-        )
     }
 
     simpleBeep = async (trackIdx, note = null) => {
@@ -283,18 +263,10 @@ export default class Engine {
         await this.#workletReady
         if (!this.player) return
         if (this.audioCtx?.state === 'suspended') {
-            await (/** @type {AudioContext} */ (this.audioCtx)).resume()
+            await /** @type {AudioContext} */ (this.audioCtx).resume()
         }
 
         await this.player.simpleBeep(trackIdx, note)
-
-        const midi = this.midiManager
-        if (midi && midi.isReady && midi.selectedOutputId) {
-            const pat = this.patterns[this.getSelectedPatternIdx()]
-            const tracks = getTracksArray(pat)
-            const track = typeof trackIdx === 'number' ? tracks[trackIdx] : pat?.tracks?.[trackIdx]
-            sendTriggerMidi({ track, note, resolveMapping: this.#resolveMidiMapping, midiManager: midi })
-        }
     }
 
     playSilentBuffer = () => {

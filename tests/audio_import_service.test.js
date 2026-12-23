@@ -29,7 +29,6 @@ vi.mock('../src/state/event_bus.js', () => ({
 const sharedSoundRegistry = {
     sounds: {},
     drumkitList: [],
-    drumkits: {},
 }
 
 vi.mock('../src/state/service_loader.js', () => ({
@@ -74,7 +73,6 @@ describe('AudioImportService', () => {
 
         sharedSoundRegistry.sounds = {}
         sharedSoundRegistry.drumkitList = []
-        sharedSoundRegistry.drumkits = {}
         sharedAppState.selectedDrumkitIdx = 0
         sharedAppState.patterns = []
         sharedAppState.selectedPatternIdx = 0
@@ -107,8 +105,8 @@ describe('AudioImportService', () => {
         const service = new AudioImportService({ registry: serviceRegistry })
         await service.importDirectory(files)
 
-        expect(sharedSoundRegistry.drumkits['my_drums']).toBeDefined()
-        expect(sharedSoundRegistry.drumkits['my_drums'].instruments).toHaveLength(1)
+        const kit = sharedSoundRegistry.drumkitList.find(({ name }) => name === 'my_drums')
+        expect(kit.instruments).toHaveLength(1)
     })
 
     it('adds drumkit to drumkitList', async () => {

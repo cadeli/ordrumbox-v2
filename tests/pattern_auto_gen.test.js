@@ -25,11 +25,11 @@ vi.mock('../src/state/service_loader.js', () => {
             addTrack: vi.fn(),
         },
         flatNotes: { applyFlatNotes: vi.fn() },
+        getAutoGenerator: vi.fn(),
     }
     return {
         serviceRegistry: registry,
         getServices: () => registry,
-        getAutoGeneratorService: vi.fn(),
     }
 })
 
@@ -66,7 +66,6 @@ import { PatternAutoGen } from '../src/logic/services/pattern_auto_gen.js'
 import { playbackEvents } from '../src/state/event_bus.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
 import { appState } from '../src/state/app_state.js'
-import { getAutoGeneratorService } from '../src/state/service_loader.js'
 import { DRUM_TYPES } from '../src/core/drum_taxonomy.js'
 import { showToast } from '../src/core/notify.js'
 import { EVENTS } from '../src/core/events.js'
@@ -125,18 +124,18 @@ describe('PatternAutoGen', () => {
             setPattern([])
             const generate = vi.fn()
             const mockAutoGen = { structureGen: {} }
-            getAutoGeneratorService.mockResolvedValue(mockAutoGen)
+            serviceRegistry.getAutoGenerator.mockResolvedValue(mockAutoGen)
 
             await patternAutoGen.toggleAutoGeneration(DRUM_TYPES, generate)
 
-            expect(getAutoGeneratorService).toHaveBeenCalled()
+            expect(serviceRegistry.getAutoGenerator).toHaveBeenCalled()
             expect(generate).toHaveBeenCalledWith(appState.patterns[0], mockAutoGen)
         })
 
         it('toggle-on: converts a string type to a Set', async () => {
             setPattern([])
             const generate = vi.fn()
-            getAutoGeneratorService.mockResolvedValue({})
+            serviceRegistry.getAutoGenerator.mockResolvedValue({})
 
             await patternAutoGen.toggleAutoGeneration('BASS', generate)
 
@@ -146,7 +145,7 @@ describe('PatternAutoGen', () => {
         it('toggle-on: converts an array type to a Set', async () => {
             setPattern([])
             const generate = vi.fn()
-            getAutoGeneratorService.mockResolvedValue({})
+            serviceRegistry.getAutoGenerator.mockResolvedValue({})
 
             await patternAutoGen.toggleAutoGeneration(['BASS', 'PIANO'], generate)
 
@@ -178,7 +177,7 @@ describe('PatternAutoGen', () => {
 
         it('cancels the undo transaction and toasts when generation throws', async () => {
             setPattern([])
-            getAutoGeneratorService.mockResolvedValue({
+            serviceRegistry.getAutoGenerator.mockResolvedValue({
                 generatePattern: vi.fn(() => {
                     throw new Error('boom')
                 }),
@@ -197,7 +196,7 @@ describe('PatternAutoGen', () => {
 
         it('always publishes NOTE_CHANGE + PATTERN_CHANGE as one batch', async () => {
             setPattern([])
-            getAutoGeneratorService.mockResolvedValue({})
+            serviceRegistry.getAutoGenerator.mockResolvedValue({})
             const generate = vi.fn()
 
             await patternAutoGen.toggleAutoGeneration(DRUM_TYPES, generate)
@@ -214,7 +213,7 @@ describe('PatternAutoGen', () => {
             const bass = { name: 'BASS', auto: false }
             const pattern = setPattern([kick, bass])
             const generatePattern = vi.fn()
-            getAutoGeneratorService.mockResolvedValue({ generatePattern })
+            serviceRegistry.getAutoGenerator.mockResolvedValue({ generatePattern })
 
             await patternAutoGen.toggleDrums()
 
@@ -230,7 +229,7 @@ describe('PatternAutoGen', () => {
             const kick = { name: 'KICK', auto: true, _toolbarAuto: true }
             setPattern([kick])
             const generatePattern = vi.fn()
-            getAutoGeneratorService.mockResolvedValue({ generatePattern })
+            serviceRegistry.getAutoGenerator.mockResolvedValue({ generatePattern })
 
             await patternAutoGen.toggleDrums()
 
@@ -257,7 +256,7 @@ describe('PatternAutoGen', () => {
         it('creates the BASS track from the genre structure with the BASS1 preset', async () => {
             const pattern = setPattern([])
             const autoGen = mockStructureGen()
-            getAutoGeneratorService.mockResolvedValue(autoGen)
+            serviceRegistry.getAutoGenerator.mockResolvedValue(autoGen)
             const added = { name: 'BASS' }
             serviceRegistry.cmd.addTrack.mockReturnValue(added)
 
@@ -280,7 +279,7 @@ describe('PatternAutoGen', () => {
         it('uses the chordStab fallback and the PIANO preset when the structure has no PIANO entry', async () => {
             const pattern = setPattern([])
             const autoGen = mockStructureGen({})
-            getAutoGeneratorService.mockResolvedValue(autoGen)
+            serviceRegistry.getAutoGenerator.mockResolvedValue(autoGen)
             const added = { name: 'PIANO' }
             serviceRegistry.cmd.addTrack.mockReturnValue(added)
 
@@ -295,7 +294,7 @@ describe('PatternAutoGen', () => {
             const existing = { name: 'BASS', auto: false }
             setPattern([existing])
             const autoGen = mockStructureGen()
-            getAutoGeneratorService.mockResolvedValue(autoGen)
+            serviceRegistry.getAutoGenerator.mockResolvedValue(autoGen)
 
             await patternAutoGen.toggleMelodic('BASS')
 

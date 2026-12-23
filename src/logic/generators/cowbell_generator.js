@@ -7,7 +7,6 @@ import BaseGenerator from './base_generator.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class CowbellGenerator extends BaseGenerator {
     static COWBELL_GENERATION_CONFIGS = Object.freeze({
         basic: {

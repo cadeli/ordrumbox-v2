@@ -209,11 +209,15 @@ export default class PatternSettingsPanel {
     }
 
     #bindDrumkitSelect() {
-        this.#life.listen(this.#drumkitSelect, 'change', () => onDrumkitSelectChange(this.#drumkitSelect, this.#getCmd()))
+        this.#life.listen(this.#drumkitSelect, 'change', () =>
+            onDrumkitSelectChange(this.#drumkitSelect, this.#getCmd()),
+        )
     }
 
     #bindPatternSelect() {
-        this.#life.listen(this.#patternSelect, 'change', () => onPatternSelectChange(this.#patternSelect, this.#getCmd()))
+        this.#life.listen(this.#patternSelect, 'change', () =>
+            onPatternSelectChange(this.#patternSelect, this.#getCmd()),
+        )
     }
 
     // ── Generation buttons ───────────────────────────────────────────

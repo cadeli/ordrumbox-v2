@@ -14,7 +14,7 @@ export default class SongStructure {
      * `arpege` were never picked by the pipeline at all. Generation now draws one
      * at random from the genre's list (see AutoGenerator.generateTrack) — an
      * unconditional draw for BASS, so it also overrides a hand-set
-     * `track.auto_variant`.
+     * `track.autoVariant`.
      */
     static BASS_VARIANTS_BY_GENRE = Object.freeze({
         house: ['groove', 'stepping', 'basic', 'melodic'],
@@ -65,7 +65,9 @@ export default class SongStructure {
         if (!tags) return null
         // A pattern's tags are a list: the first one naming a known style is its genre.
         if (Array.isArray(tags)) {
-            const known = tags.map((tag) => String(tag).toLowerCase().trim()).find((tag) => SongStructure.STYLE_TO_GENRE[tag])
+            const known = tags
+                .map((tag) => String(tag).toLowerCase().trim())
+                .find((tag) => SongStructure.STYLE_TO_GENRE[tag])
             return known ? SongStructure.STYLE_TO_GENRE[known] : null
         }
         const style =

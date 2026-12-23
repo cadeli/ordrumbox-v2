@@ -15,11 +15,11 @@ export function hzToNote(hz) {
     const midi = Math.round(midiFloat)
     const cents = Math.round((midiFloat - midi) * 100)
 
-    const noteIndex = ((midi % 12) + 12) % 12
+    const noteIdx = ((midi % 12) + 12) % 12
     const octave = Math.floor(midi / 12) - 1
 
     return {
-        note: NOTE_NAMES[noteIndex],
+        note: NOTE_NAMES[noteIdx],
         octave,
         cents,
         midi,

@@ -6,11 +6,10 @@ import { logger } from '../core/logger.js'
 import { EVENTS } from '../core/events.js'
 
 import DetailSection from './drumkit_manager/detail_section.js'
-import ImportSection from './drumkit_manager/import_section.js'
+import KitImportSection from './drumkit_manager/kit_import_section.js'
 
 export default class DrumkitManager extends BasePanel {
     #selectedSoundKey
-    #knobs
     #listEl
     #detailEl
     #drumkitChangeDebounce
@@ -19,16 +18,10 @@ export default class DrumkitManager extends BasePanel {
     #serviceRegistry
 
     get knobs() {
-        return this.#knobs
-    }
-    set knobs(v) {
-        this.#knobs = v
+        return this.#detail?.knobs ?? []
     }
     get selectedSoundKey() {
         return this.#selectedSoundKey
-    }
-    set selectedSoundKey(v) {
-        this.#selectedSoundKey = v
     }
     get serviceRegistry() {
         return this.#serviceRegistry
@@ -40,7 +33,6 @@ export default class DrumkitManager extends BasePanel {
         this.#selectedSoundKey = null
         this.#listEl = null
         this.#detailEl = null
-        this.#knobs = []
         this.#drumkitChangeDebounce = null
     }
 
@@ -76,7 +68,7 @@ export default class DrumkitManager extends BasePanel {
         this.#detailEl = this.container.querySelector('#dm-detail')
 
         this.#detail = new DetailSection(this, this.#detailEl)
-        this.#importSection = new ImportSection(this)
+        this.#importSection = new KitImportSection(this)
 
         this.listen(this.container.querySelector('#dm-add-sample'), 'click', () => {
             ;/** @type {HTMLElement} */ (this.container.querySelector('#dm-add-file')).click()
@@ -118,6 +110,12 @@ export default class DrumkitManager extends BasePanel {
     }
     selectSound(key) {
         this.#selectSound(key)
+    }
+
+    /** The kit or its samples changed: select its first sample again. */
+    resetSelection() {
+        this.#selectedSoundKey = null
+        this.sync()
     }
 
     subscribe() {
@@ -163,7 +161,7 @@ export default class DrumkitManager extends BasePanel {
 
             const name = document.createElement('span')
             name.className = 'dm-list-name'
-            name.textContent = `${s.display_name ?? s.url} [${s.kitName}]`
+            name.textContent = `${s.displayName ?? s.url} [${s.kitName}]`
 
             item.appendChild(name)
             this.listen(item, 'click', () => this.#selectSound(s.url))
@@ -187,7 +185,10 @@ export default class DrumkitManager extends BasePanel {
             this.#detail.drawWaveform(sound, this.#serviceRegistry.drumkitService.getAnalysisInfo(sound))
         }
         clearTimeout(this.#drumkitChangeDebounce)
-        this.#drumkitChangeDebounce = setTimeout(() => playbackEvents.emit(EVENTS.DRUMKIT_CHANGE), 200)
+        this.#drumkitChangeDebounce = setTimeout(() => {
+            this.#serviceRegistry.drumkitService.saveSound(sound.url)
+            playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
+        }, 200)
     }
 
     audition(url) {
@@ -209,9 +210,8 @@ export default class DrumkitManager extends BasePanel {
     removeSample(soundKey) {
         const displayName = this.#serviceRegistry.drumkitService.removeSample(soundKey)
         if (displayName) {
-            this.#selectedSoundKey = null
             showToast(`Removed "${displayName}"`, 'success')
-            this.sync()
+            this.resetSelection()
         }
     }
 
@@ -226,7 +226,7 @@ export default class DrumkitManager extends BasePanel {
         try {
             const arrayBuffer = await file.arrayBuffer()
             const buffer = await ctx.decodeAudioData(arrayBuffer)
-            const replaced = await this.#serviceRegistry.drumkitService.replaceSampleBuffer(soundKey, buffer, file.name)
+            const replaced = await this.#serviceRegistry.drumkitService.replaceSample(soundKey, file, buffer)
             if (!replaced) {
                 showToast(`Sample "${soundKey}" is no longer in the kit`, 'warning')
             } else {

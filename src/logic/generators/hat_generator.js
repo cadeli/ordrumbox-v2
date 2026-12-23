@@ -8,7 +8,6 @@ import { pickRandom } from '../../core/random.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class HatGenerator extends BaseGenerator {
     static HAT_GENERATION_CONFIGS = Object.freeze({
         chh16thLocked: {
@@ -76,7 +75,6 @@ export default class HatGenerator extends BaseGenerator {
             loopBeats: 4,
             rollBeat: 3,
             retriggerCount: 4,
-            rate: 86,
             velocity: {
                 base: 0.38,
                 accentOnBeat: 0.18,
@@ -154,7 +152,6 @@ export default class HatGenerator extends BaseGenerator {
             loopBeats: 4,
             rollBeat: 3,
             retriggerCount: 3,
-            rate: 86,
             velocity: {
                 base: 0.5,
                 accentOnBeat: 0.2,
@@ -294,8 +291,8 @@ export default class HatGenerator extends BaseGenerator {
                 const absoluteStep = beat * stepsPerBeat + step
                 if (absoluteStep >= loopPointAbsolute) continue
 
-                const patternIndex = absoluteStep % velocityPattern.length
-                const patternVelocity = velocityPattern[patternIndex] ?? defaultPatternVelocity
+                const patternIdx = absoluteStep % velocityPattern.length
+                const patternVelocity = velocityPattern[patternIdx] ?? defaultPatternVelocity
                 const isAccent = step % accentEvery === 0
                 const isBell = hasBell && config.bell?.step === step
 
@@ -352,9 +349,9 @@ export default class HatGenerator extends BaseGenerator {
     generateHatRollVariant = (hatTrack, config) => {
         const loopPointAbsolute = this.getLoopPointAbsolute(hatTrack, config, 4)
         const stepsPerBeat = hatTrack.stepsPerBeat ?? 4
-        const rollBeat = config.rollBeat ?? Math.max(0, (hatTrack.beatCount ?? 1) - 1)
+        const lastBeat = Math.max(0, (hatTrack.beatCount ?? 1) - 1)
+        const rollBeat = Math.min(config.rollBeat ?? lastBeat, lastBeat)
         const retriggerCount = config.retriggerCount ?? 4
-        const rate = config.rate ?? 1
 
         for (let step = 0; step < stepsPerBeat; step++) {
             const absoluteStep = rollBeat * stepsPerBeat + step
@@ -374,10 +371,7 @@ export default class HatGenerator extends BaseGenerator {
                     ghost: step !== 0,
                 }),
             )
-            if (ratchetCount > 1) {
-                note.retriggerCount = ratchetCount
-                note.rate = rate
-            }
+            this.setRatchet(note, ratchetCount)
         }
     }
 

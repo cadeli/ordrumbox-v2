@@ -11,7 +11,7 @@
 //      "Matches the worklet synth_voice_source.js #lfoValue() mapping",
 //      meaning it is a hand-maintained mapping, hence a natural candidate
 //      for drift)
-//   3. src/logic/lfo_engine.js::computeTrackLfoValues(), used by
+//   3. src/audio/lfo_engine.js::computeTrackLfoValues(), used by
 //      src/audio/engine.js:200 for a snapshot at note trigger time
 //
 // This is exactly the class of bug already encountered (LFO1 → octave VCO1:

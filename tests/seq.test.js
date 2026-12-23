@@ -18,7 +18,7 @@ vi.mock('../src/audio/stall_detector.js', () => ({
         stop() {}
     },
 }))
-vi.mock('../src/core/timerworker.js', () => ({}))
+vi.mock('../src/core/timer_worker.js', () => ({}))
 
 class MockWorker {
     constructor() {

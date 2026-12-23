@@ -27,7 +27,6 @@ const SONGS_STORE = 'songs'
  *           applyToAppState for why fixPattern must NOT run here)
  * @property {import('../../model/song_schema.js').Song[]} songs
  * @property {number} [selectedPatternIdx]
- * @property {number} [selectedPatternNum] former name of selectedPatternIdx
  * @property {number} [selectedSongIdx]
  */
 
@@ -40,7 +39,6 @@ export class SongService {
     constructor(registry) {
         this.#registry = registry
     }
-
 
     #loadGeneration = 0
 
@@ -162,4 +160,3 @@ export class SongService {
         return data
     }
 }
-

@@ -131,7 +131,7 @@ describe('Soft Synth Editor display', () => {
         if (appContentEl && trackEditor.synthEditor.panel) {
             appContentEl.appendChild(trackEditor.synthEditor.panel)
         }
-        trackEditor.track = mockTrack
+        trackEditor.setTrack(mockTrack, 0)
     })
 
     it('creates the soft-synth-panel in app-content (hidden by default)', () => {

@@ -35,6 +35,65 @@ describe('Undo Roundtrip & State Inversion', () => {
         serviceRegistry.cmd = cmd
     })
 
+    // Every entry refers to notes, tracks and patterns as objects. An undo that put
+    // copies back left the entries before it acting on objects nobody plays any more.
+    describe('Entries that touch the same objects', () => {
+        const content = () =>
+            JSON.stringify(appState.patterns, (key, value) => (key === '_revision' ? undefined : value))
+
+        it('walks back and forth through every kind of edit of one note', async () => {
+            const pattern = cmd.addPattern('P')
+            const kick = cmd.addTrack(pattern, 'KICK', 4)
+            history.clear()
+
+            let note
+            const steps = [
+                () => (note = cmd.addNote(kick, 0, 0, 0)),
+                () => cmd.updateNote(kick, note, { velocity: 0.3 }),
+                () => cmd.setStepsPerBeat(kick, 8),
+                () => cmd.updateNote(kick, note, { pitch: 4 }),
+                () => cmd.pasteStepNotes(kick, 0, 0, [{ pitch: 9 }]),
+                () => cmd.cleanTrack(kick),
+                () => cmd.recordTransaction('Import', () => cmd.addPattern('Imported')),
+                () => {
+                    cmd.beginGenerationUndo(pattern)
+                    kick.notes = []
+                    cmd.addNote(kick, 1, 0)
+                    cmd.addTrack(pattern, 'BASS')
+                    cmd.commitGenerationUndo()
+                },
+                () => cmd.deleteNote(kick, kick.notes[0]),
+                () => cmd.removeTrack(pattern, 0),
+                () => cmd.cleanPattern(pattern),
+            ]
+            const states = [content()]
+            for (const step of steps) {
+                step()
+                states.push(content())
+            }
+            expect(history.pastLength).toBe(steps.length)
+
+            for (let round = 0; round < 2; round++) {
+                for (let i = steps.length - 1; i >= 0; i--) {
+                    history.undo()
+                    expect(content(), `undo of step ${i}`).toBe(states[i])
+                }
+                for (let i = 1; i <= steps.length; i++) {
+                    history.redo()
+                    expect(content(), `redo of step ${i - 1}`).toBe(states[i])
+                }
+            }
+        })
+
+        it('keeps a pattern selected when the added one is undone', () => {
+            cmd.addPattern('A')
+            cmd.addPattern('B')
+            appState.selectedPatternIdx = 1
+            history.undo()
+            expect(appState.selectedPattern.name).toBe('A')
+        })
+    })
+
     describe('Roundtrip 1: 15-step Deep Mutation & Complete Inversion', () => {
         it('restores the exact initial pattern state after 15 varied mutations', () => {
             // ── Baseline Pattern P0 ──────────────────────────────────────────

@@ -1,17 +1,17 @@
 // src/ui/pattern_panel/pointer_section.js
 // Mouse interactions on the grid: click routing, volume sliders, hover tooltip.
 
-import { getNoteAbsoluteStep, notesAtStep } from '../../core/notes.js'
+import { notesAtStep } from '../../core/notes.js'
 import { getTracksArray } from '../../core/tracks.js'
 import { EVENTS } from '../../core/events.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
+import { emitNotePicked } from '../components/note_edit.js'
 import { formatNoteTooltip } from '../components/ui_utils.js'
 
 export default class PointerSection {
     #editor
     #tooltip = null
 
-    /** @param {import('../pattern_panel.js').default} editor */
     /** @param {import('../pattern_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
@@ -123,7 +123,8 @@ export default class PointerSection {
         // selected note deletes it: that click is not a click.
         if (this.#editor.drag?.consumeClick()) return
 
-        this.#editor.rangeAnchor = null
+        const selection = this.#editor.gridSelection
+        selection.endRange()
 
         const actionBtn = /** @type {HTMLElement|null} */ (target.closest('.pp-action-btn'))
         if (actionBtn) {
@@ -146,7 +147,10 @@ export default class PointerSection {
             !target.closest('.pp-cell') &&
             !target.closest('.pp-volume')
         ) {
-            const trackIdx = parseInt(/** @type {HTMLElement|null} */ (trackEl.querySelector('.pp-track-name'))?.dataset.track, 10)
+            const trackIdx = parseInt(
+                /** @type {HTMLElement|null} */ (trackEl.querySelector('.pp-track-name'))?.dataset.track,
+                10,
+            )
             if (isNaN(trackIdx)) return
             this.#editor.selection.selectTrack(trackIdx)
             return
@@ -179,8 +183,10 @@ export default class PointerSection {
         if (target.closest('#pp-add-track')) {
             const pattern = this.#editor.appState.selectedPattern
             if (!pattern) return
-            const trackCount = getTracksArray(pattern).length + 1
-            this.#editor.serviceRegistry.cmd?.addTrack(pattern, `T${trackCount}`)
+            const names = new Set(getTracksArray(pattern).map((t) => t.name))
+            let trackNumber = names.size + 1
+            while (names.has(`T${trackNumber}`)) trackNumber++
+            this.#editor.serviceRegistry.cmd?.addTrack(pattern, `T${trackNumber}`)
             this.#editor.emitStructureChange()
             return
         }
@@ -193,7 +199,7 @@ export default class PointerSection {
             const trackIdx = this.#editor.effectiveTrackIdx
             if (trackIdx < 0 || trackIdx >= tracks.length) return
             this.#editor.serviceRegistry.cmd?.removeTrack(pattern, trackIdx)
-            this.#editor.gridTrackIdx = -1
+            selection.removeRow(trackIdx)
             this.#editor.emitStructureChange()
             return
         }
@@ -205,9 +211,7 @@ export default class PointerSection {
         const beatStep = parseInt(cell.dataset.step, 10)
         if (isNaN(trackIdx) || isNaN(beat) || isNaN(beatStep)) return
 
-        this.#editor.focusRowIdx = trackIdx
-        this.#editor.cursorBeat = beat
-        this.#editor.cursorBeatStep = beatStep
+        selection.moveCursorTo(trackIdx, beat, beatStep)
 
         const resolved = this.#resolveNotesAtStep(trackIdx, beat, beatStep)
         if (!resolved) return
@@ -218,46 +222,27 @@ export default class PointerSection {
             const voiceIdx = sliceEl ? parseInt(sliceEl.dataset.voiceIdx, 10) : 0
             const note = notesAtStep[Math.min(voiceIdx, notesAtStep.length - 1)]
 
-            if (this.#editor.selectedNote === note && this.#editor.gridTrackIdx === trackIdx) {
+            if (selection.note === note && selection.trackIdx === trackIdx) {
                 this.#editor.serviceRegistry.cmd.deleteNote(track, note)
                 this.#editor.clearSelection()
                 this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
             } else {
-                this.#editor.selectedNote = note
-                this.#editor.gridTrackIdx = trackIdx
-                this.#editor.selectedByPointer = true
-                this.#editor.applySelection()
-                const pos = getNoteAbsoluteStep({ beat, beatStep }, track.stepsPerBeat ?? 4)
-                this.#editor.playbackEvents.batch(() => {
-                    this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, { track, trackIdx })
-                    this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, { track, trackIdx, note, pos, beat, beatStep })
-                })
-                this.#editor.serviceRegistry.seq?.simpleBeep(trackIdx, note)
+                this.#pickNote(track, trackIdx, note)
             }
             return
         }
 
         const newNote = this.#editor.serviceRegistry.cmd.addNote(track, beat, beatStep)
-        this.#editor.selectedNote = newNote
-        this.#editor.gridTrackIdx = trackIdx
-        this.#editor.selectedByPointer = true
         this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
+        this.#pickNote(track, trackIdx, newNote)
+    }
+
+    /** @param {import('../../model/track_schema.js').Track} track @param {number} trackIdx @param {import('../../core/note_schema.js').Note} note */
+    #pickNote(track, trackIdx, note) {
+        this.#editor.gridSelection.selectNote(trackIdx, note, { isPicked: true })
         this.#editor.applySelection()
-
-        const pos = getNoteAbsoluteStep({ beat, beatStep }, track.stepsPerBeat ?? 4)
-        this.#editor.playbackEvents.batch(() => {
-            this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, { track, trackIdx })
-            this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, {
-                track,
-                trackIdx,
-                note: newNote,
-                pos,
-                beat,
-                beatStep,
-            })
-        })
-
-        this.#editor.serviceRegistry.seq?.simpleBeep(trackIdx, newNote)
+        emitNotePicked({ bus: this.#editor.playbackEvents, track, trackIdx, note })
+        this.#editor.serviceRegistry.seq?.simpleBeep(trackIdx, note)
     }
 
     /** @param {Event} e */
@@ -284,6 +269,8 @@ export default class PointerSection {
         if (masterSlider) {
             const value = parseFloat(masterSlider.value)
             this.#editor.serviceRegistry.audioEngine?.mixer?.setMasterBus({ master: value })
+            // The output panel owns the master settings: it saves the value.
+            this.#editor.playbackEvents.emit(EVENTS.MASTER_VOLUME_CHANGE, value)
         }
     }
 }

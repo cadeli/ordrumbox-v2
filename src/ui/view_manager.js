@@ -210,8 +210,7 @@ export default class ViewManager {
             const idx = appState.selectedTrackIdx
             const track = pattern?.tracks?.[idx]
             if (track) {
-                this.#trackEditor.track = track
-                this.#trackEditor.selectedTrackIdx = idx
+                this.#trackEditor.setTrack(track, idx)
                 this.#trackEditor.sync()
             }
         }

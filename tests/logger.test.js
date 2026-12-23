@@ -91,7 +91,7 @@ describe('log config', () => {
     afterEach(() => {
         logger.clearTagLevels()
         logger.setLevel(logger.LEVELS.ERROR)
-        delete /** @type {any} */ (window).logger
+        delete (/** @type {any} */ (window).logger)
     })
 
     it('reads ?log= with and without an explicit level', () => {

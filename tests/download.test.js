@@ -1,39 +1,39 @@
-import { describe, it, expect, vi } from 'vitest'
-import { downloadBlob } from '../src/core/download.js'
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { downloadBlob, downloadJson } from '../src/ui/components/download.js'
 
-describe('downloadBlob', () => {
-    it('creates an anchor, sets href/download, clicks, and revokes the URL', () => {
-        const mockUrl = 'blob:mock'
-        const mockAnchor = { href: '', download: '', click: vi.fn() }
-        const createObjectUrlSpy = vi.fn(() => mockUrl)
-        const revokeObjectUrlSpy = vi.fn()
-        const createElementSpy = vi.fn(() => mockAnchor)
+describe('file downloads', () => {
+    /** @type {{href: string, name: string}[]} */
+    let clicked
 
-        vi.stubGlobal('URL', { createObjectURL: createObjectUrlSpy, revokeObjectURL: revokeObjectUrlSpy })
-        vi.stubGlobal('document', { createElement: createElementSpy })
-
-        downloadBlob(new Blob(['x']), 'file.wav')
-
-        expect(createElementSpy).toHaveBeenCalledWith('a')
-        expect(mockAnchor.href).toBe(mockUrl)
-        expect(mockAnchor.download).toBe('file.wav')
-        expect(mockAnchor.click).toHaveBeenCalled()
-        expect(revokeObjectUrlSpy).toHaveBeenCalledWith(mockUrl)
-
-        vi.unstubAllGlobals()
+    beforeEach(() => {
+        clicked = []
+        vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:mock'), revokeObjectURL: vi.fn() })
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
+            clicked.push({ href: this.href, name: this.download })
+        })
     })
 
-    it('downloadWav defaults filename to pattern.wav', async () => {
-        const { default: WavExporter } = await import('../src/audio/export/wav_exporter.js')
-        const exporter = new WavExporter()
-
-        const mockAnchor = { href: '', download: '', click: vi.fn() }
-        vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
-        vi.stubGlobal('document', { createElement: vi.fn(() => mockAnchor) })
-
-        exporter.downloadWav(new Blob(['x']), null)
-        expect(mockAnchor.download).toBe('pattern.wav')
-
+    afterEach(() => {
         vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+    })
+
+    it('saves a blob under the given name, then frees its URL', () => {
+        downloadBlob(new Blob(['x']), 'file.wav')
+
+        expect(clicked).toEqual([{ href: 'blob:mock', name: 'file.wav' }])
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+    })
+
+    it('saves data as a JSON file', async () => {
+        downloadJson({ a: 1 }, 'file.json')
+
+        expect(clicked).toEqual([{ href: 'blob:mock', name: 'file.json' }])
+        const [blob] = vi.mocked(URL.createObjectURL).mock.calls[0]
+        expect(blob.type).toBe('application/json')
+        expect(JSON.parse(await blob.text())).toEqual({ a: 1 })
     })
 })

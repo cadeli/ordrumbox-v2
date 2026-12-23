@@ -1,4 +1,4 @@
-import { computeLfoValue } from '../audio/math.js'
+import { computeLfoValue } from './math.js'
 
 /**
  * LFO-capable keys of a track. Typing the map with these literal keys makes

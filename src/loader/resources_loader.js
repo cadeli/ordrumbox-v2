@@ -3,6 +3,7 @@ import { soundRegistry } from '../state/sound_registry.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { fixPatterns, fixSongs } from '../patterns/fixer.js'
 import { kitsFromFile, libraryFromFile } from '../patterns/file_format.js'
+import { mergeKits } from '../patterns/kit_merge.js'
 import { idbGet, idbPut } from '../core/idb.js'
 import {
     cachePatterns,
@@ -14,7 +15,7 @@ import {
 } from '../cache/idb_cache.js'
 import { getTracksArray } from '../core/tracks.js'
 import { logger } from '../core/logger.js'
-import { showToast } from '../core/notify.js'
+import { reportUserError, showToast } from '../core/notify.js'
 import { EVENTS } from '../core/events.js'
 import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS, normalizeColorScheme, PLAYBACK_MODE } from '../core/constants.js'
 import SampleLoadingSection from './sample_loading_section.js'
@@ -33,9 +34,6 @@ import SampleLoadingSection from './sample_loading_section.js'
  * @property {number} [selectedTrackIdx]
  * @property {string} [currentView]
  * @property {string} [playMode] 'pattern' or 'song'
- * @property {number} [selectedDrumkitNum] legacy name of selectedDrumkitIdx
- * @property {number} [selectedPatternNum] legacy name of selectedPatternIdx
- * @property {number} [selectedTrackNum] legacy name of selectedTrackIdx
  */
 
 export default class ResourcesLoader {
@@ -192,11 +190,13 @@ export default class ResourcesLoader {
         let jsonDrumkits = await getCachedDrumkits()
         if (!jsonDrumkits) {
             const shipped = kitsFromFile(await this.loadJsonResource(file))
-            const shippedNames = new Set(shipped.map((kit) => kit.name))
-            // an outdated list may hold kits the user imported: keep those
             const previous = Object.values((await getCachedDrumkits({ anyRevision: true })) ?? {})
-            jsonDrumkits = [...shipped, ...previous.filter((kit) => !shippedNames.has(kit.name))]
-            await cacheDrumkits(jsonDrumkits)
+            jsonDrumkits = mergeKits(shipped, previous)
+            try {
+                await cacheDrumkits(jsonDrumkits)
+            } catch {
+                // cacheDrumkits already logged — the kits just loaded still work
+            }
         } else {
             logger.debug('ResourcesLoader', 'Drumkit list loaded from IDB cache')
         }
@@ -208,17 +208,23 @@ export default class ResourcesLoader {
         this.isDrumkitListLoaded = true
     }
 
-    async loadScales(file) {
+    async loadScales(file = ResourcesLoader.SCALES_URL) {
         const scales = await this.loadJsonResource(file)
         Object.assign(soundRegistry.scales, scales)
     }
 
-    async loadGeneratedSounds(file) {
+    async loadGeneratedSounds(file = ResourcesLoader.GENERATED_SOUNDS_URL) {
         const gen = ++this.#loadGeneration
         let generatedSounds = await getCachedGeneratedSounds()
         if (!generatedSounds) {
-            generatedSounds = await this.loadJsonResource(file)
-            await cacheGeneratedSounds(generatedSounds)
+            // another app version may ship new presets: add them to the user's own
+            const previous = await getCachedGeneratedSounds({ anyVersion: true })
+            generatedSounds = { ...(await this.loadJsonResource(file)), ...previous }
+            try {
+                await cacheGeneratedSounds(generatedSounds)
+            } catch {
+                // cacheGeneratedSounds already logged — the presets just loaded still work
+            }
         } else {
             logger.debug('ResourcesLoader', 'Generated sounds loaded from IDB cache')
         }
@@ -326,10 +332,6 @@ export default class ResourcesLoader {
         s.selectedDrumkitIdx = appState.selectedDrumkitIdx
         s.selectedPatternIdx = appState.selectedPatternIdx
         s.selectedTrackIdx = appState.selectedTrackIdx
-        // the legacy keys are dropped on save, so a snapshot only carries one spelling
-        delete s.selectedDrumkitNum
-        delete s.selectedPatternNum
-        delete s.selectedTrackNum
         s.currentView = this.#serviceRegistry?.viewManager?.currentView ?? appState.currentView ?? 'edit'
         appState.currentView = s.currentView
         s.playMode = appState.playMode
@@ -347,16 +349,34 @@ export default class ResourcesLoader {
     }
 
     #persistTimer = null
+    #persistDrumkitsTimer = null
 
     /**
-     * Drop the pending debounced write. Called before clearing the caches and
+     * Drop the pending debounced writes. Called before clearing the caches and
      * before re-importing: a write armed <500ms earlier used to fire after the
      * clear and silently re-populate the entry the user had just wiped.
      */
     cancelPendingPersist = () => {
-        if (!this.#persistTimer) return
         clearTimeout(this.#persistTimer)
         this.#persistTimer = null
+    }
+
+    /** Same as cancelPendingPersist, for the drum kits. */
+    cancelPendingDrumkitsPersist = () => {
+        clearTimeout(this.#persistDrumkitsTimer)
+        this.#persistDrumkitsTimer = null
+    }
+
+    /** Saves the kit list (debounced: a knob drag asks for it many times). */
+    persistDrumkits = () => {
+        this.cancelPendingDrumkitsPersist()
+        this.#persistDrumkitsTimer = setTimeout(async () => {
+            try {
+                await cacheDrumkits(structuredClone(soundRegistry.drumkitList))
+            } catch (err) {
+                reportUserError('Drumkits.persist', 'Drum kit changes are not being saved', { cause: err })
+            }
+        }, 500)
     }
 
     persistPatterns = () => {
@@ -430,14 +450,6 @@ export default class ResourcesLoader {
         })
         this.#serviceRegistry.history?.clear()
         this.#autoPersistEnabled = true
-    }
-
-    onSoundsProgress = (progress) => {
-        if (typeof document === 'undefined') return
-        const progressBar = /** @type {HTMLProgressElement|null} */ (document.getElementById('resourcesProgressBar'))
-        if (progressBar) {
-            progressBar.value = progress
-        }
     }
 
     getUnloadedSamplesFromDrumkits = (drumkits) => {

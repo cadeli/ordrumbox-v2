@@ -30,7 +30,7 @@ export default class Transport {
     ensureTimerWorker = () => {
         if (this.timerWorker) return
 
-        this.timerWorker = new Worker(new URL('../../core/timerworker.js', import.meta.url), { type: 'module' })
+        this.timerWorker = new Worker(new URL('../../core/timer_worker.js', import.meta.url), { type: 'module' })
 
         this.timerWorker.onmessage = (e) => {
             if (e.data === 'tick') {

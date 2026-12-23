@@ -134,4 +134,50 @@ test.describe('Undo / Redo', () => {
         expect(afterRedo.canRedo).toBe(false)
         expect(afterRedo.noteCount).toBeGreaterThan(0)
     })
+
+    test('a range delete is one undo step, and the edits before it still undo', async ({ page }) => {
+        await bootApp(page)
+        const base = await historyState(page)
+        const cells = await findTwoEmptyCells(page)
+        for (const { beat, step } of cells) await cell(page, beat, step).click()
+
+        // extend a range over the steps around the second note, then delete it
+        const beforeDelete = await historyState(page)
+        for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowLeft')
+        for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight')
+        await page.keyboard.press('Delete')
+        const afterDelete = await historyState(page)
+        expect(afterDelete.noteCount).toBeLessThan(beforeDelete.noteCount - 1)
+        expect(afterDelete.pastLength).toBe(beforeDelete.pastLength + 1)
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z')
+        const state = await historyState(page)
+        expect(state.pastLength).toBe(base.pastLength)
+        expect(state.filled).toEqual(base.filled)
+    })
+
+    test('changing the synth or the auto-assign of a track can be undone', async ({ page }) => {
+        await bootApp(page)
+        const sound = () =>
+            page.evaluate(() => {
+                const { sampleId, synthSoundKey, useSoftSynth, useAutoAssignSound } =
+                    window.__e2e.appState.selectedPattern.tracks[0]
+                return { sampleId, synthSoundKey, useSoftSynth, useAutoAssignSound }
+            })
+        await page.locator('.pp-track-name[data-track="0"]').click()
+        const { pastLength } = await historyState(page)
+        const original = await sound()
+
+        await page.locator('#te-panel button[data-ne-tab="snd"]').click()
+        await page.locator('#te-panel select[data-sound="generated"]').selectOption('BASS_ANALOG')
+        await expect.poll(sound).toMatchObject({ useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' })
+        await page.locator('#te-panel button[data-action="toggle-auto"]').click()
+        await expect.poll(sound).toMatchObject({ useSoftSynth: false, useAutoAssignSound: true })
+        expect((await historyState(page)).pastLength).toBe(pastLength + 2)
+
+        await page.locator('button[title^="Undo"]').click()
+        expect(await sound()).toMatchObject({ useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' })
+        await page.locator('button[title^="Undo"]').click()
+        expect(await sound()).toEqual(original)
+    })
 })

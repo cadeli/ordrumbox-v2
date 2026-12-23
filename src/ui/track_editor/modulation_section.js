@@ -8,6 +8,8 @@ import { WAVE_TYPES } from '../../audio/fx_values.js'
 
 export default class ModulationSection {
     #editor
+    /** @type {string|null} key of the parameter whose LFO is shown */
+    #targetKey = null
     #freqInput
     #freqVal
     #minInput
@@ -20,10 +22,8 @@ export default class ModulationSection {
     #subtabs = []
 
     /** @param {import('../track_editor.js').default} editor */
-    /** @param {import('../track_editor.js').default} editor */
     constructor(editor) {
         this.#editor = editor
-        editor.selectedLfoTarget = null
     }
 
     /** All props that support LFO. */
@@ -31,15 +31,14 @@ export default class ModulationSection {
         return [...ALL_TRACK_PROPS, ...KNOB_PROPS].filter((p) => p.lfoKey)
     }
 
-    /** Ensure _selectedLfoTarget is valid. */
+    /** The parameter whose LFO is shown, the first one by default. */
     #ensureTarget() {
-        const editor = this.#editor
         const props = this.#lfoProps()
         if (!props.length) return null
-        if (!editor.selectedLfoTarget || !props.find((p) => p.key === editor.selectedLfoTarget)) {
-            editor.selectedLfoTarget = props[0].key
+        if (!this.#targetKey || !props.find((p) => p.key === this.#targetKey)) {
+            this.#targetKey = props[0].key
         }
-        return props.find((p) => p.key === editor.selectedLfoTarget) ?? props[0]
+        return props.find((p) => p.key === this.#targetKey) ?? props[0]
     }
 
     /** @param {{min: number, max: number}} prop @param {string} type */
@@ -149,7 +148,7 @@ export default class ModulationSection {
         const type = lfo ? (lfo.type ?? 'sine') : 'sine'
 
         for (const st of this.#subtabs) {
-            st.div.classList.toggle('active', st.key === this.#editor.selectedLfoTarget)
+            st.div.classList.toggle('active', st.key === this.#targetKey)
             st.led.classList.toggle('on', !!track[st.lfoKey])
         }
 
@@ -181,12 +180,12 @@ export default class ModulationSection {
 
     /** @param {string} targetKey */
     onSelectBtn(targetKey) {
-        this.#editor.selectedLfoTarget = targetKey
+        this.#targetKey = targetKey
     }
 
     /** @param {string} targetKey */
     onToggleBtn(targetKey) {
-        this.#editor.selectedLfoTarget = targetKey
+        this.#targetKey = targetKey
         return this.toggleLfoForTarget(targetKey)
     }
 
@@ -216,7 +215,7 @@ export default class ModulationSection {
     onSlider(input) {
         const editor = this.#editor
         const track = editor.track
-        const prop = this.#lfoProps().find((p) => p.key === editor.selectedLfoTarget)
+        const prop = this.#lfoProps().find((p) => p.key === this.#targetKey)
         if (!prop) return null
         const current = track[prop.lfoKey]
         const key = input.dataset.lfoKey
@@ -242,7 +241,7 @@ export default class ModulationSection {
     onSelect(sel) {
         const editor = this.#editor
         const track = editor.track
-        const prop = this.#lfoProps().find((p) => p.key === editor.selectedLfoTarget)
+        const prop = this.#lfoProps().find((p) => p.key === this.#targetKey)
         if (!prop) return null
         const current = track[prop.lfoKey]
         const lfo = { ...(current ?? this.#getDefaultLfo(prop, sel.value)), type: sel.value }

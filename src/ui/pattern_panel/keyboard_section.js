@@ -4,10 +4,10 @@
 // and Shift+Arrow note nudges (velocity up/down, pitch left/right).
 
 import { getTracksArray } from '../../core/tracks.js'
-import { getNoteAbsoluteStep, notesAtStep } from '../../core/notes.js'
+import { notesAtStep } from '../../core/notes.js'
 import { pageBeatWindow } from '../page_nav.js'
 import { BEATS_PER_PAGE } from '../../core/constants.js'
-import { EVENTS } from '../../core/events.js'
+import { isTextEntry } from '../../core/text_entry.js'
 import { emitNotesChanged } from '../../state/event_bus.js'
 import { applyNoteNudge } from '../components/note_nudge.js'
 
@@ -15,20 +15,17 @@ export default class KeyboardSection {
     #editor
 
     /** @param {import('../pattern_panel.js').default} editor */
-    /** @param {import('../pattern_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
     }
 
     onFocus() {
-        if (this.#editor.focusRowIdx === -1) {
+        if (!this.#editor.gridSelection.hasCursor) {
             const pattern = this.#editor.appState.selectedPattern
             if (!pattern) return
             const tracks = getTracksArray(pattern)
             if (tracks.length === 0) return
-            this.#editor.focusRowIdx = 0
-            this.#editor.cursorBeat = 0
-            this.#editor.cursorBeatStep = 0
+            this.#editor.gridSelection.ensureCursor()
             this.#editor.applySelection()
         }
     }
@@ -40,13 +37,7 @@ export default class KeyboardSection {
         const tracks = getTracksArray(pattern)
         if (tracks.length === 0) return
 
-        const target = /** @type {(HTMLElement & {type?: string})|null} */ (e.target)
-        const isEditable =
-            target &&
-            (target.tagName === 'TEXTAREA' ||
-                target.isContentEditable ||
-                (target.tagName === 'INPUT' && /^(text|search|password|email|url|tel)$/i.test(target.type ?? 'text')))
-        if (isEditable) return
+        if (isTextEntry(e.target)) return
 
         const isMod = e.ctrlKey || e.metaKey
         const keyC = e.key === 'c' || e.key === 'C' || e.code === 'KeyC'
@@ -55,7 +46,7 @@ export default class KeyboardSection {
         if (isMod && keyC) {
             e.preventDefault()
             if (e.shiftKey) this.#editor.clipboardSection.copyTrack(tracks)
-            else if (this.#editor.focusRowIdx !== -1) this.#editor.clipboardSection.copyStep(tracks)
+            else if (this.#editor.gridSelection.rowIdx !== -1) this.#editor.clipboardSection.copyStep(tracks)
             else this.#editor.clipboardSection.copyTrack(tracks)
             return
         }
@@ -69,20 +60,13 @@ export default class KeyboardSection {
 
         if (e.key === 'Escape') {
             e.preventDefault()
-            this.#editor.focusRowIdx = -1
-            this.#editor.selectedNote = null
-            this.#editor.gridTrackIdx = -1
-            this.#editor.selectedByPointer = false
-            this.#editor.rangeAnchor = null
+            this.#editor.gridSelection.reset()
             this.#editor.applySelection()
             return
         }
 
-        if (this.#editor.focusRowIdx === -1) {
-            this.#editor.focusRowIdx = 0
-            this.#editor.cursorBeat = 0
-            this.#editor.cursorBeatStep = 0
-        }
+        const selection = this.#editor.gridSelection
+        selection.ensureCursor()
 
         const isArrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown'
         if (isArrow) {
@@ -93,48 +77,28 @@ export default class KeyboardSection {
                 e.preventDefault()
                 return
             }
-            if (e.shiftKey) this.#editor.selection.ensureRangeAnchor()
-            else this.#editor.rangeAnchor = null
+            if (e.shiftKey) selection.startRange()
+            else selection.endRange()
         }
 
-        const stepsPerBeat = tracks[this.#editor.focusRowIdx]?.stepsPerBeat ?? 4
+        const stepsPerBeat = tracks[selection.rowIdx]?.stepsPerBeat ?? 4
         const beatCount = pattern.beatCount ?? 4
 
         switch (e.key) {
             case 'ArrowRight':
-                e.preventDefault()
-                this.#editor.cursorBeatStep++
-                if (this.#editor.cursorBeatStep >= stepsPerBeat) {
-                    this.#editor.cursorBeatStep = 0
-                    this.#editor.cursorBeat++
-                    if (this.#editor.cursorBeat >= beatCount) {
-                        this.#editor.cursorBeat = 0
-                    }
-                }
-                break
             case 'ArrowLeft':
                 e.preventDefault()
-                this.#editor.cursorBeatStep--
-                if (this.#editor.cursorBeatStep < 0) {
-                    this.#editor.cursorBeatStep = stepsPerBeat - 1
-                    this.#editor.cursorBeat--
-                    if (this.#editor.cursorBeat < 0) {
-                        this.#editor.cursorBeat = beatCount - 1
-                    }
-                }
+                selection.stepCursor(e.key === 'ArrowRight' ? 1 : -1, stepsPerBeat, beatCount)
                 break
             case 'ArrowUp':
-                e.preventDefault()
-                if (this.#editor.focusRowIdx > 0) this.#editor.focusRowIdx--
-                break
             case 'ArrowDown':
                 e.preventDefault()
-                if (this.#editor.focusRowIdx < tracks.length - 1) this.#editor.focusRowIdx++
+                selection.stepRow(e.key === 'ArrowDown' ? 1 : -1, tracks.length)
                 break
             case 'Enter':
                 e.preventDefault()
                 {
-                    const track = tracks[this.#editor.focusRowIdx]
+                    const track = tracks[selection.rowIdx]
                     if (!track) return
                     this.handleNoteEnter(track)
                     break
@@ -142,51 +106,28 @@ export default class KeyboardSection {
             case 'Delete':
             case 'Backspace':
                 e.preventDefault()
-                if (this.#editor.rangeAnchor) this.#editor.selection.handleRangeDelete(tracks, pattern)
+                if (selection.rangeAnchor) this.#editor.selection.handleRangeDelete(tracks, pattern)
                 else this.handleNoteDelete(tracks)
                 return
             default:
                 return
         }
 
-        const track = tracks[this.#editor.focusRowIdx]
+        const track = tracks[selection.rowIdx]
         if (!track) return
 
         const { startBeat, endBeatPage } = pageBeatWindow(this.#editor.appState.currentPage)
-        if (this.#editor.cursorBeat < startBeat || this.#editor.cursorBeat >= endBeatPage) {
-            this.#editor.serviceRegistry.cmd.setCurrentPage(Math.floor(this.#editor.cursorBeat / BEATS_PER_PAGE))
+        if (selection.beat < startBeat || selection.beat >= endBeatPage) {
+            this.#editor.serviceRegistry.cmd.setCurrentPage(Math.floor(selection.beat / BEATS_PER_PAGE))
             this.#editor.sync()
         }
 
-        const note = notesAtStep(track, this.#editor.cursorBeat, this.#editor.cursorBeatStep)[0]
-        this.#editor.selectedNote = note ?? null
+        const note = notesAtStep(track, selection.beat, selection.beatStep)[0] ?? null
         // The cursor walked here: this note was not picked, so Shift+Arrow on it
         // is still range selection.
-        this.#editor.selectedByPointer = false
-        this.#editor.gridTrackIdx = this.#editor.focusRowIdx
+        selection.selectNote(selection.rowIdx, note)
         this.#editor.applySelection()
-        if (note) {
-            this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, {
-                track,
-                trackIdx: this.#editor.focusRowIdx,
-                note,
-                pos: getNoteAbsoluteStep(
-                    { beat: this.#editor.cursorBeat, beatStep: this.#editor.cursorBeatStep },
-                    stepsPerBeat,
-                ),
-                beat: this.#editor.cursorBeat,
-                beatStep: this.#editor.cursorBeatStep,
-            })
-            this.#editor.serviceRegistry.seq?.simpleBeep(this.#editor.focusRowIdx, note)
-        } else {
-            this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, {
-                track,
-                trackIdx: this.#editor.focusRowIdx,
-                note: null,
-                beat: this.#editor.cursorBeat,
-                beatStep: this.#editor.cursorBeatStep,
-            })
-        }
+        this.#editor.selection.announceCursor(track, note)
     }
 
     /**
@@ -198,14 +139,19 @@ export default class KeyboardSection {
      * @returns {boolean} whether the note was edited
      */
     #nudgeSelectedNote(dir) {
-        if (this.#editor.rangeAnchor !== null) return false
-        const note = this.#editor.selectedNote
-        const trackIdx = this.#editor.gridTrackIdx
-        if (!note || !this.#editor.selectedByPointer || trackIdx < 0) return false
+        if (this.#editor.gridSelection.rangeAnchor !== null) return false
+        const note = this.#editor.gridSelection.note
+        const trackIdx = this.#editor.gridSelection.trackIdx
+        if (!note || !this.#editor.gridSelection.isPicked || trackIdx < 0) return false
         const track = this.#editor.resolveTrack(trackIdx)
         if (!track || !(track.notes ?? []).includes(note)) return false
 
-        const { key, changed, trackPitch, dir: nudgeDir } = applyNoteNudge({
+        const {
+            key,
+            changed,
+            trackPitch,
+            dir: nudgeDir,
+        } = applyNoteNudge({
             registry: this.#editor.serviceRegistry,
             track,
             trackIdx,
@@ -228,76 +174,39 @@ export default class KeyboardSection {
         const pattern = this.#editor.appState.selectedPattern
         if (!pattern) return
 
-        const cell = this.#editor.cellMap.get(
-            `${this.#editor.focusRowIdx}:${this.#editor.cursorBeat}:${this.#editor.cursorBeatStep}`,
-        )
-        if (cell) {
-            const atStep = notesAtStep(track, this.#editor.cursorBeat, this.#editor.cursorBeatStep)
-            if (atStep.length > 0) {
-                const note = atStep[0]
-                if (this.#editor.selectedNote === note && this.#editor.gridTrackIdx === this.#editor.focusRowIdx) {
-                    this.#editor.serviceRegistry.cmd.deleteNote(track, note)
-                    this.#editor.clearSelection()
-                    this.#editor.updateTrackCellsInPlace(this.#editor.focusRowIdx, track, pattern)
-                } else {
-                    this.#editor.selectedNote = note
-                    this.#editor.gridTrackIdx = this.#editor.focusRowIdx
-                    this.#editor.applySelection()
-                    const pos = getNoteAbsoluteStep(
-                        { beat: this.#editor.cursorBeat, beatStep: this.#editor.cursorBeatStep },
-                        track.stepsPerBeat ?? 4,
-                    )
-                    this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, {
-                        track,
-                        trackIdx: this.#editor.focusRowIdx,
-                        note,
-                        pos,
-                        beat: this.#editor.cursorBeat,
-                        beatStep: this.#editor.cursorBeatStep,
-                    })
-                    this.#editor.serviceRegistry.seq?.simpleBeep(this.#editor.focusRowIdx, note)
-                }
-            } else {
-                const newNote = this.#editor.serviceRegistry.cmd.addNote(
-                    track,
-                    this.#editor.cursorBeat,
-                    this.#editor.cursorBeatStep,
-                )
-                this.#editor.selectedNote = newNote
-                this.#editor.gridTrackIdx = this.#editor.focusRowIdx
-                this.#editor.updateTrackCellsInPlace(this.#editor.focusRowIdx, track, pattern)
-                this.#editor.applySelection()
+        const selection = this.#editor.gridSelection
+        const { rowIdx, beat, beatStep } = selection
+        if (!this.#editor.cellMap.has(`${rowIdx}:${beat}:${beatStep}`)) return
 
-                const pos = getNoteAbsoluteStep(
-                    { beat: this.#editor.cursorBeat, beatStep: this.#editor.cursorBeatStep },
-                    track.stepsPerBeat ?? 4,
-                )
-                this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, {
-                    track,
-                    trackIdx: this.#editor.focusRowIdx,
-                    note: newNote,
-                    pos,
-                    beat: this.#editor.cursorBeat,
-                    beatStep: this.#editor.cursorBeatStep,
-                })
-                this.#editor.serviceRegistry.seq?.simpleBeep(this.#editor.focusRowIdx, newNote)
-            }
+        const { cmd } = this.#editor.serviceRegistry
+        const note = notesAtStep(track, beat, beatStep)[0]
+        if (note && selection.note === note && selection.trackIdx === rowIdx) {
+            cmd.deleteNote(track, note)
+            this.#editor.clearSelection()
+            this.#editor.updateTrackCellsInPlace(rowIdx, track, pattern)
+            return
         }
+        const selected = note ?? cmd.addNote(track, beat, beatStep)
+        selection.selectNote(rowIdx, selected)
+        if (!note) this.#editor.updateTrackCellsInPlace(rowIdx, track, pattern)
+        this.#editor.applySelection()
+        this.#editor.selection.announceCursor(track, selected)
     }
 
     /** @param {import('../../model/track_schema.js').Track[]} tracks */
     handleNoteDelete(tracks) {
-        const track = tracks[this.#editor.focusRowIdx]
+        const track = tracks[this.#editor.gridSelection.rowIdx]
         if (!track) return
         const pattern = this.#editor.appState.selectedPattern
         if (!pattern) return
 
-        const atStep = notesAtStep(track, this.#editor.cursorBeat, this.#editor.cursorBeatStep)
+        const atStep = notesAtStep(track, this.#editor.gridSelection.beat, this.#editor.gridSelection.beatStep)
         if (atStep.length > 0) {
-            for (const note of atStep) {
-                this.#editor.serviceRegistry.cmd.deleteNote(track, note)
-            }
-            this.#editor.updateTrackCellsInPlace(this.#editor.focusRowIdx, track, pattern)
+            const { cmd } = this.#editor.serviceRegistry
+            cmd.recordTransaction(`Delete step on ${track.name}`, () => {
+                for (const note of atStep) cmd.deleteNote(track, note)
+            })
+            this.#editor.updateTrackCellsInPlace(this.#editor.gridSelection.rowIdx, track, pattern)
         }
         this.#editor.clearSelection()
     }

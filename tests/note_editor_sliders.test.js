@@ -113,6 +113,25 @@ describe('NoteEditor — OrSlider integration', () => {
         }
     })
 
+    it('Retrig and Euclidean tabs both show Prob, bound to the same value', async () => {
+        const { note } = await showNote(noteEditor, { arpTriggerProbability: 0.8 })
+        const probInTab = (tab) =>
+            [...noteEditor.container.querySelectorAll(`[data-tab-panel="${tab}"] .ne-row`)]
+                .find((row) => row.querySelector('label').textContent === 'Prob')
+                ?.querySelector('input')
+
+        expect(probInTab('retrig')?.value).toBe('0.8')
+        expect(probInTab('eucl')?.value).toBe('0.8')
+
+        fireInput(probInTab('eucl'), 0.4)
+        expect(note.arpTriggerProbability).toBe(0.4)
+        expect(probInTab('retrig').value).toBe('0.4')
+
+        fireInput(probInTab('retrig'), 0.6)
+        expect(note.arpTriggerProbability).toBe(0.6)
+        expect(probInTab('eucl').value).toBe('0.6')
+    })
+
     // The editor used to keep its own default table, which said velocity 1 and
     // arpTriggerProbability 0 where NOTE_DEFAULTS says 0.8 and 1.
     it('a note opened on an empty cell starts from NOTE_DEFAULTS', async () => {

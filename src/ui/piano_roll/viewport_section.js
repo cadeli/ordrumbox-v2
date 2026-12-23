@@ -6,29 +6,31 @@ import { emitPageChanged } from '../../state/event_bus.js'
 import { clamp } from '../../core/numbers.js'
 import { pageCountFor } from '../page_nav.js'
 import { BEATS_PER_PAGE } from '../../core/constants.js'
-import {
-    KEYS_COLUMN_WIDTH,
-    MIDI_MIN,
-    MIN_CELL_WIDTH,
-    MIDDLE_C,
-    NOTE_HEIGHT,
-    TOTAL_KEYS,
-} from './piano_roll_constants.js'
+import { KEYS_COLUMN_WIDTH, MIN_CELL_WIDTH, NOTE_HEIGHT, TOTAL_KEYS } from './piano_roll_constants.js'
+import { rowOfPitch } from './roll_selection.js'
+
+/** Before the panel is laid out. */
+const DEFAULT_CELL_WIDTH = 24
 
 export default class ViewportSection {
     #editor
+    #cellWidth = DEFAULT_CELL_WIDTH
 
-    /** @param {import('../piano_roll_panel.js').default} editor */
     /** @param {import('../piano_roll_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
     }
 
+    /** Width of one step, in pixels. */
+    get cellWidth() {
+        return this.#cellWidth
+    }
+
     onResize() {
-        const prev = this.#editor.cellWidth
+        const prev = this.#cellWidth
         this.measureCellWidth()
-        if (this.#editor.cellWidth !== prev) {
-            this.#editor.gridDirty = true
+        if (this.#cellWidth !== prev) {
+            this.#editor.render.invalidateGrid()
             this.#editor.sync()
         }
     }
@@ -36,11 +38,11 @@ export default class ViewportSection {
     measureCellWidth() {
         const scrollEl = this.#editor.container.querySelector('#pp-piano-scroll')
         if (!scrollEl || !this.#editor.track) {
-            this.#editor.cellWidth = 24
+            this.#cellWidth = DEFAULT_CELL_WIDTH
             return
         }
         const pageSteps = BEATS_PER_PAGE * (this.#editor.track.stepsPerBeat ?? 4)
-        this.#editor.cellWidth = Math.max(MIN_CELL_WIDTH, (scrollEl.clientWidth - KEYS_COLUMN_WIDTH) / pageSteps)
+        this.#cellWidth = Math.max(MIN_CELL_WIDTH, (scrollEl.clientWidth - KEYS_COLUMN_WIDTH) / pageSteps)
     }
 
     updatePageInfo() {
@@ -92,7 +94,7 @@ export default class ViewportSection {
     scrollToTrackCenter() {
         const scrollEl = this.#editor.container.querySelector('#pp-piano-scroll')
         if (!scrollEl) return
-        const row = MIDDLE_C + (this.#editor.track?.pitch ?? 0) - MIDI_MIN
+        const row = rowOfPitch(this.#editor.track ?? {})
         scrollEl.scrollTop = Math.max(0, (TOTAL_KEYS - 1 - row) * NOTE_HEIGHT - scrollEl.clientHeight / 2)
     }
 }

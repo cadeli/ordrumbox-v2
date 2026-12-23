@@ -37,9 +37,9 @@ function createBurst(sampleRate, totalSamples, startSample, freq, duration, ampl
 
     for (let i = startSample; i < endSample; i++) {
         const t = (i - startSample) / sampleRate
-        const relIndex = i - startSample
+        const relIdx = i - startSample
         // Sharp attack, then exponential decay
-        const attack = relIndex < attackSamples ? relIndex / attackSamples : 1
+        const attack = relIdx < attackSamples ? relIdx / attackSamples : 1
         const decay = Math.exp(-t * 15)
         signal[i] = amplitude * attack * Math.sin(2 * Math.PI * freq * t) * decay
     }

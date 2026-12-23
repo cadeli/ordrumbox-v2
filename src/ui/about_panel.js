@@ -12,7 +12,7 @@ export default class AboutPanel extends BasePanel {
     #deferredPrompt = null
     #installBtn = null
 
-        constructor() {
+    constructor() {
         super('about-panel')
     }
 

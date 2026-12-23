@@ -18,7 +18,6 @@ export default class MenuSection {
     #sequenceIdx = 0
 
     /** @param {import('../piano_roll_panel.js').default} editor */
-    /** @param {import('../piano_roll_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
     }
@@ -46,7 +45,7 @@ export default class MenuSection {
         }
         e.preventDefault()
 
-        const cell = pointToCell(e, gridEl, this.#editor.cellWidth, this.#editor.pageInfo())
+        const cell = pointToCell(e, gridEl, this.#editor.viewport.cellWidth, this.#editor.pageInfo())
         if (!cell) return
         const { beat, beatStep, row } = cell
         const clickedMidi = MIDI_MIN + row
@@ -106,9 +105,7 @@ export default class MenuSection {
         const cmd = this.#editor.serviceRegistry.cmd
         if (!track || !cmd) return
         const newNote = cmd.addNote(track, beat, beatStep, relativePitch)
-        this.#editor.selectedNote = newNote
-        this.#editor.cursorStep = beat * (track.stepsPerBeat ?? 4) + beatStep
-        this.#editor.cursorRow = MIDDLE_C + (track.pitch ?? 0) + relativePitch - MIDI_MIN
+        this.#editor.selection.selectNoteAndCell(newNote, track)
         this.#editor.applySelection()
         playbackEvents.batch(() => {
             emitNotesChanged(track)
@@ -131,7 +128,7 @@ export default class MenuSection {
         const cmd = this.#editor.serviceRegistry.cmd
         if (!track || !cmd || !hit) return
         cmd.deleteNote(track, hit)
-        if (this.#editor.selectedNote === hit) this.#editor.clearSelection()
+        if (this.#editor.selection.note === hit) this.#editor.clearSelection()
         else this.#editor.applySelection()
         emitNotesChanged(track)
         showToast(`Deleted note — ${track.name} @ ${beatLabel(beat, beatStep)}`, 'success')
@@ -144,18 +141,18 @@ export default class MenuSection {
         if (!track || !cmd) return
         const existing = new Set(notesAtStep(track, beat, beatStep).map((n) => n.pitch ?? 0))
         const added = []
-        for (const interval of intervals) {
-            const pitch = rootPitch + interval
-            if (existing.has(pitch)) continue
-            added.push(cmd.addNote(track, beat, beatStep, pitch))
-        }
+        cmd.recordTransaction(`Add ${quality} chord on ${track.name}`, () => {
+            for (const interval of intervals) {
+                const pitch = rootPitch + interval
+                if (existing.has(pitch)) continue
+                added.push(cmd.addNote(track, beat, beatStep, pitch))
+            }
+        })
         if (added.length === 0) {
             showToast('Chord already present', 'info')
             return
         }
-        this.#editor.selectedNote = added[0]
-        this.#editor.cursorStep = beat * (track.stepsPerBeat ?? 4) + beatStep
-        this.#editor.cursorRow = MIDDLE_C + (track.pitch ?? 0) + rootPitch - MIDI_MIN
+        this.#editor.selection.selectNoteAndCell(added[0], track)
         this.#editor.applySelection()
         playbackEvents.batch(() => {
             emitNotesChanged(track)
@@ -163,7 +160,7 @@ export default class MenuSection {
             playbackEvents.emit(EVENTS.NOTE_SELECT, {
                 track,
                 trackIdx: this.#editor.selectedTrackIdx,
-                note: this.#editor.selectedNote,
+                note: added[0],
                 beat,
                 beatStep,
             })
@@ -202,23 +199,14 @@ export default class MenuSection {
         const planned = buildSequenceNotes(sequence, tonic, beatCount)
         if (planned.length === 0) return
 
-        const hadNotes = (track.notes ?? []).length > 0
-        if (hadNotes) cmd.cleanTrack(track)
-
-        let addedCount = 0
-        let firstNote = null
-        for (const { beat, beatStep, pitch } of planned) {
-            const note = cmd.addNote(track, beat, beatStep, pitch)
-            if (!firstNote) firstNote = note
-            addedCount++
-        }
+        const [firstNote] = cmd.recordTransaction(`Sequence "${sequence.name}" on ${track.name}`, () => {
+            if ((track.notes ?? []).length > 0) cmd.cleanTrack(track)
+            return planned.map(({ beat, beatStep, pitch }) => cmd.addNote(track, beat, beatStep, pitch))
+        })
 
         this.#sequenceIdx++
-        if (addedCount === 0) return
 
-        this.#editor.selectedNote = firstNote
-        this.#editor.cursorStep = 0
-        this.#editor.cursorRow = MIDDLE_C + (track.pitch ?? 0) + tonic - MIDI_MIN
+        this.#editor.selection.selectNoteAndCell(firstNote, track)
         this.#editor.applySelection()
         playbackEvents.batch(() => {
             emitNotesChanged(track)
@@ -234,7 +222,7 @@ export default class MenuSection {
             }
         })
         showToast(
-            `Replaced with sequence "${sequence.name}" (${notesLabel(addedCount)}, 1 chord/measure) — ${track.name}`,
+            `Replaced with sequence "${sequence.name}" (${notesLabel(planned.length)}, 1 chord/measure) — ${track.name}`,
             'success',
         )
     }

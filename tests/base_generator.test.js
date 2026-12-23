@@ -46,7 +46,9 @@ describe('BaseGenerator', () => {
         serviceRegistry.reset()
         cmd = new Commander()
         serviceRegistry.cmd = cmd
-        generator = new BaseGenerator('TEST', testConfigs, (track, beat, beatStep, pitch) => cmd.addNote(track, beat, beatStep, pitch))
+        generator = new BaseGenerator('TEST', testConfigs, (track, beat, beatStep, pitch) =>
+            cmd.addNote(track, beat, beatStep, pitch),
+        )
     })
 
     describe('computeVelocity', () => {
@@ -110,24 +112,6 @@ describe('BaseGenerator', () => {
             const track = { name: 'TEST', stepsPerBeat: 4, beatCount: 4, notes: [] }
             generator.addNote(track, 0, 2, 0, 0.8)
             expect(track.notes.length).toBe(1)
-        })
-    })
-
-    describe('formatCompactVelocity', () => {
-        it('formats velocity config as string', () => {
-            const result = generator.formatCompactVelocity({
-                base: 0.8,
-                accentOnBeat: 0.15,
-                ghost: -0.3,
-                randomSpread: 0.05,
-                clampMin: 0.4,
-                clampMax: 1,
-            })
-            expect(result).toContain('b0.8')
-            expect(result).toContain('a0.15')
-            expect(result).toContain('g-0.3')
-            expect(result).toContain('r0.05')
-            expect(result).toContain('c0.4-1')
         })
     })
 

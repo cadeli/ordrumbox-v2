@@ -21,7 +21,7 @@ const SOUND_URL = 'kits/evil/pwn.wav'
 function hostileKit(extra = {}) {
     return {
         name: `Kit ${MALICIOUS}`,
-        instruments: [{ key: 'KICK', url: SOUND_URL, display_name: `Pwn ${MALICIOUS}` }],
+        instruments: [{ key: 'KICK', url: SOUND_URL, displayName: `Pwn ${MALICIOUS}` }],
         ...extra,
     }
 }
@@ -31,7 +31,7 @@ function hostileSound() {
         kitName: `Kit ${MALICIOUS}`,
         url: SOUND_URL,
         key: 'KICK',
-        display_name: `Pwn ${MALICIOUS}`,
+        displayName: `Pwn ${MALICIOUS}`,
     }
 }
 
@@ -97,7 +97,7 @@ describe('HTML escaping in innerHTML fragments', () => {
 
         const container = mountSoundSection(makeEditor())
 
-        // <option> for the matching sample: label is kit/display_name.
+        // <option> for the matching sample: label is kit/displayName.
         // The label is a text node (quotes need no escaping there), but the
         // malicious string must never become an attribute.
         const sampleSelect = container.querySelector('select[data-sound="sample"]')

@@ -20,7 +20,8 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import WavExporter from '../src/audio/export/wav_exporter.js'
-import MidiExporter, { C3_MIDI_NOTE } from '../src/logic/midi/midi_exporter.js'
+import MidiExporter from '../src/logic/midi/midi_exporter.js'
+import { C3_MIDI_NOTE } from '../src/logic/midi/midi_mapping.js'
 import InstrumentsManager from '../src/logic/services/instruments_manager/index.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
 import { serviceRegistry } from '../src/state/service_loader.js'

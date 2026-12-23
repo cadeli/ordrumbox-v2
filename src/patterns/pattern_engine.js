@@ -229,9 +229,9 @@ export function generateSubNotesWithEuclidean(
         if (tickPos < tickCountForPattern) {
             if (arpConfig) {
                 const totalArpNotes = getArpNoteCount(note)
-                const arpIndex = totalArpNotes + i
+                const arpIdx = totalArpNotes + i
                 if (isProbabilityTriggered(arpTriggerProb)) {
-                    const semitoneOffset = arpConfig.sequence[arpIndex % arpConfig.sequence.length]
+                    const semitoneOffset = arpConfig.sequence[arpIdx % arpConfig.sequence.length]
                     addFlatNote(flatNotes, tickPos, createArpFlatNote(tickPos, track, note, semitoneOffset))
                 }
             } else {

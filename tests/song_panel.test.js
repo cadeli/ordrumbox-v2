@@ -52,6 +52,15 @@ describe('SongPanel', () => {
         expect(panel.container.querySelector('#sg-song-date').textContent).toBe('2024-01-01')
     })
 
+    // Undoing the load of a song brings back the infos of an unnamed one.
+    it('does not keep the name of a song that is gone', () => {
+        panel.sync()
+        appState.songInfos = { name: '', date: '', description: '' }
+        panel.sync()
+
+        expect(panel.container.querySelector('#sg-song-name').textContent).toBe('Untitled')
+    })
+
     it('sync highlights the selected pattern', () => {
         panel.sync()
         const items = panel.container.querySelectorAll('.sg-item')

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { computeLfoValue } from '../src/audio/math.js'
 import InstrumentsManager from '../src/logic/services/instruments_manager/index.js'
 
@@ -16,13 +16,14 @@ import MidiExporter from '../src/logic/midi/midi_exporter.js'
 import { parseMidi, findAllNotes } from './helpers/midi_reader.js'
 
 // Drives the private LFO step watch: PLAYBACK_START starts its rAF loop,
-// two frames let the async update apply, PLAYBACK_STOP cleans the loop up.
+// two frames let the async update apply. afterEach stops it.
 async function runLfoStepWatch() {
     playbackEvents.emit(EVENTS.PLAYBACK_START)
     await new Promise((resolve) => requestAnimationFrame(resolve))
     await new Promise((resolve) => requestAnimationFrame(resolve))
-    playbackEvents.emit(EVENTS.PLAYBACK_STOP)
 }
+
+afterEach(() => playbackEvents.emit(EVENTS.PLAYBACK_STOP))
 
 function allNoteOns(bytes) {
     return findAllNotes(parseMidi(bytes))
@@ -46,7 +47,7 @@ describe('LFO Velocity Sync Verification', () => {
 
             editor = new TrackEditor({ serviceRegistry })
             editor.init()
-            editor.track = track
+            editor.setTrack(track, 0)
             editor.sync()
 
             serviceRegistry.transport = { isRunning: true, tick: 0 }
@@ -62,6 +63,22 @@ describe('LFO Velocity Sync Verification', () => {
             serviceRegistry.transport.tick = 64
             await runLfoStepWatch()
             expect(valueOf('velocity')).toBe(0)
+        })
+
+        it('an edit starts from the track value, not from the LFO value on display', async () => {
+            serviceRegistry.cmd = { updateTrack: vi.fn((t, updates) => Object.assign(t, updates)) }
+            serviceRegistry.transport.tick = 32
+            await runLfoStepWatch()
+            const knob = editor.container.querySelector('.or-knob[data-or-knob="velocity"]')
+            knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+            expect(track.velocity).toBeCloseTo(0.51, 5)
+        })
+
+        it('shows the track value again when playback stops', async () => {
+            serviceRegistry.transport.tick = 32
+            await runLfoStepWatch()
+            playbackEvents.emit(EVENTS.PLAYBACK_STOP)
+            expect(valueOf('velocity')).toBe(50)
         })
     })
 
@@ -185,7 +202,7 @@ describe('LFO Pitch Replacement Semantics', () => {
 
             editor = new TrackEditor({ serviceRegistry })
             editor.init()
-            editor.track = track
+            editor.setTrack(track, 0)
             editor.sync()
 
             // At tick 0, phase 0.25: localPhase=0.25, p=0, sin(0)=0, normalized=0.5, val=0+0.5*6=3
@@ -229,7 +246,7 @@ describe('LFO Pitch Replacement Semantics', () => {
 
             editor = new TrackEditor({ serviceRegistry })
             editor.init()
-            editor.track = track
+            editor.setTrack(track, 0)
             editor.sync()
 
             // At tick 0, phase 0.25: localPhase=0.25, p=0, sin(0)=0, normalized=0.5, val=0+0.5*12=6
@@ -273,7 +290,7 @@ describe('LFO Pitch Replacement Semantics', () => {
 
             editor = new TrackEditor({ serviceRegistry })
             editor.init()
-            editor.track = track
+            editor.setTrack(track, 0)
             editor.sync()
 
             // At tick 0, phase 0.25: localPhase=0.25, p=0, sin(0)=0, normalized=0.5, val=0.6+0.5*0.4=0.8

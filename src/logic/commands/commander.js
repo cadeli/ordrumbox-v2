@@ -9,6 +9,7 @@ import TrackCommands from './track_commands.js'
 import PatternCommands from './pattern_commands.js'
 import SongCommands from './song_commands.js'
 import SelectionCommands from './selection_commands.js'
+import { captureKeys, captureState, isSameState, restoreKeys, restoreState } from './state_snapshot.js'
 
 /**
  * Host contract consumed by the command sub-modules in ./*_commands.js.
@@ -17,6 +18,7 @@ import SelectionCommands from './selection_commands.js'
  *
  * @typedef {Object} CommanderHost
  * @property {(command: object) => void} record - record a reversible command
+ * @property {(desc: string, fn: Function, params?: Record<string, unknown>|null) => any} recordTransaction - run several commands as one undo step
  * @property {() => void} persist - persist patterns to storage
  * @property {(obj: object) => number} coalesceId - stable id for coalesce keys
  * @property {(track: import('../../model/track_schema.js').Track) => void} incrementPatternVersionByTrack - bump owning pattern version
@@ -29,6 +31,9 @@ import SelectionCommands from './selection_commands.js'
  * @typedef {import('../../model/track_schema.js').Track} Track
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
+
+/** What a transaction can change: the song and what is selected in it. */
+const TRANSACTION_KEYS = ['patterns', 'songs', 'songInfos', 'selectedPatternIdx', 'selectedTrackIdx', 'selectedSongIdx']
 
 export default class Commander {
     static TAG = 'Commander'
@@ -92,8 +97,11 @@ export default class Commander {
     #history
     #persistPatterns
     #registry
-    #suppressRecord
-    #genSnapshot
+    /** How many withSuppressedRecord() calls are running. */
+    #suppressDepth = 0
+    /** The open transaction; transactions that overlap it are part of it. */
+    #transaction = null
+    #genSnapshot = null
     #coalesceIds = new WeakMap()
     #coalesceSeq = 1
     #notes
@@ -106,7 +114,6 @@ export default class Commander {
         this.#history = history
         this.#persistPatterns = persistPatterns
         this.#registry = registry
-        this.#suppressRecord = false
 
         this.#notes = new NoteCommands(this)
         this.#tracks = new TrackCommands(this)
@@ -187,7 +194,7 @@ export default class Commander {
      * blocked loudly" (never a silent no-op that corrupts the stack).
      */
     record({ execute, undo, desc = '', coalesceKey, params, prev } = {}) {
-        if (this.#suppressRecord) return
+        if (this.#suppressDepth > 0 || this.#transaction || this.#genSnapshot) return
         if (typeof undo !== 'function') {
             logger.error('Commander', 'record skipped: missing undo closure', desc)
             return
@@ -226,12 +233,11 @@ export default class Commander {
      * on throw) — used by loadSong() so boot does not fill the undo stack.
      */
     withSuppressedRecord(fn) {
-        const prev = this.#suppressRecord
-        this.#suppressRecord = true
+        this.#suppressDepth++
         try {
             return fn()
         } finally {
-            this.#suppressRecord = prev
+            this.#suppressDepth--
         }
     }
 
@@ -243,7 +249,9 @@ export default class Commander {
      * Async-aware: when fn returns a thenable the "after" snapshot is taken
      * after it settles. It used to be taken immediately, so a transaction whose
      * body awaits (song load → setSelectedPatternIdx → auto-assign) recorded a
-     * redo state missing everything the async tail had written.
+     * redo state missing everything the async tail had written. Whatever is
+     * recorded meanwhile, by the body or by an overlapping transaction, belongs
+     * to the same entry: the snapshots cover it.
      *
      * @param {string} desc - history label
      * @param {Function} fn - action to run (may return a promise)
@@ -252,62 +260,52 @@ export default class Commander {
      *   (partial mutations are still recorded if it throws)
      */
     recordTransaction(desc, fn, params = null) {
-        const before = this.#snapshotState()
-        const recordAfter = () => {
-            const after = this.#snapshotState()
-            if (before.keyJson === after.keyJson) return
-            this.record({
-                desc,
-                params,
-                execute: () => this.#restoreState(after),
-                undo: () => this.#restoreState(before),
-            })
-        }
+        this.#transaction ??= { desc, params, before: captureKeys(appState, TRANSACTION_KEYS), openCount: 0 }
+        this.#transaction.openCount++
 
         let result
         try {
-            result = this.withSuppressedRecord(fn)
+            result = fn()
         } catch (err) {
-            recordAfter()
+            this.#closeTransaction()
             throw err
         }
+        if (typeof result?.then === 'function') return result.finally(() => this.#closeTransaction())
 
-        if (result && typeof result.then === 'function') {
-            return result.then(
-                (value) => {
-                    recordAfter()
-                    return value
-                },
-                (err) => {
-                    recordAfter()
-                    throw err
-                },
-            )
-        }
-
-        recordAfter()
+        this.#closeTransaction()
         return result
     }
 
-    #snapshotState() {
-        const state = {
-            patterns: structuredClone(appState.patterns),
-            songInfos: structuredClone(appState.songInfos ?? {}),
-            selectedPatternIdx: appState.selectedPatternIdx,
-            selectedTrackIdx: appState.selectedTrackIdx,
-        }
-        return { ...state, keyJson: JSON.stringify(state) }
+    /** Records the open transaction once its last body has settled. */
+    #closeTransaction() {
+        const transaction = this.#transaction
+        if (--transaction.openCount > 0) return
+        this.#transaction = null
+        const { desc, params, before } = transaction
+        const after = captureKeys(appState, TRANSACTION_KEYS)
+        if (TRANSACTION_KEYS.every((key) => isSameState(before.get(key), after.get(key)))) return
+        this.record({
+            desc,
+            params,
+            execute: () => this.#restoreState(after),
+            undo: () => this.#restoreState(before),
+        })
     }
 
-    #restoreState(snap) {
-        appState.patterns.splice(0, appState.patterns.length, ...structuredClone(snap.patterns))
-        if (snap.songInfos) {
-            appState.songInfos = { ...snap.songInfos }
-        }
-        appState.selectedPatternIdx = clamp(snap.selectedPatternIdx ?? 0, 0, Math.max(0, appState.patterns.length - 1))
-        const tracks = getTracksArray(appState.selectedPattern ?? {})
-        appState.selectedTrackIdx = clamp(snap.selectedTrackIdx ?? 0, 0, Math.max(0, tracks.length - 1))
+    #restoreState(snapshots) {
+        restoreKeys(appState, snapshots)
+        const { patterns, songs } = appState
+        const clampIdx = (idx, list) => clamp(idx ?? 0, 0, Math.max(0, (list?.length ?? 0) - 1))
+        appState.selectedPatternIdx = clampIdx(appState.selectedPatternIdx, patterns)
+        appState.selectedTrackIdx = clampIdx(appState.selectedTrackIdx, getTracksArray(appState.selectedPattern ?? {}))
+        appState.selectedSongIdx = clampIdx(appState.selectedSongIdx, songs)
+        for (const pattern of patterns) this.#bumpRevision(pattern)
         this.persist()
+    }
+
+    /** Tells the caches that the pattern changed. */
+    #bumpRevision(pattern) {
+        pattern._revision = (pattern._revision ?? 0) + 1
     }
 
     persist = () => {
@@ -319,7 +317,7 @@ export default class Commander {
     incrementPatternVersionByTrack(track) {
         for (const pattern of appState.patterns) {
             if (getTracksArray(pattern).includes(track)) {
-                pattern._revision = (pattern._revision ?? 0) + 1
+                this.#bumpRevision(pattern)
                 break
             }
         }
@@ -393,56 +391,6 @@ export default class Commander {
         return track
     }
 
-    /** Shallow-clones one state value: arrays/objects get a fresh container. */
-    #cloneStateValue(value) {
-        if (Array.isArray(value)) return value.map((v) => (v && typeof v === 'object' ? { ...v } : v))
-        if (value && typeof value === 'object') return { ...value }
-        return value
-    }
-
-    /**
-     * Snapshot of EVERY own key of a track (notes, swing, LFOs, genre flags…)
-     * — generators mutate far more than the note list.
-     */
-    #trackStateOf(track) {
-        const state = {}
-        for (const key of Object.keys(track)) {
-            state[key] = this.#cloneStateValue(track[key])
-        }
-        return state
-    }
-
-    /** Restores a full track snapshot; keys created after the snapshot are deleted. */
-    #restoreTrackState(track, state) {
-        for (const key of Object.keys(track)) {
-            if (!(key in state)) delete track[key]
-        }
-        for (const [key, value] of Object.entries(state)) {
-            track[key] = this.#cloneStateValue(value)
-        }
-    }
-
-    /** Snapshot of every own pattern key except the tracks array and _revision. */
-    #patternStateOf(pattern) {
-        const state = {}
-        for (const key of Object.keys(pattern)) {
-            if (key === 'tracks' || key === '_revision') continue
-            state[key] = this.#cloneStateValue(pattern[key])
-        }
-        return state
-    }
-
-    /** Restores a pattern-level snapshot (_autoGenGenre, tags, bpm…); new keys are deleted. */
-    #restorePatternState(pattern, state) {
-        for (const key of Object.keys(pattern)) {
-            if (key === 'tracks' || key === '_revision') continue
-            if (!(key in state)) delete pattern[key]
-        }
-        for (const [key, value] of Object.entries(state)) {
-            pattern[key] = this.#cloneStateValue(value)
-        }
-    }
-
     /**
      * Open a generation transaction. Returns false when one is already open:
      * #genSnapshot is a single slot, so a second concurrent generation used to
@@ -458,53 +406,34 @@ export default class Commander {
             })
             return false
         }
-        this.#genSnapshot = {
-            pattern,
-            patternState: this.#patternStateOf(pattern),
-            trackSnapshots: (pattern.tracks ?? []).map((t) => ({ ref: t, state: this.#trackStateOf(t) })),
-        }
-        this.#suppressRecord = true
+        this.#genSnapshot = { pattern, before: captureState(pattern) }
         return true
     }
 
     commitGenerationUndo = (desc = 'Generate pattern') => {
-        const snap = this.#genSnapshot
-        if (!snap) {
-            // commit without a matching begin would leave #suppressRecord stuck
-            // on, silently disabling undo for the rest of the session.
-            this.#suppressRecord = false
+        if (!this.#genSnapshot) {
             reportUserError('Commander.generation.orphanCommit', 'Generation undo was not open', { once: false })
             return
         }
-        this.#suppressRecord = false
+        const { pattern, before } = this.#genSnapshot
+        this.#genSnapshot = null
 
-        const capture = () => ({
-            patternState: this.#patternStateOf(snap.pattern),
-            trackStates: snap.pattern.tracks.map((t) => ({ ref: t, state: this.#trackStateOf(t) })),
-        })
-        const applySnapshot = ({ patternState, trackStates }) => {
-            snap.pattern.tracks.splice(0, snap.pattern.tracks.length, ...trackStates.map((st) => st.ref))
-            for (const st of trackStates) {
-                this.#restoreTrackState(st.ref, st.state)
-            }
-            this.#restorePatternState(snap.pattern, patternState)
-            snap.pattern._revision = (snap.pattern._revision ?? 0) + 1
+        const after = captureState(pattern)
+        const applySnapshot = (snapshot) => {
+            restoreState(snapshot)
+            this.#bumpRevision(pattern)
             this.persist()
         }
-        const before = { patternState: snap.patternState, trackStates: snap.trackSnapshots }
-        const after = capture()
         this.record({
             desc,
-            params: { pattern: snap.pattern?.name ?? '' },
+            params: { pattern: pattern.name ?? '' },
             execute: () => applySnapshot(after),
             undo: () => applySnapshot(before),
         })
-        this.#genSnapshot = null
     }
 
-    /** Abort a generation transaction without recording — re-enables #suppressRecord. Safe to call anytime. */
+    /** Abort a generation transaction without recording. Safe to call anytime. */
     cancelGenerationUndo = () => {
-        this.#suppressRecord = false
         this.#genSnapshot = null
     }
 }

@@ -8,26 +8,16 @@ import { soundRegistry } from '../src/state/sound_registry.js'
 import { initKeyboardShortcuts } from '../src/keyboard_shortcuts.js'
 import { EVENTS } from '../src/core/events.js'
 import { showToast } from '../src/core/notify.js'
-import { getAutoGeneratorService, getAutoAssignService } from '../src/state/service_loader.js'
 import { logger } from '../src/core/logger.js'
-import { downloadBlob } from '../src/core/download.js'
 
 vi.mock('../src/core/notify.js', () => ({
     showToast: vi.fn(),
 }))
 
-vi.mock('../src/core/download.js', () => ({
-    downloadBlob: vi.fn(),
-}))
+const downloadJson = vi.fn()
 
-vi.mock('../src/state/service_loader.js', async (importOriginal) => ({
-    ...(await importOriginal()),
-    getService: vi.fn(),
-    getAutoGeneratorService: vi.fn(async () => ({ generatePattern: vi.fn() })),
-    getAutoAssignService: vi.fn(async () => ({ autoAssignSounds: vi.fn() })),
-    getMidiManagerService: vi.fn(),
-    getHistoryService: vi.fn(),
-}))
+const getAutoGenerator = vi.fn(async () => ({ generatePattern: vi.fn() }))
+const getAutoAssign = vi.fn(async () => ({ autoAssignSounds: vi.fn() }))
 
 function fireKeydown(code, key = '', opts = {}) {
     const event = new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true, ...opts })
@@ -113,6 +103,9 @@ describe('Keyboard shortcuts', () => {
 
     beforeAll(() => {
         initKeyboardShortcuts({
+            downloadJson,
+            getAutoAssign,
+            getAutoGenerator,
             getCmd: () => serviceRegistry.cmd,
             getSeq: () => serviceRegistry.seq,
             getFlatNotes: () => serviceRegistry.flatNotes,
@@ -410,7 +403,7 @@ describe('Keyboard shortcuts', () => {
         const mockGen = {
             generatePattern: vi.fn(async () => appState.patterns[appState.patterns.length - 1]),
         }
-        getAutoGeneratorService.mockImplementation(async () => mockGen)
+        getAutoGenerator.mockImplementation(async () => mockGen)
 
         fireKeydown('KeyB')
         await flushAsyncShortcut()
@@ -434,7 +427,7 @@ describe('Keyboard shortcuts', () => {
         const mockGen = {
             generatePattern: vi.fn(async () => appState.patterns[appState.patterns.length - 1]),
         }
-        getAutoGeneratorService.mockImplementation(async () => mockGen)
+        getAutoGenerator.mockImplementation(async () => mockGen)
 
         fireKeydown('KeyB')
         await flushAsyncShortcut()
@@ -445,7 +438,7 @@ describe('Keyboard shortcuts', () => {
     })
 
     it('KeyB removes the new pattern when generation fails', async () => {
-        getAutoGeneratorService.mockImplementation(async () => ({ generatePattern: vi.fn(async () => null) }))
+        getAutoGenerator.mockImplementation(async () => ({ generatePattern: vi.fn(async () => null) }))
 
         fireKeydown('KeyB')
         await flushAsyncShortcut()
@@ -461,14 +454,14 @@ describe('Keyboard shortcuts', () => {
         fireKeydown('KeyS')
 
         expect(infoSpy).not.toHaveBeenCalled()
-        expect(downloadBlob).not.toHaveBeenCalled()
+        expect(downloadJson).not.toHaveBeenCalled()
         infoSpy.mockRestore()
     })
 
     it('KeyJ auto-assigns all tracks', async () => {
         serviceRegistry.flatNotes = { applyFlatNotes: vi.fn() }
         const autoAssign = { autoAssignSounds: vi.fn() }
-        getAutoAssignService.mockResolvedValueOnce(autoAssign)
+        getAutoAssign.mockResolvedValueOnce(autoAssign)
 
         fireKeydown('KeyJ')
         await flushAsyncShortcut()
@@ -554,12 +547,9 @@ describe('Keyboard shortcuts', () => {
         fireKeydown('KeyS', 's', { ctrlKey: true })
         await flushAsyncShortcut()
 
-        expect(downloadBlob).toHaveBeenCalledTimes(1)
-        const [blob, filename] = downloadBlob.mock.calls[0]
+        expect(downloadJson).toHaveBeenCalledTimes(1)
+        const [data, filename] = downloadJson.mock.calls[0]
         expect(filename).toBe('ordrumbox-P1.json')
-        expect(blob.type).toBe('application/json')
-        const text = await blob.text()
-        const data = JSON.parse(text)
         expect(data.name).toBe('P1')
         expect(showToast).toHaveBeenCalledWith('Pattern "P1" exported', 'success')
     })
@@ -576,13 +566,13 @@ describe('Keyboard shortcuts', () => {
         fireKeydown('KeyS', 's', { ctrlKey: true })
 
         expect(showToast).toHaveBeenCalledWith('No pattern selected', 'info')
-        expect(downloadBlob).not.toHaveBeenCalled()
+        expect(downloadJson).not.toHaveBeenCalled()
     })
 
     it('Cmd+S on mac metaKey also exports', async () => {
         fireKeydown('KeyS', 's', { metaKey: true })
         await flushAsyncShortcut()
-        expect(downloadBlob).toHaveBeenCalledTimes(1)
+        expect(downloadJson).toHaveBeenCalledTimes(1)
     })
 
     it('Ctrl+N adds a new pattern', async () => {

@@ -1,4 +1,4 @@
-import { logger } from '../../core/logger.js'
+import { reportUserError } from '../../core/notify.js'
 import { appState } from '../../state/app_state.js'
 import { playbackEvents } from '../../state/event_bus.js'
 import { soundRegistry } from '../../state/sound_registry.js'
@@ -48,31 +48,35 @@ export default class AudioImportService {
                 url: fileName,
                 key,
                 index: Object.keys(soundRegistry.sounds).length + 1,
-                display_name: fileName,
+                displayName: fileName,
                 buffer,
                 duration: Math.floor(buffer.duration * 1000),
                 isLoad: true,
                 playStatus: false,
             }
 
-            instruments.push({ display_name: fileName, key, url: fileName })
+            instruments.push({ displayName: fileName, key, url: fileName })
             cacheSample(fileName, arrayBuffer).catch((e) => {
-                logger.warn('AudioImport', `Failed to cache sample "${fileName}"`, e)
+                reportUserError('AudioImport.sample', 'Imported samples could not be saved in the browser', {
+                    cause: e,
+                })
             })
         }
 
-        soundRegistry.drumkits[kitName] = { instruments }
-
         const existingIdx = soundRegistry.drumkitList.findIndex((d) => d.name === kitName)
         if (existingIdx >= 0) {
-            soundRegistry.drumkitList[existingIdx] = { name: kitName, instruments }
+            soundRegistry.drumkitList[existingIdx] = { name: kitName, instruments, isEdited: true }
             appState.selectedDrumkitIdx = existingIdx
         } else {
             soundRegistry.drumkitList.push({ name: kitName, instruments })
             appState.selectedDrumkitIdx = soundRegistry.drumkitList.length - 1
         }
 
-        await cacheDrumkits(Object.fromEntries(soundRegistry.drumkitList.map((d) => [d.name, d])))
+        try {
+            await cacheDrumkits(Object.fromEntries(soundRegistry.drumkitList.map((d) => [d.name, d])))
+        } catch (e) {
+            reportUserError('AudioImport.kit', 'The imported kit could not be saved in the browser', { cause: e })
+        }
 
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
 
@@ -86,8 +90,7 @@ export default class AudioImportService {
             return { warning: 'No pattern selected' }
         }
 
-        const { getAutoAssignService } = await import('../../state/service_loader.js')
-        const autoAssign = await getAutoAssignService()
+        const autoAssign = await this.#registry.getAutoAssign()
 
         autoAssign.autoAssignSounds(pattern)
         return { message: 'Auto-assign complete' }

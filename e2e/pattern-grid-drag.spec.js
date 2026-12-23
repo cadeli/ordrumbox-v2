@@ -117,9 +117,7 @@ test.describe('Pattern grid note drag', () => {
         await dragNote(page, cell, 0, -40)
         const slice = cell.locator('.pp-note-slice')
         await expect(slice).toBeVisible()
-        await expect
-            .poll(() => noteState(page, beat, step).then((n) => n?.velocity))
-            .toBeGreaterThan(before.velocity)
+        await expect.poll(() => noteState(page, beat, step).then((n) => n?.velocity)).toBeGreaterThan(before.velocity)
         await expect(page.locator('.pp-tooltip-gauge')).toContainText('vel:')
         await expect(page.locator('.pp-tooltip-gauge')).toBeVisible()
         await page.mouse.up()
@@ -221,7 +219,9 @@ test.describe('Pattern grid note drag', () => {
         // the create-click may have armed the module throttle (private state the
         // spy cannot see): reset it so every drag move is guaranteed a beep.
         // Vite resolves this to the same module instance the app uses.
-        await page.evaluate(() => import('/src/ui/components/note_preview.js').then((m) => m.resetNotePreviewThrottle()))
+        await page.evaluate(() =>
+            import('/src/ui/components/note_preview.js').then((m) => m.resetNotePreviewThrottle()),
+        )
 
         await dragNoteSlow(page, cell, [-20, -40, -60])
         const during = await previews(page)
@@ -265,11 +265,23 @@ test.describe('Pattern grid note drag', () => {
 
         await dragNote(page, cell, 0, -60)
         await page.mouse.up()
-        await expect.poll(() => noteState(page, beat, step).then((n) => n?.velocity)).toBeGreaterThan(
-            before.velocity,
-        )
+        await expect.poll(() => noteState(page, beat, step).then((n) => n?.velocity)).toBeGreaterThan(before.velocity)
 
         await page.keyboard.press('Control+z')
         await expect.poll(() => noteState(page, beat, step).then((n) => n?.velocity)).toBe(before.velocity)
+    })
+
+    test('a drag too short to change anything leaves the selected note in place', async ({ page }) => {
+        await bootApp(page)
+        const { cell, beat, step } = await noteCell(page)
+
+        // sideways, under the 12 px of a semitone: the axis is claimed, the pitch does not move
+        await dragNote(page, cell, 5, 0)
+        await page.mouse.up()
+        expect(await noteState(page, beat, step)).not.toBeNull()
+
+        // and the drag swallows its own click only: the next one still deletes the note
+        await cell.click()
+        await expect(cell).not.toHaveClass(/filled/)
     })
 })

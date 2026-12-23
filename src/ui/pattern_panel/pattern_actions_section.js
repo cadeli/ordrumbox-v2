@@ -1,12 +1,12 @@
-// src/ui/pattern_panel/actions_section.js
+// src/ui/pattern_panel/pattern_actions_section.js
 // Pattern toolbar actions: new/delete/duplicate/rename/clean/save/import.
 
 import { showToast } from '../../core/notify.js'
 import { logger } from '../../core/logger.js'
 import { validatePatternJson } from '../../logic/commands/pattern_import.js'
-import { downloadJson } from '../components/ui_utils.js'
+import { downloadJson } from '../components/download.js'
 
-export default class ActionsSection {
+export default class PatternActionsSection {
     #editor
 
     /** @param {import('../pattern_panel.js').default} editor */

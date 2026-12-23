@@ -59,17 +59,6 @@ export default class SampleLoadingSection {
     }
 
     async #loadSampleEntries(samplesToLoad) {
-        let loadedCount = 0
-        const totalCount = samplesToLoad.length
-
-        if (totalCount === 0) {
-            return []
-        }
-
-        const updateProgress = () => {
-            this.#loader.onSoundsProgress(Math.floor((loadedCount * 100) / totalCount))
-        }
-
         const results = await Promise.all(
             samplesToLoad.map(async ({ sample, kitName }) => {
                 try {
@@ -77,9 +66,6 @@ export default class SampleLoadingSection {
                 } catch (error) {
                     logger.error('ResourcesLoader', 'ResourcesLoader::loadSample error ' + sample.url, error)
                     return null
-                } finally {
-                    loadedCount++
-                    updateProgress()
                 }
             }),
         )
@@ -97,7 +83,11 @@ export default class SampleLoadingSection {
                     throw new Error(`HTTP ${response.status}`)
                 }
                 arrayBuffer = await response.arrayBuffer()
-                await cacheSample(sample.url, arrayBuffer)
+                try {
+                    await cacheSample(sample.url, arrayBuffer)
+                } catch {
+                    // cacheSample already logged, and the shipped file can be fetched again
+                }
             } else {
                 logger.debug('ResourcesLoader', `Sample "${sample.url}" loaded from IDB cache`)
             }
@@ -107,7 +97,7 @@ export default class SampleLoadingSection {
                 url: sample.url,
                 key: sample.key,
                 index: Object.keys(soundRegistry.sounds).length + 1,
-                display_name: sample.display_name,
+                displayName: sample.displayName,
                 buffer: buffer,
                 duration: Math.floor(buffer.duration * 1000),
                 isLoad: true,
@@ -129,4 +119,3 @@ export default class SampleLoadingSection {
         }
     }
 }
-

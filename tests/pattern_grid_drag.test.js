@@ -193,7 +193,7 @@ describe('Pattern grid note drag', () => {
     it('does not delete the note the drag ended on', () => {
         drag(slice(), 0, -40)
         expect(track().notes).toHaveLength(2)
-        expect(panel.selectedNote).toBe(track().notes[0])
+        expect(panel.gridSelection.note).toBe(track().notes[0])
         expect(serviceRegistry.cmd.deleteNote).not.toHaveBeenCalled()
     })
 
@@ -201,7 +201,7 @@ describe('Pattern grid note drag', () => {
         const cellEl = cell()
         const note = track().notes[0] // captured before the delete mock splices the array
         cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-        expect(panel.selectedNote).toBe(note)
+        expect(panel.gridSelection.note).toBe(note)
         expect(serviceRegistry.cmd.deleteNote).not.toHaveBeenCalled()
 
         cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -225,8 +225,8 @@ describe('Pattern grid note drag', () => {
             pick()
             pressKey('ArrowUp', { shiftKey: true })
             expect(note.velocity).toBe(0.85)
-            expect(panel.cursorBeatStep).toBe(0) // the cursor did not move
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.beatStep).toBe(0) // the cursor did not move
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
         })
 
         it('lowers the velocity with Shift+ArrowDown', () => {
@@ -243,7 +243,7 @@ describe('Pattern grid note drag', () => {
             expect(note.pitch).toBe(4)
             pressKey('ArrowLeft', { shiftKey: true })
             expect(note.pitch).toBe(3)
-            expect(panel.cursorBeatStep).toBe(2)
+            expect(panel.gridSelection.beatStep).toBe(2)
         })
 
         it('shows the gauge over the cell', () => {
@@ -257,7 +257,7 @@ describe('Pattern grid note drag', () => {
             const note = track().notes[0]
             pick()
             pressKey('ArrowUp', { shiftKey: true })
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.gridSelection.note).toBe(note)
             expect(cell().classList.contains('selected')).toBe(true)
         })
 
@@ -271,39 +271,34 @@ describe('Pattern grid note drag', () => {
         })
 
         it('does nothing without a picked note, and lets the cursor move', () => {
-            panel.cursorStep = 4
-            panel.cursorBeat = 0
-            panel.cursorBeatStep = 1
-            panel.focusRowIdx = 0
+            panel.gridSelection.moveCursorTo(0, 0, 1)
             pressKey('ArrowRight', { shiftKey: true })
             expect(serviceRegistry.cmd.updateNote).not.toHaveBeenCalled()
-            expect(panel.cursorBeatStep).toBe(2) // range selection, as before
-            expect(panel.rangeAnchor).not.toBeNull()
+            expect(panel.gridSelection.beatStep).toBe(2) // range selection, as before
+            expect(panel.gridSelection.rangeAnchor).not.toBeNull()
         })
 
         it('a plain arrow gives Shift+Arrow back to range selection', () => {
             const note = track().notes[0]
             pick()
             pressKey('ArrowRight') // the cursor walks away: the pick is over
-            expect(panel.selectedByPointer).toBe(false)
+            expect(panel.gridSelection.isPicked).toBe(false)
 
             pressKey('ArrowLeft', { shiftKey: true })
             expect(note.velocity).toBe(0.8)
-            expect(panel.rangeAnchor).not.toBeNull()
+            expect(panel.gridSelection.rangeAnchor).not.toBeNull()
         })
 
         it('treats a note reached with the arrows as range selection, not a pick', () => {
             const note = track().notes[0]
-            panel.focusRowIdx = 0
-            panel.cursorBeat = 0
-            panel.cursorBeatStep = 0
+            panel.gridSelection.moveCursorTo(0, 0, 0)
             pressKey('ArrowUp') // lands on the filled cell (0, 0)
-            expect(panel.selectedNote).toBe(note)
-            expect(panel.selectedByPointer).toBe(false)
+            expect(panel.gridSelection.note).toBe(note)
+            expect(panel.gridSelection.isPicked).toBe(false)
 
             pressKey('ArrowUp', { shiftKey: true })
             expect(note.velocity).toBe(0.8)
-            expect(panel.rangeAnchor).not.toBeNull()
+            expect(panel.gridSelection.rangeAnchor).not.toBeNull()
         })
     })
 
@@ -370,9 +365,7 @@ describe('Pattern grid note drag', () => {
 
     it('drops a running gesture when the panel is destroyed', () => {
         const note = track().notes[0]
-        slice().dispatchEvent(
-            new MouseEvent('mousedown', { button: 0, clientX: 200, clientY: 200, bubbles: true }),
-        )
+        slice().dispatchEvent(new MouseEvent('mousedown', { button: 0, clientX: 200, clientY: 200, bubbles: true }))
         panel.destroy()
         window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 140, bubbles: true }))
         expect(note.velocity).toBe(0.8)

@@ -11,7 +11,6 @@ import PercGenerator from './perc_generator.js'
 import SnareGenerator from './snare_generator.js'
 import SongStructure from './song_structure.js'
 import { logger } from '../../core/logger.js'
-import AutoAssign from '../services/auto_assign.js'
 
 /**
  * @typedef {import('./base_generator.js').GeneratorConfig} GeneratorConfig
@@ -19,7 +18,6 @@ import AutoAssign from '../services/auto_assign.js'
  * @typedef {import('../../model/track_schema.js').Track} Track
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
-
 
 const SECTION_DENSITY = Object.freeze({
     intro: 0.4,
@@ -160,8 +158,8 @@ export default class AutoGenerator {
                 bassTrack.velocity = 0.5
             }
 
-            this.#registry.autoAssign ??= new AutoAssign()
-            await this.#registry.autoAssign.autoAssignSounds(pattern)
+            const autoAssign = await this.#registry.getAutoAssign()
+            autoAssign.autoAssignSounds(pattern)
             this.#registry.flatNotes.applyFlatNotes(pattern)
 
             logger.info(AutoGenerator.TAG, `generatePattern: done (${pattern.tracks.length} tracks)`)
@@ -185,7 +183,7 @@ export default class AutoGenerator {
         // fallback for a track that has not chosen one, so a deliberate pick
         // survives an auto-generate instead of being replaced on every run.
         const variant =
-            type === 'BASS' ? track.auto_variant || SongStructure.randomBassVariant(pattern?._autoGenGenre) : config
+            type === 'BASS' ? track.autoVariant || SongStructure.randomBassVariant(pattern?._autoGenGenre) : config
         if (variant !== config) {
             logger.info(
                 AutoGenerator.TAG,
@@ -226,7 +224,7 @@ export default class AutoGenerator {
     /**
      * Picks the variation amounts a generated track runs on.
      *
-     * They are stored on auto_variation/auto_variation2 rather than on
+     * They are stored on autoHitVariation/autoNoteVariation rather than on
      * variation/variation2: the Var Pos / Var Prop sliders belong to the manual
      * group, they are hidden while track.auto is on, so a value the user set
      * there must not drive the auto layer — and must survive untouched for the
@@ -239,7 +237,7 @@ export default class AutoGenerator {
      * is where repetition shows.
      *
      * Only fills what has not been picked yet: the guard is
-     * `if (track.auto_variation == null)`, so an explicit 0 — a track the user
+     * `if (track.autoHitVariation == null)`, so an explicit 0 — a track the user
      * (or a script) deliberately wants without an auto budget — is left alone
      * rather than silently refilled.
      *
@@ -254,8 +252,8 @@ export default class AutoGenerator {
         // percussion, which is where repetition shows.
         const range = melodic ? [50, 85] : [30, 60]
         const pickIn = (min, max) => min + Math.floor(Math.random() * (max - min + 1))
-        if (track.auto_variation == null) track.auto_variation = pickIn(...range)
-        if (track.auto_variation2 == null) track.auto_variation2 = pickIn(Math.round(range[0] / 2), range[1])
+        if (track.autoHitVariation == null) track.autoHitVariation = pickIn(...range)
+        if (track.autoNoteVariation == null) track.autoNoteVariation = pickIn(Math.round(range[0] / 2), range[1])
     }
 
     /** @param {Track} track @param {Partial<Pattern>|null} pattern */
@@ -276,11 +274,7 @@ export default class AutoGenerator {
             const isSectionEnd = element.isLastLoopBeforeChange
             const isBreak = element.name === 'break'
             const density =
-                track.auto_density >= 0
-                    ? track.auto_density
-                    : isSectionEnd
-                      ? 0.2
-                      : (SECTION_DENSITY[element.name] ?? 0.7)
+                track.autoDensity >= 0 ? track.autoDensity : isSectionEnd ? 0.2 : (SECTION_DENSITY[element.name] ?? 0.7)
             const harmony = this.#resolveHarmony(pattern, genre, element.name, element.loopInElement)
 
             logger.info(
@@ -295,7 +289,7 @@ export default class AutoGenerator {
                       (this.#cachedStructure = this.structureGen.generateStructure(genre)))
 
             const type = detectTrackType(track.name)
-            const config = track.auto_variant || this.#findTrackConfig(structure, track)
+            const config = track.autoVariant || this.#findTrackConfig(structure, track)
 
             if (config) {
                 if (isBreak && type === 'SNARE') {

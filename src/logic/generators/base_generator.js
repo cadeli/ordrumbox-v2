@@ -20,7 +20,7 @@
  * @property {string} [source]  root|third|fifth|seventh|octave|approach|reuse
  * @property {string} [alternateSource]
  * @property {number} [alternateChance]
- * @property {number} [reuseIndex]
+ * @property {number} [reuseIdx]
  * @property {number} [chance]  skip the phrase above this draw
  * @property {boolean} [accent]
  * @property {boolean} [ghost]
@@ -162,7 +162,12 @@ export default class BaseGenerator {
      */
     computeVelocity = (velocityConfig = {}, context = {}) => {
         const base = context.velocityBase ?? velocityConfig.base ?? 0.75
-        const accent = typeof context.accent === 'number' ? context.accent : context.accent ? (velocityConfig.accentOnBeat ?? 0) : 0
+        const accent =
+            typeof context.accent === 'number'
+                ? context.accent
+                : context.accent
+                  ? (velocityConfig.accentOnBeat ?? 0)
+                  : 0
         const ghost = context.ghost ? (velocityConfig.ghost ?? 0) : 0
         const variationBoost = context.isVariation ? (velocityConfig.variationBoost ?? 0) : 0
         const randomSpread = velocityConfig.randomSpread ?? 0
@@ -189,6 +194,19 @@ export default class BaseGenerator {
     getLoopPointAbsolute = (track, config, defaultLoopBeats = 1) => {
         const loopBeats = config.loopBeats ?? defaultLoopBeats
         return loopBeats * (track.stepsPerBeat ?? 4)
+    }
+
+    /**
+     * Turn a note into a ratchet: `hitCount` hits spread over the note's own step, so
+     * that the last one stays clear of the next step.
+     * @param {{retriggerCount?: number, rate?: number}} note
+     * @param {number} hitCount - first hit included
+     */
+    setRatchet = (note, hitCount) => {
+        if (hitCount <= 1) return
+        note.retriggerCount = hitCount
+        // below 8, a rate is a number of eighths of a step (see getStepSpacing)
+        note.rate = Math.max(1, Math.floor(8 / hitCount))
     }
 
     /**
@@ -242,7 +260,7 @@ export default class BaseGenerator {
     /**
      * Pitch of a phrase, in semitones.
      * @param {{pitch?: number, source?: string, alternateSource?: string,
-     *   alternateChance?: number, reuseIndex?: number}} phrase
+     *   alternateChance?: number, reuseIdx?: number}} phrase
      * @param {number[]} tones scale degrees, used for the unknown-source fallback
      * @param {number[]|null} cachedPitches pitches already used (for `reuse`)
      * @param {number} pitchBias register offset (semitones)
@@ -266,30 +284,10 @@ export default class BaseGenerator {
             phrase.alternateSource && Math.random() < (phrase.alternateChance ?? 0.35)
                 ? phrase.alternateSource
                 : phrase.source
-        if (source === 'reuse' && typeof phrase.reuseIndex === 'number') {
-            return cachedPitches[phrase.reuseIndex] ?? pitchBias
+        if (source === 'reuse' && typeof phrase.reuseIdx === 'number') {
+            return cachedPitches[phrase.reuseIdx] ?? pitchBias
         }
         return this.#degreeOffset(source, pitchBias, approachNotes) ?? this.getRndTone(tones) + pitchBias
-    }
-
-    formatCompactVelocity = (velocityConfig, defaults = {}) => {
-        const segments = [`b${velocityConfig.base ?? defaults.base ?? 0.75}`]
-        if (typeof velocityConfig.accentOnBeat === 'number') {
-            segments.push(`a${velocityConfig.accentOnBeat}`)
-        }
-        if (typeof velocityConfig.ghost === 'number') {
-            segments.push(`g${velocityConfig.ghost}`)
-        }
-        if (typeof velocityConfig.variationBoost === 'number') {
-            segments.push(`v${velocityConfig.variationBoost}`)
-        }
-        if (typeof velocityConfig.randomSpread === 'number') {
-            segments.push(`r${velocityConfig.randomSpread}`)
-        }
-        segments.push(
-            `c${velocityConfig.clampMin ?? defaults.clampMin ?? 0.25}-${velocityConfig.clampMax ?? defaults.clampMax ?? 1}`,
-        )
-        return segments.join(',')
     }
 
     resolveVariantName = (variantName) => {
@@ -434,9 +432,9 @@ export default class BaseGenerator {
      */
     buildContour = (scale, phraseLength, contour, startDegree = 0, defaultScale = [0]) => {
         const normalizedScale = Array.isArray(scale) && scale.length > 0 ? scale : defaultScale
-        const startIndex = clamp(startDegree, 0, normalizedScale.length - 1)
+        const startIdx = clamp(startDegree, 0, normalizedScale.length - 1)
         const sequence = []
-        let index = startIndex
+        let index = startIdx
         let direction = 1
 
         for (let i = 0; i < phraseLength; i++) {
@@ -451,12 +449,12 @@ export default class BaseGenerator {
             }
 
             if (normalizedScale.length === 1) continue
-            const nextIndex = index + direction
-            if (nextIndex >= normalizedScale.length || nextIndex < 0) {
+            const nextIdx = index + direction
+            if (nextIdx >= normalizedScale.length || nextIdx < 0) {
                 direction *= -1
                 index += direction
             } else {
-                index = nextIndex
+                index = nextIdx
             }
         }
 

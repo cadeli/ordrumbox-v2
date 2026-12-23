@@ -67,7 +67,10 @@ export function createAndInitPanels() {
 
     const mobileTabBar = new MobileTabBar()
     mobileTabBar.init()
-    const patternSettingsPanel = new PatternSettingsPanel({ getCmd: () => services.cmd, getPatternAutoGen: () => services.patternAutoGen })
+    const patternSettingsPanel = new PatternSettingsPanel({
+        getCmd: () => services.cmd,
+        getPatternAutoGen: () => services.patternAutoGen,
+    })
     patternSettingsPanel.init()
 
     const appContent = document.createElement('div')

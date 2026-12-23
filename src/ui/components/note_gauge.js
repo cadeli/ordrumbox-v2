@@ -121,7 +121,8 @@ export default class NoteGauge {
             this.#el.style.display = 'none'
             // The dial is a knob clone (same 270° sweep as OrKnob): a filled arc
             // plus the name/value under it.
-            this.#el.innerHTML = '<div class="pp-gauge-dial"><div class="pp-gauge-arc"></div></div><div class="pp-gauge-body"></div>'
+            this.#el.innerHTML =
+                '<div class="pp-gauge-dial"><div class="pp-gauge-arc"></div></div><div class="pp-gauge-body"></div>'
             container.appendChild(this.#el)
             this.#arc = this.#el.querySelector('.pp-gauge-arc')
             this.#body = this.#el.querySelector('.pp-gauge-body')

@@ -41,6 +41,8 @@ export const EVENTS = Object.freeze({
     PROLL_TOGGLE: 'prollToggle',
     TOOLS_TOGGLE: 'toolsToggle',
     MASTER_TOGGLE: 'masterToggle',
+    /** Payload: the new master volume, set by the output panel knob or the grid's Master slider. */
+    MASTER_VOLUME_CHANGE: 'masterVolumeChange',
     ABOUT_TOGGLE: 'aboutToggle',
     SONG_TOGGLE: 'songToggle', // Song view (ViewManager), not a slot panel
     /** Payload: the new appState.playMode. The mode switch chose the pattern or the song. */

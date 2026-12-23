@@ -131,15 +131,6 @@ describe('MidiManager', () => {
         })
     })
 
-    describe('setExternalSyncEnabled', () => {
-        it('sets the value', () => {
-            const mgr = createManager()
-            const result = mgr.setExternalSyncEnabled(true)
-            expect(result).toBe(true)
-            expect(mgr.externalSyncEnabled).toBe(true)
-        })
-    })
-
     describe('sendMidiMessage', () => {
         it('does nothing when not ready', () => {
             const mgr = createManager()
@@ -397,14 +388,6 @@ describe('MidiManager', () => {
             const handler = vi.fn()
             mgr.addEventListener('statusChange', handler)
             mgr.toggleExternalSync()
-            expect(handler).toHaveBeenCalledTimes(1)
-        })
-
-        it('emits statusChange on setExternalSyncEnabled()', () => {
-            const mgr = createManager()
-            const handler = vi.fn()
-            mgr.addEventListener('statusChange', handler)
-            mgr.setExternalSyncEnabled(true)
             expect(handler).toHaveBeenCalledTimes(1)
         })
 

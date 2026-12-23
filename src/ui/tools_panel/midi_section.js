@@ -69,10 +69,7 @@ export default class MidiSection {
 
         root.querySelector('#tp-midi-enable').addEventListener('click', async () => {
             const btn = root.querySelector('#tp-midi-enable')
-            if (!this.#panel.serviceRegistry.midiManager) {
-                const { getMidiManagerService } = await import('../../state/service_loader.js')
-                await getMidiManagerService()
-            }
+            await this.#panel.serviceRegistry.getMidiManager()
 
             if (this.#panel.serviceRegistry.midiManager.isReady) {
                 this.#panel.serviceRegistry.midiManager.disable()
@@ -122,8 +119,10 @@ export default class MidiSection {
             const outputs = this.#panel.serviceRegistry.midiManager.outputs
             const currentOutputId = this.#panel.serviceRegistry.midiManager.selectedOutputId
 
-            if (outputSelect.options.length !== outputs.length) {
-                const values = outputs.map((o) => o.id)
+            const values = outputs.map((o) => o.id)
+            const shown = Array.from(outputSelect.options, (option) => option.value)
+            // ids, not a count: the "MIDI Not Enabled" placeholder is one option too
+            if (shown.join('\n') !== values.join('\n')) {
                 const labels = outputs.map((o) => valueOrFallback(o.name, 'Unknown', 'ToolsPanel', 'name fallback'))
                 outputSelect.innerHTML = renderOptions(values, currentOutputId, { labels, escape: escapeHtml })
             } else {

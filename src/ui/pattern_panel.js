@@ -10,29 +10,26 @@ import { playbackEvents, emitStructureChanged } from '../state/event_bus.js'
 import { getTracksArray } from '../core/tracks.js'
 import BasePanel from './base_panel.js'
 
+import GridSelection from './pattern_panel/grid_selection.js'
 import HeaderSection from './pattern_panel/header_section.js'
 import ClipboardSection from './pattern_panel/clipboard_section.js'
 import SelectionSection from './pattern_panel/selection_section.js'
 import KeyboardSection from './pattern_panel/keyboard_section.js'
 import ContextMenuSection from './pattern_panel/context_menu_section.js'
-import ActionsSection from './pattern_panel/actions_section.js'
+import PatternActionsSection from './pattern_panel/pattern_actions_section.js'
 import PointerSection from './pattern_panel/pointer_section.js'
 import PatternGridDrag from './pattern_panel/pattern_grid_drag.js'
 import NoteGauge from './components/note_gauge.js'
 
 import GridSection from './pattern_panel/grid_section.js'
 import PlaybackOverlaySection from './pattern_panel/playback_overlay_section.js'
-import SyncSection from './pattern_panel/sync_section.js'
+import PatternSyncSection from './pattern_panel/pattern_sync_section.js'
 
 export default class PatternPanel extends BasePanel {
     #appState
     #serviceRegistry
     #playbackEvents
-    #selectedNote
-    #gridTrackIdx
-    #focusRowIdx
-    #cursorBeat
-    #cursorBeatStep
+    #gridSelection = new GridSelection()
     #header
     #grid
     #overlay
@@ -48,8 +45,6 @@ export default class PatternPanel extends BasePanel {
     #pointer
     #drag
     #gauge
-    #selectedByPointer
-    #rangeAnchor
 
     /**
      * @param {object} [deps]  Optional dependency overrides (DI).
@@ -64,22 +59,16 @@ export default class PatternPanel extends BasePanel {
         this.#serviceRegistry = deps.serviceRegistry
         this.#playbackEvents = deps.playbackEvents ?? playbackEvents
 
-        this.#selectedNote = null
-        this.#gridTrackIdx = -1
-        this.#focusRowIdx = -1
-        this.#cursorBeat = 0
-        this.#cursorBeatStep = 0
         this.#clipboardSection = new ClipboardSection(this)
-        this.#rangeAnchor = null
 
         this.#header = new HeaderSection(this)
         this.#grid = new GridSection(this)
         this.#overlay = new PlaybackOverlaySection(this)
-        this.#sync = new SyncSection(this)
+        this.#sync = new PatternSyncSection(this)
         this.#selection = new SelectionSection(this)
         this.#keyboard = new KeyboardSection(this)
         this.#menuSection = new ContextMenuSection(this)
-        this.#actions = new ActionsSection(this)
+        this.#actions = new PatternActionsSection(this)
         this.#pointer = new PointerSection(this)
         this.#drag = new PatternGridDrag(this)
         this.#gauge = new NoteGauge(() => this.container, {
@@ -88,7 +77,6 @@ export default class PatternPanel extends BasePanel {
             onShow: () => this.#pointer.hideTooltip(),
             resolveAnchor: (note) => this.#resolveCellEl(note),
         })
-        this.#selectedByPointer = false
     }
 
     createDOM() {
@@ -114,7 +102,9 @@ export default class PatternPanel extends BasePanel {
         this.listen(this.container, 'mousedown', (e) => this.#drag.onMouseDown(/** @type {MouseEvent} */ (e)))
         this.listen(this.container, 'input', (e) => this.#pointer.onInput(e))
         this.listen(this.container, 'keydown', (e) => this.#keyboard.onKeyDown(/** @type {KeyboardEvent} */ (e)))
-        this.listen(this.container, 'contextmenu', (e) => this.#menuSection.onContextMenu(/** @type {MouseEvent} */ (e)))
+        this.listen(this.container, 'contextmenu', (e) =>
+            this.#menuSection.onContextMenu(/** @type {MouseEvent} */ (e)),
+        )
         this.listen(this.container, 'mouseover', (e) => this.#pointer.onMouseOver(/** @type {MouseEvent} */ (e)))
         this.listen(this.container, 'mouseout', (e) => this.#pointer.onMouseOut(/** @type {MouseEvent} */ (e)))
         this.#resizeObserver = new ResizeObserver(() => this.#sync.updateBeatRectsCache())
@@ -198,66 +188,21 @@ export default class PatternPanel extends BasePanel {
      * The track the grid paints as active: the grid selection when there is one,
      * else appState's (the editor's current track).
      *
-     * Distinct from gridTrackIdx (-1 = nothing selected in the grid) and from
+     * Distinct from gridSelection.trackIdx (-1 = nothing selected in the grid) and from
      * appState.selectedTrackIdx (never -1: the editor always has a current track).
      * @returns {number}
      */
     get effectiveTrackIdx() {
-        return this.#gridTrackIdx !== -1 ? this.#gridTrackIdx : (this.#appState.selectedTrackIdx ?? -1)
+        return this.#gridSelection.trackIdx !== -1
+            ? this.#gridSelection.trackIdx
+            : (this.#appState.selectedTrackIdx ?? -1)
     }
 
-    /**
-     * Row selected *in the grid*, -1 when nothing is: appState.selectedTrackIdx
-     * is a different thing and never -1.
-     * @returns {number}
-     */
-    get gridTrackIdx() {
-        return this.#gridTrackIdx
+    /** What is selected in the grid; changed through its own operations. */
+    get gridSelection() {
+        return this.#gridSelection
     }
-    set gridTrackIdx(value) {
-        this.#gridTrackIdx = value
-    }
-    get selectedNote() {
-        return this.#selectedNote
-    }
-    set selectedNote(value) {
-        this.#selectedNote = value
-    }
-    get cursorBeat() {
-        return this.#cursorBeat
-    }
-    set cursorBeat(value) {
-        this.#cursorBeat = value
-    }
-    get cursorBeatStep() {
-        return this.#cursorBeatStep
-    }
-    set cursorBeatStep(value) {
-        this.#cursorBeatStep = value
-    }
-    /**
-     * Row the keyboard roving focus sits on (also set by a click on the row name,
-     * and used as the paste target), -1 when none.
-     * @returns {number}
-     */
-    get focusRowIdx() {
-        return this.#focusRowIdx
-    }
-    set focusRowIdx(value) {
-        this.#focusRowIdx = value
-    }
-    get clipboard() {
-        return this.#clipboardSection.clipboard
-    }
-    set clipboard(value) {
-        this.#clipboardSection.clipboard = value
-    }
-    get rangeAnchor() {
-        return this.#rangeAnchor
-    }
-    set rangeAnchor(value) {
-        this.#rangeAnchor = value
-    }
+
     /** @returns {Map<string, HTMLElement>} cell lookup keyed by "trackIdx:beat:beatStep" */
     get cellMap() {
         return this.#sync.cellMap
@@ -269,23 +214,6 @@ export default class PatternPanel extends BasePanel {
 
     get beatRectsCache() {
         return this.#sync.beatRectsCache
-    }
-
-    /**
-     * True when the selected note was picked with the pointer (click or drag),
-     * not by walking the cursor with the arrows.
-     *
-     * This is what tells Shift+Arrow the two apart: it edits a note the mouse
-     * picked, and keeps extending the range selection when the cursor merely
-     * moved over a filled cell (the cursor sync selects that note too).
-     * @returns {boolean}
-     */
-    get selectedByPointer() {
-        return this.#selectedByPointer
-    }
-    /** @param {boolean} v */
-    set selectedByPointer(v) {
-        this.#selectedByPointer = v
     }
 
     /** @returns {import('./pattern_panel/header_section.js').default} */
@@ -318,12 +246,7 @@ export default class PatternPanel extends BasePanel {
         return this.#clipboardSection
     }
 
-    /** @returns {import('./pattern_panel/context_menu_section.js').default} */
-    get menuSection() {
-        return this.#menuSection
-    }
-
-    /** @returns {import('./pattern_panel/actions_section.js').default} */
+    /** @returns {import('./pattern_panel/pattern_actions_section.js').default} */
     get actions() {
         return this.#actions
     }
@@ -359,7 +282,7 @@ export default class PatternPanel extends BasePanel {
      * @returns {HTMLElement|null}
      */
     #resolveCellEl(note) {
-        const trackIdx = this.#gridTrackIdx
+        const trackIdx = this.#gridSelection.trackIdx
         if (!note || trackIdx < 0) return null
         const beat = note.beat ?? 0
         const beatStep = note.beatStep ?? 0

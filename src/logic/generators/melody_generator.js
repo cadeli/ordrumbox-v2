@@ -10,7 +10,6 @@ import { detectTrackType } from '../../core/drum_taxonomy.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class MelodyGenerator extends BaseGenerator {
     static MELODY_GENERATION_CONFIGS = Object.freeze({
         chordStab: {
@@ -58,7 +57,7 @@ export default class MelodyGenerator extends BaseGenerator {
         },
         sparse: {
             mode: 'phrases',
-            scaleName: 'minor',
+            scaleName: 'natural minor',
             octaveShift: 0,
             loopBeats: 4,
             phrases: [
@@ -119,7 +118,7 @@ export default class MelodyGenerator extends BaseGenerator {
         },
         break: {
             mode: 'phrases',
-            scaleName: 'minor',
+            scaleName: 'natural minor',
             octaveShift: 0,
             loopBeats: 4,
             phrases: [
@@ -303,14 +302,14 @@ export default class MelodyGenerator extends BaseGenerator {
 
         for (let beat = 0; beat < (melodyTrack.beatCount ?? 1); beat++) {
             let step = 0
-            let noteIndex = 0
+            let noteIdx = 0
 
             while (step < stepsPerBeat) {
                 const absoluteStep = beat * stepsPerBeat + step
                 if (absoluteStep >= loopPointAbsolute) break
 
                 if (Math.random() < density) {
-                    const degree = contourSequence[noteIndex % contourSequence.length] ?? 0
+                    const degree = contourSequence[noteIdx % contourSequence.length] ?? 0
                     const pitch = pitchBias + degree
                     const note = this.addNote(
                         melodyTrack,
@@ -320,7 +319,7 @@ export default class MelodyGenerator extends BaseGenerator {
                         this.computeVelocity(config.velocity, {
                             step,
                             accent: step % 4 === 0,
-                            isVariation: noteIndex % contourSequence.length !== 0,
+                            isVariation: noteIdx % contourSequence.length !== 0,
                         }),
                     )
                     if (arp) {
@@ -330,7 +329,7 @@ export default class MelodyGenerator extends BaseGenerator {
                     }
                 }
 
-                noteIndex += 1
+                noteIdx += 1
                 step += this.getStepAdvance(averageSpacing, spacingJitter)
             }
         }

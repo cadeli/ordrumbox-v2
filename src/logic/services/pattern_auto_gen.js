@@ -9,7 +9,6 @@
 
 import { appState } from '../../state/app_state.js'
 import { playbackEvents } from '../../state/event_bus.js'
-import { getAutoGeneratorService } from '../../state/service_loader.js'
 import { DRUM_TYPES, detectTrackType } from '../../core/drum_taxonomy.js'
 import { filterEmptyMelodicTracks } from '../../core/tracks.js'
 import { showToast } from '../../core/notify.js'
@@ -34,7 +33,6 @@ export class PatternAutoGen {
     constructor(registry) {
         this.#registry = registry
     }
-
 
     /**
      * Toggle shell shared by every generation button: when a matching track
@@ -70,7 +68,7 @@ export class PatternAutoGen {
             }
         } else {
             try {
-                const autoGen = await getAutoGeneratorService()
+                const autoGen = await this.#registry.getAutoGenerator()
                 await generate(pattern, autoGen)
             } catch (err) {
                 this.#registry.cmd.cancelGenerationUndo?.()
@@ -124,7 +122,11 @@ export class PatternAutoGen {
                 if (!pattern._autoGenGenre) pattern._autoGenGenre = autoGen.structureGen.getRandomGenre()
                 const genre = pattern._autoGenGenre
                 const firstElement = autoGen.structureGen.getElement(0)
-                const harmony = autoGen.structureGen.resolveHarmony(genre, firstElement.name, firstElement.loopInElement)
+                const harmony = autoGen.structureGen.resolveHarmony(
+                    genre,
+                    firstElement.name,
+                    firstElement.loopInElement,
+                )
                 const structure = autoGen.structureGen.generateStructure(genre)
                 const variant = structure[trackType] ?? preset.defaultVariant
 
@@ -142,4 +144,3 @@ export class PatternAutoGen {
         })
     }
 }
-

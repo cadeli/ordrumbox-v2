@@ -32,8 +32,12 @@ export default class FiltersSection {
     get hicutVal() {
         return this.#hicutVal
     }
-    setLowcutVal(v) { this.#lowcutVal = v }
-    setHicutVal(v) { this.#hicutVal = v }
+    setLowcutVal(v) {
+        this.#lowcutVal = v
+    }
+    setHicutVal(v) {
+        this.#hicutVal = v
+    }
 
     buildFilterSliders() {
         const grid = this.#editor.container.querySelector('#op-filters-grid')

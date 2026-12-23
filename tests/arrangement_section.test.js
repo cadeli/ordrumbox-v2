@@ -164,15 +164,6 @@ describe('ArrangementSection', () => {
         expect(Number(clips()[0].style.width.replace('px', ''))).toBeLessThan(MEASURE_WIDTH)
     })
 
-    it('exposes the clip data for assertions', () => {
-        build2.section.sync()
-        expect(build2.section.clipRects()).toEqual([
-            { pattern: 'rock', row: 0, startMeasure: 0, measureCount: 2 },
-            { pattern: 'bass', row: 1, startMeasure: 0, measureCount: 1 },
-            { pattern: 'rock', row: 0, startMeasure: 8, measureCount: 4 },
-        ])
-    })
-
     it('shows an empty state when there is no arrangement', () => {
         appState.songs = []
         build2.section.sync()

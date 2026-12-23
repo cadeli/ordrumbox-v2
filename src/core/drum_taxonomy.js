@@ -10,14 +10,14 @@
 
 /** name → pan slot + coarse type. */
 export const TRACK_KINDS = {
-    KICK: { panIndex: 0, type: 'KICK' },
-    SNARE: { panIndex: 1, type: 'SNARE' },
-    TOM: { panIndex: 2, type: 'PERC' },
-    CLAP: { panIndex: 3, type: 'CLAP' },
-    COWBELL: { panIndex: 4, type: 'COWBELL' },
-    CHH: { panIndex: 5, type: 'HAT' },
-    OHH: { panIndex: 6, type: 'HAT' },
-    CRASH: { panIndex: 7, type: 'PERC' },
+    KICK: { panIdx: 0, type: 'KICK' },
+    SNARE: { panIdx: 1, type: 'SNARE' },
+    TOM: { panIdx: 2, type: 'PERC' },
+    CLAP: { panIdx: 3, type: 'CLAP' },
+    COWBELL: { panIdx: 4, type: 'COWBELL' },
+    CHH: { panIdx: 5, type: 'HAT' },
+    OHH: { panIdx: 6, type: 'HAT' },
+    CRASH: { panIdx: 7, type: 'PERC' },
 }
 
 /** pan slot → stereo position. */
@@ -30,16 +30,14 @@ export const DRUM_TYPES = new Set(['KICK', 'SNARE', 'HAT', 'CLAP', 'COWBELL', 'P
 const MELODIC_TYPES = new Set(['BASS', 'PIANO', 'ORGAN'])
 
 /** name → pan slot, derived from TRACK_KINDS. */
-const TRACK_NAME_TO_INDEX = Object.fromEntries(
-    Object.entries(TRACK_KINDS).map(([name, kind]) => [name, kind.panIndex]),
-)
+const TRACK_NAME_TO_INDEX = Object.fromEntries(Object.entries(TRACK_KINDS).map(([name, kind]) => [name, kind.panIdx]))
 
 /**
- * @param {number} trackTypeIndex - a TRACK_NAME_TO_INDEX slot
+ * @param {number} trackTypeIdx - a TRACK_NAME_TO_INDEX slot
  * @returns {number} stereo position, 0 when the slot is unknown
  */
-export function computeTrackPan(trackTypeIndex) {
-    return PAN_MAP[trackTypeIndex] ?? 0
+export function computeTrackPan(trackTypeIdx) {
+    return PAN_MAP[trackTypeIdx] ?? 0
 }
 
 /**
@@ -63,7 +61,7 @@ export function getPanFromTrackName(trackName) {
  */
 export function detectTrackType(name) {
     const n = name.toUpperCase()
-    const exact = /** @type {Record<string, {panIndex: number, type: string}>} */ (TRACK_KINDS)[n]
+    const exact = /** @type {Record<string, {panIdx: number, type: string}>} */ (TRACK_KINDS)[n]
     if (exact) return exact.type
     if (n.includes('KICK') || n.includes('BD')) return 'KICK'
     if (n.includes('SNARE') || n.includes('SD')) return 'SNARE'

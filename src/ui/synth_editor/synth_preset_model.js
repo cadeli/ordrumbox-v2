@@ -7,8 +7,9 @@ import { logger } from '../../core/logger.js'
 import { reportUserError } from '../../core/notify.js'
 import { cacheGeneratedSounds } from '../../cache/idb_cache.js'
 import { getLfoWaveformValue, syncToHz } from '../../audio/math.js'
+import { SYNTH_DEFAULTS } from '../../audio/synth_defaults.js'
 import { WAVE_TYPES } from '../../audio/fx_values.js'
-import { LFO_TARGET_SCALE, SYNTH_GROUP_DEFAULTS, CARD_BYPASS_FLAGS } from './synth_editor_constants.js'
+import { LFO_TARGET_SCALE, CARD_BYPASS_FLAGS } from './synth_editor_constants.js'
 
 export default class SynthPresetModel {
     #soundRegistry
@@ -100,11 +101,11 @@ export default class SynthPresetModel {
         }
     }
 
-    /** Fills missing draft fields with defaults. */
+    /** Fills missing draft fields with what the voice plays for them. */
     hydrate() {
         if (!this.#draft) return
         try {
-            for (const [key, defaultValue] of Object.entries(SYNTH_GROUP_DEFAULTS)) {
+            for (const [key, defaultValue] of Object.entries(SYNTH_DEFAULTS)) {
                 if (this.#isPlainObject(defaultValue)) {
                     if (!this.#isPlainObject(this.#draft[key])) {
                         this.#draft[key] = structuredClone(defaultValue)

@@ -6,6 +6,7 @@ import { serviceRegistry } from '../src/state/service_loader.js'
 import { playbackEvents } from '../src/state/event_bus.js'
 import { EVENTS } from '../src/core/events.js'
 import { showToast } from '../src/core/notify.js'
+import { initKeyboardShortcuts } from '../src/keyboard_shortcuts.js'
 
 vi.mock('../src/core/notify.js', () => ({
     showToast: vi.fn(),
@@ -323,6 +324,48 @@ describe('bootstrap/global_listeners', () => {
                 }),
             )
             expect(counted).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('started with the phone in landscape', () => {
+        const start = () => initGlobalListeners({ getCmd: () => null, getSeq: () => null })
+        const root = document.documentElement
+
+        beforeEach(() => {
+            vi.stubGlobal('orientation', 90)
+        })
+
+        afterEach(() => {
+            vi.unstubAllGlobals()
+            delete root.requestFullscreen
+        })
+
+        it.each([
+            ['no orientation API', undefined],
+            ['an orientation API without lock()', {}],
+        ])('starts on a browser with %s', (_label, orientation) => {
+            vi.stubGlobal('screen', { orientation })
+            initKeyboardShortcuts.mockClear()
+            expect(start).not.toThrow()
+            // the last steps of the start still run
+            expect(initKeyboardShortcuts).toHaveBeenCalledTimes(1)
+        })
+
+        it('locks once fullscreen is on, and a refusal stays silent', async () => {
+            const order = []
+            root.requestFullscreen = vi.fn(async () => {
+                await Promise.resolve()
+                order.push('fullscreen')
+            })
+            const lock = vi.fn(async () => {
+                order.push('lock')
+                throw new Error('not supported')
+            })
+            vi.stubGlobal('screen', { orientation: { lock } })
+            start()
+            await vi.waitFor(() => expect(order).toEqual(['fullscreen', 'lock']))
+            await new Promise((resolve) => setTimeout(resolve))
+            expect(showToast).not.toHaveBeenCalled()
         })
     })
 })

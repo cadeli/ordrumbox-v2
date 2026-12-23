@@ -23,6 +23,8 @@ export default class NoteDrag {
     #note = null
     #trackPitch = 0
     #axis = null
+    /** True from the end of a drag until the click that follows it. */
+    #hasDragged = false
     #startX = 0
     #startY = 0
     #startValue = 0
@@ -73,7 +75,8 @@ export default class NoteDrag {
      * @returns {boolean}
      */
     consumeClick() {
-        const dragged = this.#axis !== null
+        const dragged = this.#hasDragged || this.#axis !== null
+        this.#hasDragged = false
         this.#reset()
         return dragged
     }
@@ -113,6 +116,10 @@ export default class NoteDrag {
     }
 
     #onUp() {
+        // The browser sends the click right after this event, in the same task, and
+        // sends none when the pointer left the note: forget the drag either way.
+        this.#hasDragged = this.#axis !== null
+        setTimeout(() => (this.#hasDragged = false))
         this.#reset()
     }
 

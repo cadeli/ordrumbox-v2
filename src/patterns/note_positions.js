@@ -48,15 +48,15 @@ export function getNoteSubPositions(note, track, totalSteps, resolveSpanEnd = cr
             euclideanFill,
             note.euclideanRotation ?? 0,
         )
-        let euclidIndex = 0
+        let euclidIdx = 0
         for (const pos of euclideanPositions) {
             if (pos < totalSteps)
                 positions.push({
                     pos,
                     type: 'euclidean',
-                    pitchOffset: seq ? seq[(retriggerCount + euclidIndex) % seq.length] : 0,
+                    pitchOffset: seq ? seq[(retriggerCount + euclidIdx) % seq.length] : 0,
                 })
-            euclidIndex++
+            euclidIdx++
         }
     }
     return positions

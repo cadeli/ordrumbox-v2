@@ -11,13 +11,7 @@ import {
     sortSamplesForCurrentKit,
 } from '../src/ui/track_editor/sound_queries.js'
 
-vi.mock('../src/logic/services/auto_assign.js', () => {
-    const mockAutoAssignTrackSounds = vi.fn()
-    const MockAutoAssign = vi.fn().mockImplementation(function () {
-        this.autoAssignTrackSounds = mockAutoAssignTrackSounds
-    })
-    return { default: MockAutoAssign }
-})
+const autoAssign = { autoAssignTrackSounds: vi.fn() }
 
 function makeMockEditor(overrides = {}) {
     return {
@@ -31,8 +25,8 @@ function makeMockEditor(overrides = {}) {
         },
         soundRegistry: {
             sounds: {
-                'kick_1.wav': { url: 'kick_1.wav', key: 'KICK', kitName: '808', display_name: 'Kick' },
-                'snare_1.wav': { url: 'snare_1.wav', key: 'SNARE', kitName: '808', display_name: 'Snare' },
+                'kick_1.wav': { url: 'kick_1.wav', key: 'KICK', kitName: '808', displayName: 'Kick' },
+                'snare_1.wav': { url: 'snare_1.wav', key: 'SNARE', kitName: '808', displayName: 'Snare' },
             },
             drumkitList: [
                 {
@@ -41,8 +35,8 @@ function makeMockEditor(overrides = {}) {
                     // the kit it iterates, which is the path real entries take now
                     // that they carry kitName themselves
                     instruments: [
-                        { key: 'KICK', url: 'kick_1.wav', display_name: 'Kick' },
-                        { key: 'SNARE', url: 'snare_1.wav', display_name: 'Snare' },
+                        { key: 'KICK', url: 'kick_1.wav', displayName: 'Kick' },
+                        { key: 'SNARE', url: 'snare_1.wav', displayName: 'Snare' },
                     ],
                 },
             ],
@@ -50,18 +44,25 @@ function makeMockEditor(overrides = {}) {
         },
         appState: { selectedDrumkitIdx: 0 },
         serviceRegistry: {
-            cmd: { changeTrackName: vi.fn(), changeTrackSound: vi.fn() },
+            cmd: {
+                changeTrackName: vi.fn(),
+                changeTrackSound: vi.fn(),
+                updateTrack: vi.fn((track, updates) => Object.assign(track, updates)),
+                recordTransaction: (_desc, fn) => fn(),
+            },
             resourcesLoader: { loadSample: vi.fn() },
+            getAutoAssign: async () => autoAssign,
         },
         playbackEvents: { batch: vi.fn((fn) => fn()), emit: vi.fn() },
-        synthEditor: { getGeneratedSoundKeys: vi.fn(() => ['BASS_ANALOG', 'PIANO']), ensureGeneratedSoundsLoaded: vi.fn() },
+        synthEditor: {
+            getGeneratedSoundKeys: vi.fn(() => ['BASS_ANALOG', 'PIANO']),
+            ensureGeneratedSoundsLoaded: vi.fn(),
+        },
         sync: vi.fn(),
         esc: (s) => s,
         ...overrides,
     }
 }
-
-import AutoAssign from '../src/logic/services/auto_assign.js'
 
 describe('SoundSection', () => {
     let section
@@ -181,13 +182,13 @@ describe('SoundSection', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList.push({
                 name: 'TRAP',
-                instruments: [{ key: 'KICK', url: 'trap_kick.wav', display_name: 'Trap Kick' }],
+                instruments: [{ key: 'KICK', url: 'trap_kick.wav', displayName: 'Trap Kick' }],
             })
             editor.soundRegistry.sounds['trap_kick.wav'] = {
                 url: 'trap_kick.wav',
                 key: 'KICK',
                 kitName: 'TRAP',
-                display_name: 'Trap Kick',
+                displayName: 'Trap Kick',
             }
             const container = mountSection(editor)
             const sampleSelect = container.querySelector('select[data-sound="sample"]')
@@ -292,12 +293,12 @@ describe('SoundSection', () => {
             editor.soundRegistry.drumkitList[0].instruments.push({
                 key: 'HIT',
                 url: 'new_sample.wav',
-                display_name: 'Hit',
+                displayName: 'Hit',
             })
             section = new SoundSection(editor)
             await section.onSampleChange({ value: 'new_sample.wav' })
             expect(editor.serviceRegistry.resourcesLoader.loadSample).toHaveBeenCalledWith(
-                { key: 'HIT', url: 'new_sample.wav', display_name: 'Hit' },
+                { key: 'HIT', url: 'new_sample.wav', displayName: 'Hit' },
                 '808',
             )
         })
@@ -359,66 +360,63 @@ describe('SoundSection', () => {
     })
 
     describe('toggleAuto()', () => {
-        it('toggles useAutoAssignSound from true to false', () => {
+        it('toggles useAutoAssignSound from true to false', async () => {
             const editor = makeMockEditor()
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.track.useAutoAssignSound).toBe(false)
         })
 
-        it('toggles useAutoAssignSound from false to true', () => {
+        it('toggles useAutoAssignSound from false to true', async () => {
             const editor = makeMockEditor({ track: { useAutoAssignSound: false } })
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.track.useAutoAssignSound).toBe(true)
         })
 
-        it('sets useSoftSynth=false when enabling auto', () => {
+        it('sets useSoftSynth=false when enabling auto', async () => {
             const editor = makeMockEditor({
                 track: { useAutoAssignSound: false, useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' },
             })
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.track.useSoftSynth).toBe(false)
         })
 
-        it('sets synthSoundKey=null when enabling auto', () => {
+        it('sets synthSoundKey=null when enabling auto', async () => {
             const editor = makeMockEditor({
                 track: { useAutoAssignSound: false, useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' },
             })
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.track.synthSoundKey).toBeNull()
         })
 
-        it('creates AutoAssign and calls autoAssignTrackSounds when enabling', () => {
+        it('picks a sample when enabling', async () => {
             const editor = makeMockEditor({ track: { useAutoAssignSound: false } })
             section = new SoundSection(editor)
-            section.toggleAuto()
-            expect(AutoAssign).toHaveBeenCalled()
-            const instance = AutoAssign.mock.results[0].value
-            expect(instance.autoAssignTrackSounds).toHaveBeenCalledWith(editor.track)
+            await section.toggleAuto()
+            expect(autoAssign.autoAssignTrackSounds).toHaveBeenCalledWith(editor.track)
         })
 
-        it('does not create AutoAssign when disabling', () => {
-            AutoAssign.mockClear()
+        it('leaves the sample alone when disabling', async () => {
             const editor = makeMockEditor()
             section = new SoundSection(editor)
-            section.toggleAuto()
-            expect(AutoAssign).not.toHaveBeenCalled()
+            await section.toggleAuto()
+            expect(autoAssign.autoAssignTrackSounds).not.toHaveBeenCalled()
         })
 
-        it('calls sync after toggle', () => {
+        it('calls sync after toggle', async () => {
             const editor = makeMockEditor()
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.sync).toHaveBeenCalled()
         })
 
-        it('emits trackParamChange and patternChange events', () => {
+        it('emits trackParamChange and patternChange events', async () => {
             const editor = makeMockEditor()
             section = new SoundSection(editor)
-            section.toggleAuto()
+            await section.toggleAuto()
             expect(editor.playbackEvents.batch).toHaveBeenCalled()
             expect(editor.playbackEvents.emit).toHaveBeenCalledWith('trackParamChange', editor.track)
             expect(editor.playbackEvents.emit).toHaveBeenCalledWith('patternChange', [editor.track])
@@ -453,7 +451,7 @@ describe('SoundSection', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList.push({
                 name: 'TRAP',
-                instruments: [{ key: 'HIT', url: 'trap_hit.wav', display_name: 'Trap Hit' }],
+                instruments: [{ key: 'HIT', url: 'trap_hit.wav', displayName: 'Trap Hit' }],
             })
             section = new SoundSection(editor)
             const samples = getAllKitSamples(editor)
@@ -482,14 +480,14 @@ describe('SoundSection', () => {
         it('sorts samples from selected kit first', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList = [
-                { name: 'TRAP', instruments: [{ key: 'KICK', url: 'trap_kick.wav', display_name: 'Trap Kick' }] },
-                { name: '808', instruments: [{ key: 'KICK', url: 'kick_1.wav', display_name: 'Kick' }] },
+                { name: 'TRAP', instruments: [{ key: 'KICK', url: 'trap_kick.wav', displayName: 'Trap Kick' }] },
+                { name: '808', instruments: [{ key: 'KICK', url: 'kick_1.wav', displayName: 'Kick' }] },
             ]
             editor.soundRegistry.sounds['trap_kick.wav'] = {
                 url: 'trap_kick.wav',
                 key: 'KICK',
                 kitName: 'TRAP',
-                display_name: 'Trap Kick',
+                displayName: 'Trap Kick',
             }
             editor.appState.selectedDrumkitIdx = 1
             section = new SoundSection(editor)
@@ -502,20 +500,20 @@ describe('SoundSection', () => {
         it('sorts by kit name alphabetically when both are not selected', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList = [
-                { name: 'ZOOM', instruments: [{ key: 'KICK', url: 'z_kick.wav', display_name: 'Z Kick' }] },
-                { name: 'ALPHA', instruments: [{ key: 'KICK', url: 'a_kick.wav', display_name: 'A Kick' }] },
+                { name: 'ZOOM', instruments: [{ key: 'KICK', url: 'z_kick.wav', displayName: 'Z Kick' }] },
+                { name: 'ALPHA', instruments: [{ key: 'KICK', url: 'a_kick.wav', displayName: 'A Kick' }] },
             ]
             editor.soundRegistry.sounds['z_kick.wav'] = {
                 url: 'z_kick.wav',
                 key: 'KICK',
                 kitName: 'ZOOM',
-                display_name: 'Z Kick',
+                displayName: 'Z Kick',
             }
             editor.soundRegistry.sounds['a_kick.wav'] = {
                 url: 'a_kick.wav',
                 key: 'KICK',
                 kitName: 'ALPHA',
-                display_name: 'A Kick',
+                displayName: 'A Kick',
             }
             editor.appState.selectedDrumkitIdx = 0
             section = new SoundSection(editor)
@@ -525,14 +523,14 @@ describe('SoundSection', () => {
             expect(sorted[1].kitName).toBe('ALPHA')
         })
 
-        it('sorts by display_name within same kit', () => {
+        it('sorts by displayName within same kit', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList = [
                 {
                     name: '808',
                     instruments: [
-                        { key: 'KICK', url: 'b_kick.wav', display_name: 'B Kick' },
-                        { key: 'KICK', url: 'a_kick.wav', display_name: 'A Kick' },
+                        { key: 'KICK', url: 'b_kick.wav', displayName: 'B Kick' },
+                        { key: 'KICK', url: 'a_kick.wav', displayName: 'A Kick' },
                     ],
                 },
             ]
@@ -540,19 +538,19 @@ describe('SoundSection', () => {
                 url: 'b_kick.wav',
                 key: 'KICK',
                 kitName: '808',
-                display_name: 'B Kick',
+                displayName: 'B Kick',
             }
             editor.soundRegistry.sounds['a_kick.wav'] = {
                 url: 'a_kick.wav',
                 key: 'KICK',
                 kitName: '808',
-                display_name: 'A Kick',
+                displayName: 'A Kick',
             }
             section = new SoundSection(editor)
             const samples = getAllKitSamples(editor)
             const sorted = sortSamplesForCurrentKit(editor, samples)
-            expect(sorted[0].display_name).toBe('A Kick')
-            expect(sorted[1].display_name).toBe('B Kick')
+            expect(sorted[0].displayName).toBe('A Kick')
+            expect(sorted[1].displayName).toBe('B Kick')
         })
     })
 
@@ -576,13 +574,13 @@ describe('SoundSection', () => {
             const editor = makeMockEditor()
             editor.soundRegistry.drumkitList.push({
                 name: 'TRAP',
-                instruments: [{ key: 'SNARE', url: 'trap_snare.wav', display_name: 'Trap Snare' }],
+                instruments: [{ key: 'SNARE', url: 'trap_snare.wav', displayName: 'Trap Snare' }],
             })
             editor.soundRegistry.sounds['trap_snare.wav'] = {
                 url: 'trap_snare.wav',
                 key: 'SNARE',
                 kitName: 'TRAP',
-                display_name: 'Trap Snare',
+                displayName: 'Trap Snare',
             }
             section = new SoundSection(editor)
             const samples = getSamplesForInstrument(editor, 'SNARE')

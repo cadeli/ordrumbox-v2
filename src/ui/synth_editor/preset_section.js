@@ -3,7 +3,7 @@
 
 import { escapeHtml, renderOptions } from '../components/ui_utils.js'
 import { reportUserError, showToast } from '../../core/notify.js'
-import { SYNTH_GROUP_DEFAULTS, SYNTH_PARAM_META } from './synth_editor_constants.js'
+import { NEW_SYNTH_PRESET } from './synth_editor_constants.js'
 
 export default class PresetSection {
     #model
@@ -37,9 +37,7 @@ export default class PresetSection {
 
         this.#loadPromise = (async () => {
             try {
-                await this.#serviceRegistry.resourcesLoader?.loadGeneratedSounds(
-                    (await import('../../loader/resources_loader.js')).default.GENERATED_SOUNDS_URL,
-                )
+                await this.#serviceRegistry.resourcesLoader?.loadGeneratedSounds()
                 this.#serviceRegistry.audioEngine?.setGeneratedSounds(this.#soundRegistry.generatedSounds)
             } catch (err) {
                 this.#loadFailed = true
@@ -97,7 +95,12 @@ export default class PresetSection {
     duplicatePreset() {
         const model = this.#model
         if (!model.draft || !model.editKey) return
-        const newKey = `${model.editKey}_copy`
+        // A pending edit belongs to the preset being copied, not to the copy.
+        model.flush()
+        const keys = this.getGeneratedSoundKeys()
+        const base = `${model.editKey}_copy`
+        let newKey = base
+        for (let n = 2; keys.includes(newKey); n++) newKey = `${base}_${n}`
         model.commitSound(newKey, model.draft)
         model.editKey = newKey
         model.original = structuredClone(model.draft)
@@ -113,7 +116,7 @@ export default class PresetSection {
         while (keys.includes(name)) {
             name = `new_preset_${base++}`
         }
-        const sound = structuredClone(SYNTH_GROUP_DEFAULTS)
+        const sound = structuredClone(NEW_SYNTH_PRESET)
         model.commitSound(name, sound)
         model.editKey = name
         model.original = structuredClone(sound)
@@ -140,36 +143,5 @@ export default class PresetSection {
         model.clearSession()
         model.loadPreset(nextKey)
         showToast(`Deleted "${deletedName}"`, 'success')
-    }
-
-    renamePreset() {
-        const model = this.#model
-        if (!model.editKey) return
-        const newName = prompt('Rename preset:', model.editKey)
-        if (!newName || newName === model.editKey) return
-        model.commitSound(newName, model.draft)
-        model.deleteSound(model.editKey)
-        model.editKey = newName
-        model.original = structuredClone(model.draft)
-        model.notify()
-    }
-
-    randomizePreset() {
-        const model = this.#model
-        if (!model.draft) return
-        const randomize = (obj, prefix = '') => {
-            for (const [key, val] of Object.entries(obj)) {
-                const path = prefix ? `${prefix}.${key}` : key
-                if (val != null && typeof val === 'object' && !Array.isArray(val)) {
-                    randomize(val, path)
-                } else if (typeof val === 'number') {
-                    const meta = SYNTH_PARAM_META[path]
-                    obj[key] = meta ? meta.min + Math.random() * (meta.max - meta.min) : Math.random()
-                }
-            }
-        }
-        randomize(model.draft)
-        model.hydrate()
-        model.notify()
     }
 }

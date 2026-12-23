@@ -8,16 +8,16 @@ import TrackVariation from '../src/patterns/track_variation.js'
 import FlatNote from '../src/model/flat_note.js'
 
 // The Engine group only shapes a track while track.auto is on, and in that mode
-// the Var Prop slider is hidden, so the layer runs on auto_variation2 instead.
-// Ops are gated per-note on prob_* (a track can legitimately end up with no
+// the Var Prop slider is hidden, so the layer runs on autoNoteVariation instead.
+// Ops are gated per-note on auto*Chance (a track can legitimately end up with no
 // varied clone at all), so tests that REQUIRE a clone force the gate open.
 const AUTO_ENGINE = {
     auto: true,
-    auto_variation2: 100,
-    prob_retrig: 100,
-    prob_euclid: 100,
-    prob_note: 100,
-    prob_arp: 100,
+    autoNoteVariation: 100,
+    autoRetriggerChance: 100,
+    autoEuclideanChance: 100,
+    autoNoteProbabilityChance: 100,
+    autoArpChance: 100,
 }
 
 // Seeded draws: a failure is reproducible instead of showing up one run in many.
@@ -250,11 +250,11 @@ describe('Track variation2', () => {
     })
 })
 
-describe('prob_* are probabilities, not weights', () => {
-    it('prob_retrig = 0 never applies retriggers while the other effects still do', () => {
+describe('auto*Chance are probabilities, not weights', () => {
+    it('autoRetriggerChance = 0 never applies retriggers while the other effects still do', () => {
         for (let i = 0; i < 30; i++) {
             const notes = [{ beat: 0, beatStep: 0, every: 1, prob: 1, retriggerCount: 1, rate: 1, euclideanFill: 0 }]
-            const t = { stepsPerBeat: 4, ...AUTO_ENGINE, prob_retrig: 0, notes }
+            const t = { stepsPerBeat: 4, ...AUTO_ENGINE, autoRetriggerChance: 0, notes }
             const clone = TrackVariation.computeNoteVariation(t).get(notes[0])
             expect(clone).toBeDefined()
             expect(clone.retriggerCount).toBe(1)
@@ -263,10 +263,10 @@ describe('prob_* are probabilities, not weights', () => {
         }
     })
 
-    it('prob_euclid = 100 applies the euclidean variant on every note', () => {
+    it('autoEuclideanChance = 100 applies the euclidean variant on every note', () => {
         for (let i = 0; i < 30; i++) {
             const notes = [{ beat: 0, beatStep: 0, retriggerCount: 1, rate: 1, euclideanFill: 0 }]
-            const t = { stepsPerBeat: 4, ...AUTO_ENGINE, prob_euclid: 100, notes }
+            const t = { stepsPerBeat: 4, ...AUTO_ENGINE, autoEuclideanChance: 100, notes }
             const clone = TrackVariation.computeNoteVariation(t).get(notes[0])
             expect(clone).toBeDefined()
             expect(clone.euclideanFill).toBeGreaterThanOrEqual(1)
@@ -274,9 +274,9 @@ describe('prob_* are probabilities, not weights', () => {
         }
     })
 
-    it('every prob_* at 0 yields no variation at all (map holds only varied notes)', () => {
+    it('every auto*Chance at 0 yields no variation at all (map holds only varied notes)', () => {
         const notes = [{ beat: 0, beatStep: 0, retriggerCount: 1, rate: 1, euclideanFill: 0, arp: [0, 4, 7] }]
-        const base = { stepsPerBeat: 4, auto: true, auto_variation2: 100, notes }
+        const base = { stepsPerBeat: 4, auto: true, autoNoteVariation: 100, notes }
 
         // Sanity: with the gate open the very same note IS varied, so the
         // zero-prob result below proves the gate works instead of proving nothing.
@@ -284,10 +284,10 @@ describe('prob_* are probabilities, not weights', () => {
 
         const varied = TrackVariation.computeNoteVariation({
             ...base,
-            prob_retrig: 0,
-            prob_euclid: 0,
-            prob_note: 0,
-            prob_arp: 0,
+            autoRetriggerChance: 0,
+            autoEuclideanChance: 0,
+            autoNoteProbabilityChance: 0,
+            autoArpChance: 0,
         })
         expect(varied.size).toBe(0)
         // pattern_engine falls back to the source note for a missing entry.
@@ -306,28 +306,28 @@ describe('manual and auto groups', () => {
             stepsPerBeat: 4,
             auto,
             variation2: 100, // manual-group amount: read only when auto is off
-            auto_variation2: 100, // auto-group amount: read only when auto is on
-            prob_retrig: 0, // the gate under test
-            prob_euclid: 100, // keeps a clone around for the assertions below
-            prob_note: 100,
-            prob_arp: 100,
+            autoNoteVariation: 100, // auto-group amount: read only when auto is on
+            autoRetriggerChance: 0, // the gate under test
+            autoEuclideanChance: 100, // keeps a clone around for the assertions below
+            autoNoteProbabilityChance: 100,
+            autoArpChance: 100,
             notes: [{ beat: 0, beatStep: 0, every: 1, prob: 1, retriggerCount: 1, rate: 1, euclideanFill: 0 }],
         }
     }
 
-    it('prob_* values do not gate anything while auto is off', () => {
+    it('auto*Chance values do not gate anything while auto is off', () => {
         let varied = 0
         for (let i = 0; i < 30; i++) {
             const t = engineTrack(false)
             const clone = TrackVariation.computeNoteVariation(t).get(t.notes[0])
             if (clone && (clone.retriggerCount !== 1 || clone.rate !== 1)) varied++
         }
-        // prob_retrig: 0 would have blocked every retrigger; the Engine panel is
+        // autoRetriggerChance: 0 would have blocked every retrigger; the Engine panel is
         // hidden here, so the gate falls back to its schema default (50).
         expect(varied).toBeGreaterThan(0)
     })
 
-    it('prob_* values gate every op while auto is on', () => {
+    it('auto*Chance values gate every op while auto is on', () => {
         for (let i = 0; i < 30; i++) {
             const t = engineTrack(true)
             const clone = TrackVariation.computeNoteVariation(t).get(t.notes[0])
@@ -364,7 +364,7 @@ describe('manual and auto groups', () => {
     it('an explicit auto budget of 0 means off, an unset one falls back', () => {
         const notes = [{ beat: 0, beatStep: 0, euclideanFill: 0 }]
         expect(
-            TrackVariation.computeNoteVariation({ stepsPerBeat: 4, auto: true, auto_variation2: 0, notes }),
+            TrackVariation.computeNoteVariation({ stepsPerBeat: 4, auto: true, autoNoteVariation: 0, notes }),
         ).toBeNull()
         // No budget picked yet: the layer still has to shape something.
         expect(TrackVariation.computeNoteVariation({ stepsPerBeat: 4, auto: true, notes })).not.toBeNull()
@@ -378,12 +378,12 @@ describe('Engine note-probability depth', () => {
         return {
             stepsPerBeat: 4,
             auto: true,
-            auto_variation2: 100,
-            prob_retrig: 0,
-            prob_euclid: 0,
-            prob_arp: 0,
-            prob_note: 100,
-            prob_note_depth: depth,
+            autoNoteVariation: 100,
+            autoRetriggerChance: 0,
+            autoEuclideanChance: 0,
+            autoArpChance: 0,
+            autoNoteProbabilityChance: 100,
+            autoNoteProbabilityRange: depth,
             notes: [{ beat: 0, beatStep: 0, every: 1, prob: 1, retriggerCount: 1, rate: 1, euclideanFill: 0 }],
         }
     }
@@ -458,7 +458,7 @@ describe('TrackVariation.apply (position-based)', () => {
         track.stepsPerBeat = 4
         // Groove gates only shape a track while auto is on.
         track.auto = true
-        track.prob_fill = 100
+        track.autoFillChance = 100
         const tickPerStep = 8
         const tickCountForLoop = 128
 
@@ -497,15 +497,15 @@ describe('TrackVariation.apply (position-based)', () => {
         expect(totalNotes).toBeGreaterThanOrEqual(1)
     })
 
-    it('prob_pitch = 0 never randomizes pitch, while prob_velocity = 100 still edits', () => {
+    it('autoPitchChance = 0 never randomizes pitch, while autoVelocityChance = 100 still edits', () => {
         const track = makeTrack()
         track.variation = 100
         track.auto = true
-        track.prob_pitch = 0
-        track.prob_velocity = 100
-        track.prob_silence = 0
-        track.prob_fill = 0
-        track.prob_ghost = 0
+        track.autoPitchChance = 0
+        track.autoVelocityChance = 100
+        track.autoSilenceChance = 0
+        track.autoFillChance = 0
+        track.autoGhostChance = 0
 
         let velocityEdited = 0
         for (let i = 0; i < 30; i++) {
@@ -528,8 +528,8 @@ describe('TrackVariation.apply (position-based)', () => {
         track.auto = true
         track.variation = 100
         // Budget 2 while an anticipation/double costs 3, so no add can land.
-        track.auto_variation = 10
-        track.prob_fill = 100
+        track.autoHitVariation = 10
+        track.autoFillChance = 100
 
         for (let i = 0; i < 20; i++) {
             const flatNotes = new Map()
@@ -554,10 +554,10 @@ describe('TrackVariation.apply (position-based)', () => {
         expect(added).toBeGreaterThan(0)
     })
 
-    it('pitch_range is ignored while auto is off', () => {
+    it('pitchRange is ignored while auto is off', () => {
         const track = makeTrack()
         track.variation = 100
-        track.pitch_range = 1
+        track.pitchRange = 1
 
         let wide = 0
         for (let i = 0; i < 40; i++) {
@@ -573,16 +573,16 @@ describe('TrackVariation.apply (position-based)', () => {
         expect(wide).toBeGreaterThan(0)
     })
 
-    it('pitch_range is honoured while auto is on', () => {
+    it('pitchRange is honoured while auto is on', () => {
         const track = makeTrack()
         track.auto = true
-        track.auto_variation = 100
-        track.pitch_range = 1
-        track.prob_pitch = 100
-        track.prob_fill = 0
-        track.prob_velocity = 0
-        track.prob_silence = 0
-        track.prob_ghost = 0
+        track.autoHitVariation = 100
+        track.pitchRange = 1
+        track.autoPitchChance = 100
+        track.autoFillChance = 0
+        track.autoVelocityChance = 0
+        track.autoSilenceChance = 0
+        track.autoGhostChance = 0
 
         let changed = 0
         let outOfRange = 0

@@ -126,4 +126,41 @@ test.describe('Waiting screen', () => {
         expect(state.patternCount).toBeGreaterThan(0)
         expect(state.songName).toBeTruthy()
     })
+
+    test('an app that fails to load says so and offers a reload', async ({ page }) => {
+        let isBroken = true
+        await page.route('**/src/main.js*', (route) => (isBroken ? route.abort() : route.continue()))
+        await page.goto('/')
+
+        const btn = page.locator('#waiting-screen-start-btn')
+        await btn.click()
+
+        await expect(page.getByRole('alert')).toContainText('could not start')
+        await expect(page.locator('#waiting-screen')).toBeVisible()
+        await expect(btn).toHaveText('Reload')
+
+        isBroken = false
+        await btn.click()
+        await expect(btn).toHaveText('Start orDrumbox V2')
+        await btn.click()
+        await waitForBootSettle(page)
+    })
+
+    test('the waiting screen stays up while the app is loading', async ({ page }) => {
+        let release
+        const gate = new Promise((resolve) => (release = resolve))
+        await page.route('**/src/main.js*', async (route) => {
+            await gate
+            await route.continue()
+        })
+        await page.goto('/')
+
+        const btn = page.locator('#waiting-screen-start-btn')
+        await btn.click()
+        await expect(btn).toHaveText('Loading…')
+        await expect(page.locator('#waiting-screen')).toBeVisible()
+
+        release()
+        await waitForBootSettle(page)
+    })
 })

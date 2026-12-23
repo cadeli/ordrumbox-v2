@@ -29,7 +29,9 @@ test('a demo song is fetched on demand, added, and played', async ({ page }) => 
         return played
             .flatMap((p) => p.tracks)
             .filter((t) =>
-                t.useSoftSynth ? !soundRegistry.generatedSounds[t.synthSoundKey] : !soundRegistry.sounds[t.sampleId]?.buffer,
+                t.useSoftSynth
+                    ? !soundRegistry.generatedSounds[t.synthSoundKey]
+                    : !soundRegistry.sounds[t.sampleId]?.buffer,
             )
             .map((t) => t.name)
     })

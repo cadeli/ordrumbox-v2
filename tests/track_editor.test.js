@@ -27,9 +27,9 @@ describe('TrackEditor sound panel', () => {
         soundRegistry.reset()
         document.body.innerHTML = ''
         soundRegistry.drumkitList = [
-            { name: '8bits', instruments: [{ key: 'KICK', url: '8bits/kick.wav', display_name: 'Kick 8' }] },
-            { name: 'real', instruments: [{ key: 'KICK', url: 'real/kick.wav', display_name: 'Kick Real' }] },
-            { name: 'vintage', instruments: [{ key: 'KICK', url: 'vintage/kick.wav', display_name: 'Kick Vintage' }] },
+            { name: '8bits', instruments: [{ key: 'KICK', url: '8bits/kick.wav', displayName: 'Kick 8' }] },
+            { name: 'real', instruments: [{ key: 'KICK', url: 'real/kick.wav', displayName: 'Kick Real' }] },
+            { name: 'vintage', instruments: [{ key: 'KICK', url: 'vintage/kick.wav', displayName: 'Kick Vintage' }] },
         ]
         soundRegistry.sounds = {
             'real/kick.wav': { key: 'KICK', url: 'real/kick.wav', buffer: {} },
@@ -46,7 +46,7 @@ describe('TrackEditor sound panel', () => {
     function renderSoundPanelHtml(track) {
         const editor = new TrackEditor({ serviceRegistry })
         editor.init()
-        editor.track = track
+        editor.setTrack(track, 0)
         vi.spyOn(editor.synthEditor, 'getGeneratedSoundKeys').mockReturnValue([])
         editor.sync()
         return editor.container
@@ -86,7 +86,7 @@ describe('TrackEditor filterFreq display', () => {
     function getFreqDisplay(track) {
         const editor = new TrackEditor({ serviceRegistry })
         editor.init()
-        editor.track = track
+        editor.setTrack(track, 0)
         editor.fxTab.setActive('3')
         editor.sync()
         const valEl = editor.container.querySelector('.ne-val[data-key="filterFreq"]')
@@ -110,11 +110,14 @@ describe('TrackEditor loop panel', () => {
     it('renders loop properties correctly', () => {
         const editor = new TrackEditor({ serviceRegistry })
         editor.init()
-        editor.track = {
-            beatCount: 8,
-            stepsPerBeat: 4,
-            loopAtStep: 16,
-        }
+        editor.setTrack(
+            {
+                beatCount: 8,
+                stepsPerBeat: 4,
+                loopAtStep: 16,
+            },
+            0,
+        )
         editor.sync()
 
         const qInput = editor.container.querySelector('input[data-loop="stepsPerBeat"]')
@@ -135,8 +138,7 @@ describe('TrackEditor PATTERN_CHANGE handling', () => {
         editor.init()
         const oldTrack = { name: 'KICK', velocity: 0.7 }
         const newTrack = { name: 'KICK', velocity: 0.3 }
-        editor.track = oldTrack
-        editor.selectedTrackIdx = 0
+        editor.setTrack(oldTrack, 0)
         appState.patterns = [{ tracks: [newTrack] }]
         appState.selectedPatternIdx = 0
         editor.show({ track: oldTrack, trackIdx: 0 })
@@ -153,8 +155,7 @@ describe('TrackEditor PATTERN_CHANGE handling', () => {
     it('clears the track and re-syncs when the track no longer exists in the new pattern (does not auto-hide)', () => {
         const editor = new TrackEditor({ serviceRegistry })
         editor.init()
-        editor.track = { name: 'KICK', velocity: 0.7 }
-        editor.selectedTrackIdx = 0
+        editor.setTrack({ name: 'KICK', velocity: 0.7 }, 0)
         appState.patterns = [{ tracks: [{ name: 'SNARE' }] }]
         appState.selectedPatternIdx = 0
         editor.show({ track: editor.track, trackIdx: 0 })

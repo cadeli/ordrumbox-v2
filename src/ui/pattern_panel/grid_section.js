@@ -2,6 +2,7 @@
 // Track grid: rows, beat cells, note slices, ghosts, dividers, solo,
 // volume sliders, vu meters, master track, add-track button.
 
+import { MASTER_BUS_DEFAULTS } from '../../core/constants.js'
 import { stepToBeat } from '../../core/notes.js'
 import { getTrackLoopAtStep } from '../../core/tracks.js'
 import { noteOpacity, noteTriggerKind } from '../components/note_paint.js'
@@ -196,10 +197,7 @@ export default class GridSection {
                 </div>`
         })
         html += `<div class="pp-toolbar-row">
-            <div class="pp-master-track" id="pp-master-btn">
-                <span class="pp-track-name">Master</span>
-                <input type="range" class="pp-master-volume" min="0" max="2" step="0.01" value="1" title="Master Gain">
-            </div>
+            ${this.renderMasterRow()}
             <div class="pp-toolbar-actions">
                 <div class="pp-add-track" id="pp-add-track">+ new track</div>
                 <div class="pp-delete-track" id="pp-delete-track">− delete track</div>
@@ -208,6 +206,15 @@ export default class GridSection {
         html += `<canvas class="pp-waveform-overlay"></canvas></div>`
 
         return html
+    }
+
+    /** @returns {string} the Master row, its slider at the saved master volume */
+    renderMasterRow() {
+        const volume = soundRegistry.settings.master?.volume ?? MASTER_BUS_DEFAULTS.volume
+        return `<div class="pp-master-track" id="pp-master-btn">
+                <span class="pp-track-name">Master</span>
+                <input type="range" class="pp-master-volume" min="0" max="2" step="0.01" value="${volume}" title="Master Gain">
+            </div>`
     }
 
     /** Apply scroll constraints after render. */

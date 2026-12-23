@@ -80,7 +80,6 @@ describe('ResourcesLoader', () => {
             settings: { ordrumbox_settings: { version: 1, sampleDirs: [], maxSampleDirs: 10 } },
             songs: {},
             patterns: {},
-            drumkits: {},
             samples: {},
             generated_sounds: {},
         }
@@ -446,16 +445,6 @@ describe('ResourcesLoader', () => {
             expect(appState.selectedPatternIdx).toBe(3)
             expect(appState.selectedTrackIdx).toBe(1)
         })
-
-        it('drops the legacy keys on save, so a snapshot has one spelling', () => {
-            soundRegistry.settings.session = { selectedPatternNum: 2 }
-            appState.selectedPatternIdx = 5
-
-            loader.saveSession()
-
-            expect(soundRegistry.settings.session.selectedPatternIdx).toBe(5)
-            expect('selectedPatternNum' in soundRegistry.settings.session).toBe(false)
-        })
     })
 
     // colorScheme is the one settings key with an external writer: the MCP
@@ -679,12 +668,6 @@ describe('ResourcesLoader', () => {
             expect(loaded).toEqual([])
             expect(fetchSpy).not.toHaveBeenCalled()
             expect(await loader.loadSamplesForPatterns([])).toEqual([])
-        })
-    })
-
-    describe('onSoundsProgress', () => {
-        it('does nothing without document', () => {
-            expect(() => loader.onSoundsProgress(50)).not.toThrow()
         })
     })
 })

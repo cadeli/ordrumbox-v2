@@ -1,14 +1,10 @@
 import Engine from '../engine.js'
 import { TICK, PLAYBACK_MODE } from '../../core/constants.js'
 import { bufferToWav } from './wav_encoder.js'
-
-import { getAutoGeneratorService } from '../../state/service_loader.js'
 import { soundRegistry } from '../../state/sound_registry.js'
-import { valueOrFallback, logger } from '../../core/logger.js'
-import { downloadBlob } from '../../core/download.js'
-import { appState } from '../../state/app_state.js'
+import { logger } from '../../core/logger.js'
 import { BEATS_PER_MEASURE, songLengthMeasures } from '../../model/song_schema.js'
-import { songTempo } from '../../logic/song_playback.js'
+import { songTempo } from '../../patterns/song_playback.js'
 import { getTracksArray } from '../../core/tracks.js'
 
 /** Flush delays used by #renderUntilAudible, in ms, one per attempt. */
@@ -47,8 +43,12 @@ export default class WavExporter {
      *  being retried. */
     #expectAudio
 
-    /** @param {{expectAudio?: boolean}} [opts] */
-    constructor({ expectAudio = true } = {}) {
+    /** Needed to render a pattern whose tracks are regenerated while they play. */
+    #getAutoGenerator
+
+    /** @param {{getAutoGenerator?: () => Promise<import('../player.js').TrackGenerator>, expectAudio?: boolean}} [opts] */
+    constructor({ getAutoGenerator, expectAudio = true } = {}) {
+        this.#getAutoGenerator = getAutoGenerator
         this.#expectAudio = expectAudio
     }
 
@@ -118,9 +118,8 @@ export default class WavExporter {
                 generatedSounds: soundRegistry.generatedSounds,
                 patterns: [pattern],
                 getSelectedPatternIdx: () => 0,
-                getAutoGenerator: getAutoGeneratorService,
+                getAutoGenerator: this.#getAutoGenerator,
                 TICK,
-                secondsPerTick: secondsPerTick, // one sequencer tick, for swing
                 isOffline: true,
                 transport: exportTransport,
                 getBpm: () => exportTransport.bpm,
@@ -155,12 +154,12 @@ export default class WavExporter {
      * whole arrangement plays at the song's single tempo.
      *
      * @param {import('../../model/song_schema.js').Song} song a normalized song
-     * @param {object} [opts]
-     * @param {import('../../model/pattern_schema.js').Pattern[]} [opts.patterns] the pattern library (defaults to appState)
+     * @param {object} opts
+     * @param {import('../../model/pattern_schema.js').Pattern[]} opts.patterns the pattern library the clips refer to
      * @param {number} [opts.loopMeasureCount] override the arrangement length
      * @returns {Promise<Blob>}
      */
-    exportSongToWav = async (song, { patterns = appState.patterns ?? [], loopMeasureCount } = {}) => {
+    exportSongToWav = async (song, { patterns, loopMeasureCount }) => {
         /** @type {Map<string, { bpm?: number }>} */
         const library = new Map(patterns.filter((p) => p?.id).map((p) => [p.id, p]))
         const usedPatterns = (song.clips ?? []).map((c) => library.get(c.pattern)).filter(Boolean)
@@ -186,12 +185,11 @@ export default class WavExporter {
                 // The whole library: clips reference patterns by id, not by index.
                 patterns,
                 getSelectedPatternIdx: () => 0,
-                getAutoGenerator: getAutoGeneratorService,
+                getAutoGenerator: this.#getAutoGenerator,
                 getPlaybackMode: () => PLAYBACK_MODE.SONG,
                 getSongs: () => [song],
                 getSelectedSongIdx: () => 0,
                 TICK,
-                secondsPerTick: secondsPerTick,
                 isOffline: true,
                 transport: exportTransport,
                 getBpm: () => exportTransport.bpm,
@@ -215,9 +213,5 @@ export default class WavExporter {
 
         const renderedBuffer = await this.#renderUntilAudible(schedule, expectsAudio(usedPatterns))
         return bufferToWav(renderedBuffer)
-    }
-
-    downloadWav = (blob, filename) => {
-        downloadBlob(blob, valueOrFallback(filename, 'pattern.wav', 'WavExporter', 'filename fallback'))
     }
 }

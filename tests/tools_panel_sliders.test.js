@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
-const downloadMock = vi.fn()
-vi.mock('../src/logic/midi/midi_exporter.js', () => ({
-    default: class {
-        download = downloadMock
-    },
-}))
-
 import { appState } from '../src/state/app_state.js'
 import { playbackEvents } from '../src/state/event_bus.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
@@ -66,22 +59,6 @@ describe('ToolsPanel — OrSlider integration (WAV loops)', () => {
     it('setValue on the WAV loops slider updates the value', () => {
         toolsPanel.wavLoopsSlider.setValue(2, true)
         expect(toolsPanel.wavLoopsSlider.getValue()).toBe(2)
-    })
-
-    it('export MIDI reads the current value from the OrSlider', async () => {
-        const input = toolsPanel.container.querySelector('input[data-key="tp-wav-loops"]')
-        fireInput(input, 3)
-
-        const pattern = { name: 'demo', tracks: [] }
-        appState.patterns = [pattern]
-        appState.selectedPatternIdx = 0
-
-        downloadMock.mockClear()
-        await toolsPanel.exportMidi()
-
-        expect(downloadMock).toHaveBeenCalledTimes(1)
-        const opts = downloadMock.mock.calls[0][2]
-        expect(opts.loops).toBe(3)
     })
 })
 

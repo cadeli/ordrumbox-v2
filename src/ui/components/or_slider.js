@@ -209,6 +209,7 @@ export class OrSlider extends BaseControl {
 
         e.preventDefault()
         e.stopPropagation()
+        this.clearModulated()
 
         let multiplier = 1
         const isFine = e.shiftKey || e.altKey

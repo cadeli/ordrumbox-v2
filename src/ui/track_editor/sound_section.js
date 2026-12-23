@@ -4,7 +4,6 @@
 
 import { renderOptions } from '../components/ui_utils.js'
 import InstrumentsManager from '../../logic/services/instruments_manager/index.js'
-import AutoAssign from '../../logic/services/auto_assign.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
 import {
     getCurrentInstrumentId,
@@ -102,7 +101,7 @@ export default class SoundSection {
             const sampleValues = matchingSounds.map((s) => s.url)
             const sampleLabels = matchingSounds.map((s) => {
                 const kit = s.kitName ?? ''
-                const name = s.display_name ?? s.url ?? '??'
+                const name = s.displayName ?? s.url ?? '??'
                 return kit ? `${kit}/${name}` : name
             })
             this.#setOptions(this.#sampleSel, sampleValues, currentSampleId, sampleLabels)
@@ -180,28 +179,40 @@ export default class SoundSection {
         const track = editor.track
         const key = target.value
         if (key === 'none') {
-            track.useSoftSynth = false
+            editor.serviceRegistry.cmd.updateTrack(
+                track,
+                { useSoftSynth: false },
+                { desc: `Synth off on ${track.name}` },
+            )
         } else {
             if (!editor.soundRegistry.generatedSounds[key]) {
                 await editor.synthEditor.ensureGeneratedSoundsLoaded()
             }
-            track.useSoftSynth = true
-            track.useAutoAssignSound = false
-            track.synthSoundKey = key
+            editor.serviceRegistry.cmd.updateTrack(
+                track,
+                { useSoftSynth: true, useAutoAssignSound: false, synthSoundKey: key },
+                { desc: `Synth on ${track.name}` },
+            )
         }
         this.#afterSoundChange()
     }
 
-    toggleAuto() {
+    async toggleAuto() {
         const editor = this.#editor
+        const { cmd } = editor.serviceRegistry
+        const autoAssign = await editor.serviceRegistry.getAutoAssign()
         const track = editor.track
-        track.useAutoAssignSound = track.useAutoAssignSound === false
-        if (track.useAutoAssignSound) {
-            track.useSoftSynth = false
-            track.synthSoundKey = null
-            const aa = new AutoAssign()
-            aa.autoAssignTrackSounds(track)
-        }
+        const isTurningOn = track.useAutoAssignSound === false
+        // the picked sample is part of the same undo step
+        cmd.recordTransaction(`Auto-assign ${isTurningOn ? 'on' : 'off'} for ${track.name}`, () => {
+            cmd.updateTrack(
+                track,
+                isTurningOn
+                    ? { useAutoAssignSound: true, useSoftSynth: false, synthSoundKey: null }
+                    : { useAutoAssignSound: false },
+            )
+            if (isTurningOn) autoAssign.autoAssignTrackSounds(track)
+        })
         this.#afterSoundChange()
     }
 
@@ -215,7 +226,7 @@ export default class SoundSection {
         const sound = this.#editor.soundRegistry.sounds[track.sampleId]
         if (!sound) return null
         const kit = sound.kitName ?? ''
-        const name = sound.display_name ?? sound.key ?? sound.url ?? ''
+        const name = sound.displayName ?? sound.key ?? sound.url ?? ''
         return kit ? `${kit}/${name}` : name
     }
 

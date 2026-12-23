@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TrackEditor from '../src/ui/track_editor.js'
 import { appState } from '../src/state/app_state.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
@@ -107,7 +107,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('renders GROUPS sliders as OrSlider rows (ne-row + data-key)', () => {
-        editor.track = makeTrack()
+        editor.setTrack(makeTrack(), 0)
         editor.sync()
 
         for (const key of ['filterFreq', 'filterQ', 'reverbAmount']) {
@@ -120,18 +120,21 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('booleans stay as native buttons (not sliders)', () => {
-        editor.track = makeTrack()
+        editor.setTrack(makeTrack(), 0)
         editor.sync()
         const monoBtn = editor.container.querySelector('button[data-key="mono"]')
         expect(monoBtn).not.toBeNull()
     })
 
     it('selects stay as native <select> (not sliders)', () => {
-        editor.track = makeTrack({
-            reverbAmount: 0.5,
-            delayDepth: 0.3,
-            saturationAmount: 0.2,
-        })
+        editor.setTrack(
+            makeTrack({
+                reverbAmount: 0.5,
+                delayDepth: 0.3,
+                saturationAmount: 0.2,
+            }),
+            0,
+        )
         editor.sync()
         for (const key of ['reverbType', 'delayType', 'saturationType']) {
             const sel = editor.container.querySelector(`select[data-key="${key}"]`)
@@ -140,7 +143,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('switches FX subtabs without rebuilding the Track Editor', () => {
-        editor.track = makeTrack()
+        editor.setTrack(makeTrack(), 0)
         editor.sync()
         const syncSpy = vi.spyOn(editor, 'sync')
 
@@ -159,7 +162,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('filterType renders as icon buttons', () => {
-        editor.track = makeTrack()
+        editor.setTrack(makeTrack(), 0)
         editor.sync()
         const row = editor.container.querySelector('.fx-icon-row[data-prop="filterType"]')
         expect(row).not.toBeNull()
@@ -168,7 +171,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('filterFreq knob displays Hz value', () => {
-        editor.track = makeTrack({ filterFreq: 632 })
+        editor.setTrack(makeTrack({ filterFreq: 632 }), 0)
         editor.sync()
         const valEl = editor.container.querySelector('.ne-val[data-key="filterFreq"]')
         expect(valEl).not.toBeNull()
@@ -176,7 +179,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('changing a knob value via setValue updates the track and fires onTrackParamChange', () => {
-        editor.track = makeTrack({ filterFreq: 632 })
+        editor.setTrack(makeTrack({ filterFreq: 632 }), 0)
         editor.sync()
         const fn = vi.fn()
         playbackEvents.on(EVENTS.TRACK_PARAM_CHANGE, fn)
@@ -190,7 +193,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('filterFreq knob shows formatted Hz display after value change', () => {
-        editor.track = makeTrack({ filterFreq: 20 })
+        editor.setTrack(makeTrack({ filterFreq: 20 }), 0)
         editor.sync()
         const knob = editor.getControl('filterFreq')
         expect(knob).not.toBeNull()
@@ -201,7 +204,7 @@ describe('TrackEditor — OrSlider integration', () => {
     })
 
     it('keyboard arrow on a knob changes its value', () => {
-        editor.track = makeTrack({ filterFreq: 1000 })
+        editor.setTrack(makeTrack({ filterFreq: 1000 }), 0)
         editor.sync()
         const knobEl = editor.container.querySelector('.or-knob[data-or-knob="filterFreq"]')
         knobEl.focus()
@@ -227,7 +230,7 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
     })
 
     it('row with an LFO prop gets the "has-lfo" class', () => {
-        editor.track = makeTrack({ filterFreq: 632, filterFreqLfo: { freq: 1, min: 0, max: 0.5 } })
+        editor.setTrack(makeTrack({ filterFreq: 632, filterFreqLfo: { freq: 1, min: 0, max: 0.5 } }), 0)
         editor.sync()
         const freqRow = editor.container.querySelector('.ne-row[data-or-control="filterFreq"]')
         expect(freqRow).not.toBeNull()
@@ -235,7 +238,7 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
     })
 
     it('row without an LFO prop does NOT get "has-lfo"', () => {
-        editor.track = makeTrack({ filterFreq: 632, filterQ: 1 })
+        editor.setTrack(makeTrack({ filterFreq: 632, filterQ: 1 }), 0)
         editor.sync()
         const qRow = editor.container.querySelector('.ne-row[data-or-control="filterQ"]')
         expect(qRow).not.toBeNull()
@@ -246,10 +249,9 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
         const track = makeTrack({ filterFreq: 632 })
         appState.patterns = [{ tracks: [track] }]
         appState.selectedPatternIdx = 0
-        editor.track = track
-        editor.selectedTrackIdx = 0
-        editor.selectedLfoTarget = 'filterFreq'
+        editor.setTrack(track, 0)
         editor.sync()
+        editor.container.querySelector('[data-lfo-select-btn="filterFreq"]').click()
 
         let freqRow = editor.container.querySelector('.ne-row[data-or-control="filterFreq"]')
         expect(freqRow.classList.contains('has-lfo')).toBe(false)
@@ -267,9 +269,9 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
     })
 
     it('LFO sub-panel: freq/phase are managed by OrSlider with data-lfo-key', () => {
-        editor.track = makeTrack({ velocity: 0.5, velocityLfo: { freq: 2, min: 0, max: 1, phase: 0.3 } })
-        editor.selectedLfoTarget = 'velocity'
+        editor.setTrack(makeTrack({ velocity: 0.5, velocityLfo: { freq: 2, min: 0, max: 1, phase: 0.3 } }), 0)
         editor.sync()
+        editor.container.querySelector('[data-lfo-select-btn="velocity"]').click()
 
         const freqInput = editor.container.querySelector('input[data-lfo-key="freq"]')
         const phaseInput = editor.container.querySelector('input[data-lfo-key="phase"]')
@@ -285,9 +287,9 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
     })
 
     it('LFO sub-panel: changing freq via the OrSlider updates track.velocityLfo.freq', () => {
-        editor.track = makeTrack({ velocity: 0.5, velocityLfo: { freq: 1, min: 0, max: 1, phase: 0 } })
-        editor.selectedLfoTarget = 'velocity'
+        editor.setTrack(makeTrack({ velocity: 0.5, velocityLfo: { freq: 1, min: 0, max: 1, phase: 0 } }), 0)
         editor.sync()
+        editor.container.querySelector('[data-lfo-select-btn="velocity"]').click()
         const fn = vi.fn()
         playbackEvents.on(EVENTS.TRACK_PARAM_CHANGE, fn)
 
@@ -300,9 +302,9 @@ describe('TrackEditor — LFO mode preservation with OrKnob', () => {
     })
 
     it('LFO sub-panel: changing min in the dual-range updates the shared "min..max" display', () => {
-        editor.track = makeTrack({ velocity: 0.5, velocityLfo: { freq: 1, min: 0.1, max: 0.9, phase: 0 } })
-        editor.selectedLfoTarget = 'velocity'
+        editor.setTrack(makeTrack({ velocity: 0.5, velocityLfo: { freq: 1, min: 0.1, max: 0.9, phase: 0 } }), 0)
         editor.sync()
+        editor.container.querySelector('[data-lfo-select-btn="velocity"]').click()
 
         const minInput = editor.container.querySelector('input[data-lfo-key="min"]')
         minInput.value = '0.25'
@@ -326,7 +328,7 @@ describe('TrackEditor — modulation sub-tab selection & toggle', () => {
     })
 
     function showModTab(track) {
-        editor.track = track
+        editor.setTrack(track, 0)
         editor.sync()
         editor.container.querySelector('[data-ne-tab="mod"]').click()
     }
@@ -349,10 +351,17 @@ describe('TrackEditor — modulation sub-tab selection & toggle', () => {
         expect(velBtn.classList.contains('active')).toBe(false)
     })
 
-    it('clicking a sub-tab button updates selectedLfoTarget', () => {
+    /** Parameter whose LFO the modulation tab shows. */
+    function shownLfoTarget() {
+        const active = editor.container.querySelectorAll('.te-subtab.active [data-lfo-select-btn]')
+        expect(active).toHaveLength(1)
+        return active[0].dataset.lfoSelectBtn
+    }
+
+    it('clicking a sub-tab button shows the LFO of its parameter', () => {
         showModTab(makeTrack())
         editor.container.querySelector('[data-lfo-select-btn="pitch"]').click()
-        expect(editor.selectedLfoTarget).toBe('pitch')
+        expect(shownLfoTarget()).toBe('pitch')
     })
 
     it('clicking a sub-tab shows that target LFO controls (freq, range, phase)', () => {
@@ -419,7 +428,7 @@ describe('TrackEditor — modulation sub-tab selection & toggle', () => {
 
         editor.container.querySelector('[data-lfo-toggle-btn="filterFreq"]').click()
 
-        expect(editor.selectedLfoTarget).toBe('filterFreq')
+        expect(shownLfoTarget()).toBe('filterFreq')
         expect(track.filterFreqLfo).toBeDefined()
         const freqInput = editor.container.querySelector('input[data-lfo-key="freq"]')
         expect(freqInput.value).toBe('1')
@@ -512,7 +521,7 @@ describe('TrackEditor — modulation sub-tab selection & toggle', () => {
         showModTab(track)
 
         editor.container.querySelector('[data-lfo-select-btn="velocity"]').click()
-        expect(editor.selectedLfoTarget).toBe('velocity')
+        expect(shownLfoTarget()).toBe('velocity')
 
         editor.container.querySelector('[data-lfo-toggle-btn="velocity"]').click()
         expect(track.velocityLfo).toBeDefined()
@@ -538,7 +547,7 @@ describe('TrackEditor — filter bypass (allpass) via LED and icons', () => {
     })
 
     function showFxTab(track) {
-        editor.track = track
+        editor.setTrack(track, 0)
         editor.fxTab.setActive('3')
         editor.sync()
     }
@@ -577,11 +586,13 @@ describe('TrackEditor — filter bypass (allpass) via LED and icons', () => {
     })
 
     it('clicking the filter LED restores previous type when off', () => {
-        const track = makeTrack({ filterType: 'allpass', filterFreq: 632, filterQ: 1 })
+        const track = makeTrack({ filterType: 'highpass', filterFreq: 632, filterQ: 1 })
         showFxTab(track)
 
-        editor.prevFilterType = 'highpass'
-        editor.container.querySelector('[data-fx-toggle-btn="filterType"]').click()
+        const led = editor.container.querySelector('[data-fx-toggle-btn="filterType"]')
+        led.click()
+        expect(track.filterType).toBe('allpass')
+        led.click()
         expect(track.filterType).toBe('highpass')
     })
 
@@ -667,20 +678,24 @@ describe('TrackEditor — LFO live update uses setValue', () => {
     })
 
     // Drives the LFO step watch (private): PLAYBACK_START starts it, two
-    // animation frames let the async update apply, PLAYBACK_STOP cleans up.
+    // animation frames let the async update apply. afterEach stops it.
     async function runStepWatch() {
         playbackEvents.emit(EVENTS.PLAYBACK_START)
         await new Promise((resolve) => requestAnimationFrame(resolve))
         await new Promise((resolve) => requestAnimationFrame(resolve))
-        playbackEvents.emit(EVENTS.PLAYBACK_STOP)
     }
+
+    afterEach(() => playbackEvents.emit(EVENTS.PLAYBACK_STOP))
 
     it('LFO live update: replace semantics via setValue (Hz display)', async () => {
         serviceRegistry.transport = { isRunning: true, tick: 0 }
-        editor.track = makeTrack({
-            filterFreq: 632,
-            filterFreqLfo: { freq: 0, min: 158, max: 158, phase: 0 },
-        })
+        editor.setTrack(
+            makeTrack({
+                filterFreq: 632,
+                filterFreqLfo: { freq: 0, min: 158, max: 158, phase: 0 },
+            }),
+            0,
+        )
         appState.patterns = [{ tracks: [editor.track], beatCount: 4 }]
         appState.selectedPatternIdx = 0
         editor.sync()
@@ -694,10 +709,13 @@ describe('TrackEditor — LFO live update uses setValue', () => {
 
     it('LFO live update: writes the value to the track (displayed), not the base', async () => {
         serviceRegistry.transport = { isRunning: true, tick: 0 }
-        editor.track = makeTrack({
-            filterFreq: 632,
-            filterFreqLfo: { freq: 0, min: 5000, max: 5000, phase: 0 },
-        })
+        editor.setTrack(
+            makeTrack({
+                filterFreq: 632,
+                filterFreqLfo: { freq: 0, min: 5000, max: 5000, phase: 0 },
+            }),
+            0,
+        )
         appState.patterns = [{ tracks: [editor.track], beatCount: 4 }]
         appState.selectedPatternIdx = 0
         editor.sync()

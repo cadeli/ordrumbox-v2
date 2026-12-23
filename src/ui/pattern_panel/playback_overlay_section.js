@@ -15,7 +15,6 @@ import { reportUserError } from '../../core/notify.js'
  * @typedef {HTMLElement & {_trackIdx?: number, _fill?: HTMLElement|null, _lastPct?: number}} VuEl
  */
 
-
 export default class PlaybackOverlaySection {
     /** @type {import('../pattern_panel.js').default} */
     #editor

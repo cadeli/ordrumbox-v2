@@ -1,7 +1,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,14 +14,12 @@ import Analyzer from './src/audio/analyzer.js'
 import InstrumentsManager from './src/logic/services/instruments_manager/index.js'
 import { WAVE_TYPES } from './src/audio/fx_values.js'
 
+import { clamp } from './src/core/numbers.js'
 import { getTracksArray } from './src/core/tracks.js'
 import { normalizeColorScheme } from './src/core/constants.js'
 import { PATTERN_DEFAULTS } from './src/model/pattern_schema.js'
 import { normalizeTrack, TRACK_VALUE_RANGES } from './src/model/track_schema.js'
-import {
-    compactArrayToNote,
-    normalizeNote,
-} from './src/core/note_schema.js'
+import { compactArrayToNote, normalizeNote, NOTE_VALUE_RANGES } from './src/core/note_schema.js'
 import { songLengthMeasures } from './src/model/song_schema.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -76,24 +74,42 @@ async function readSongIndex() {
     return { doc, patterns: songPatternsOf(runtime), songs: songArrangementsOf(runtime) }
 }
 
+/** Replaces a file in one step: a crash or a reader never meets half a file. */
+async function writeFileAtomic(filePath, content) {
+    const tmpPath = `${filePath}.tmp`
+    await writeFile(tmpPath, content, 'utf8')
+    await rename(tmpPath, filePath)
+}
+
 async function writeSongIndex(doc, patterns, songs) {
     const header = Array.isArray(doc) ? {} : doc
-    await writeFile(songIndexPath(), formatPatternsWithNotesOnLine(libraryToFile({ ...header, patterns, songs })), 'utf8')
+    await writeFileAtomic(songIndexPath(), formatPatternsWithNotesOnLine(libraryToFile({ ...header, patterns, songs })))
 }
 
 // --- Utility functions ---
 
+/** Letters and digits of any alphabet, the rest as `_`. Empty for a name that has none. */
 function sanitizePatternFileName(name) {
-    return String(name)
-        .trim()
+    return String(name ?? '')
+        .normalize('NFC')
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/[^\p{L}\p{M}\p{N}]+/gu, '_')
         .replace(/^_|_$/g, '')
 }
 
-function getPatternFilePath(patternName) {
-    const fileName = `${sanitizePatternFileName(patternName)}.json`
-    return resolve(patternsOutputDir(), fileName)
+function getPatternFilePath(pattern) {
+    // the id for a pattern of the app whose name gives no file name, like "!!!"
+    const fileName = sanitizePatternFileName(pattern.name) || sanitizePatternFileName(pattern.id)
+    return resolve(patternsOutputDir(), `${fileName}.json`)
+}
+
+/** Pattern names are matched without regard to case, as in the app. */
+function isSameName(a, b) {
+    const fold = (name) =>
+        String(name ?? '')
+            .trim()
+            .toUpperCase()
+    return fold(a) === fold(b)
 }
 
 function resolveKitSamplePath(samplePath) {
@@ -134,9 +150,9 @@ async function listSampleFiles(dirPath, baseDir = dirPath) {
 
 async function savePatternToDisk(pattern) {
     const exportedPattern = Exporter.export(pattern)
-    const filePath = getPatternFilePath(pattern.name)
+    const filePath = getPatternFilePath(pattern)
     await mkdir(patternsOutputDir(), { recursive: true })
-    await writeFile(filePath, `${JSON.stringify(exportedPattern, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(filePath, `${JSON.stringify(exportedPattern, null, 2)}\n`)
     return filePath
 }
 
@@ -158,9 +174,7 @@ export function normalizePattern(source) {
 }
 
 function findPatternByName(patternName) {
-    return appState.patterns.find(
-        (pattern) => pattern?.name?.toUpperCase() === String(patternName).trim().toUpperCase(),
-    )
+    return appState.patterns.find((pattern) => isSameName(pattern?.name, patternName))
 }
 
 // --- Pattern / arrangement state shared by the tools ---------------------------
@@ -311,35 +325,37 @@ export function ensurePatternHasEnoughBeats(cmd, pattern, noteBeat) {
     }
 }
 
+/**
+ * The note properties a tool was given, as numbers within NOTE_VALUE_RANGES. Read before
+ * anything is changed, so that a refused call leaves the pattern as it was.
+ * @param {Record<string, any>} source
+ * @returns {Record<string, any>} only the properties present in `source`
+ */
+function readNoteValues(source) {
+    const values = {}
+    for (const [key, { min, max }] of Object.entries(NOTE_VALUE_RANGES)) {
+        if (source[key] === undefined || source[key] === null) continue
+        const value = Number(source[key])
+        if (!Number.isFinite(value)) throw new Error(`Invalid ${key} value: ${source[key]}`)
+        values[key] = clamp(value, min, max)
+    }
+    // null is a value here: it turns the arpeggio off
+    if (source.arp !== undefined) values.arp = source.arp
+    return values
+}
+
 export function upsertNoteOnTrack(cmd, track, noteInput) {
     const beat = Number(noteInput.beat)
     const beatStep = Number(noteInput.beatStep ?? noteInput.step)
 
     if (!Number.isInteger(beat) || beat < 0) throw new Error(`Invalid beat value: ${noteInput.beat}`)
     if (!Number.isInteger(beatStep) || beatStep < 0) throw new Error(`Invalid step value: ${beatStep}`)
+    const values = readNoteValues(noteInput)
 
     const existingNote = isNoteAt(track, beat, beatStep)[0]
-    const note = existingNote ?? cmd.addNote(track, beat, beatStep, Number(noteInput.pitch ?? 0))
-
-    note.name = noteInput.name ?? note.name
-    note.velocity = Number(noteInput.velocity ?? note.velocity ?? 0.8)
-    note.pan = Number(noteInput.pan ?? note.pan ?? 0)
-    note.pitch = Number(noteInput.pitch ?? note.pitch ?? 0)
-    note.arp = noteInput.arp ?? note.arp ?? null
-    note.every = Math.min(Math.max(Number(noteInput.every ?? note.every ?? 1), 1), 16)
-    note.pos = Math.min(Math.max(Number(noteInput.pos ?? note.pos ?? 0), 0), 15)
-    note.prob = Math.min(Math.max(Number(noteInput.prob ?? note.prob ?? 1), 0), 1)
-    note.arpTriggerProbability = Math.min(
-        Math.max(Number(noteInput.arpTriggerProbability ?? note.arpTriggerProbability ?? 1), 0),
-        1,
-    )
-    note.retriggerCount = Math.min(Math.max(Number(noteInput.retriggerCount ?? note.retriggerCount ?? 1), 1), 16)
-    note.rate = Math.min(Math.max(Number(noteInput.rate ?? note.rate ?? 1), 1), 16)
-    note.euclideanFill = Math.min(Math.max(Number(noteInput.euclideanFill ?? note.euclideanFill ?? 0), 0), 16)
-    note.euclideanRotation = Math.min(
-        Math.max(Number(noteInput.euclideanRotation ?? note.euclideanRotation ?? 0), 0),
-        15,
-    )
+    const note = existingNote ?? cmd.addNote(track, beat, beatStep, values.pitch ?? 0)
+    if (noteInput.name !== undefined) note.name = noteInput.name
+    Object.assign(note, values)
 
     return existingNote ? 'updated' : 'created'
 }
@@ -353,7 +369,7 @@ async function loadPatternFromJson(patternName) {
     let pattern = findPatternByName(patternName)
     if (!pattern) {
         const { patterns } = await readSongIndex()
-        const sourcePattern = patterns.find((p) => p.name === patternName)
+        const sourcePattern = patterns.find((p) => isSameName(p.name, patternName))
         if (sourcePattern) {
             const cmd = new Commander()
             pattern = cmd.importPatternFromJson(sourcePattern)
@@ -519,13 +535,7 @@ export const tools = [
                         },
                         filterType: {
                             type: 'string',
-                            enum: [
-                                'lowpass',
-                                'highpass',
-                                'bandpass',
-                                'notch',
-                                'allpass',
-                            ],
+                            enum: ['lowpass', 'highpass', 'bandpass', 'notch', 'allpass'],
                             description: 'Filter type',
                         },
                         filterFreq: num('filterFreq', 'Filter cutoff frequency in Hz'),
@@ -571,29 +581,29 @@ export const tools = [
                         },
                         ...Object.fromEntries(
                             [
-                                'prob_pitch',
-                                'prob_velocity',
-                                'prob_silence',
-                                'prob_fill',
-                                'prob_ghost',
-                                'prob_retrig',
-                                'prob_euclid',
-                                'prob_note',
-                                'prob_arp',
+                                'autoPitchChance',
+                                'autoVelocityChance',
+                                'autoSilenceChance',
+                                'autoFillChance',
+                                'autoGhostChance',
+                                'autoRetriggerChance',
+                                'autoEuclideanChance',
+                                'autoNoteProbabilityChance',
+                                'autoArpChance',
                             ].map((key) => [key, num(key, 'Generation weight (%)')]),
                         ),
-                        prob_note_depth: num(
-                            'prob_note_depth',
+                        autoNoteProbabilityRange: num(
+                            'autoNoteProbabilityRange',
                             'Stretch of the note-probability draw (0-100, 0 leaves the note alone)',
                         ),
-                        pitch_range: int('pitch_range', 'Generation pitch range (semitones)'),
-                        pitch_scale_lock: bool('Lock generated pitches to the scale'),
-                        auto_variant: {
+                        pitchRange: int('pitchRange', 'Generation pitch range (semitones)'),
+                        pitchScaleLock: bool('Lock generated pitches to the scale'),
+                        autoVariant: {
                             type: 'string',
                             enum: ['', 'basic', 'fill', 'roll', 'sparse', 'dense'],
                             description: 'Auto-generate variant',
                         },
-                        auto_density: num('auto_density', 'Auto-generate density (-1 = auto)'),
+                        autoDensity: num('autoDensity', 'Auto-generate density (-1 = auto)'),
                         velocityLfo: lfo('LFO modulating velocity'),
                         pitchLfo: lfo('LFO modulating pitch'),
                         panLfo: lfo('LFO modulating pan'),
@@ -823,570 +833,431 @@ export const tools = [
     },
 ]
 
-export async function handleToolCall(toolName, args, onError) {
+let lastToolCall = Promise.resolve()
+
+/**
+ * Runs the tool calls one at a time. A client may send several at once, and each one
+ * reads library.json, changes it and writes it back: interleaved, they would erase
+ * each other's changes.
+ */
+export function handleToolCall(toolName, args, onError) {
+    const result = lastToolCall.then(() => runTool(toolName, args, onError))
+    // one failure must not block the calls behind it
+    lastToolCall = result.then(
+        () => {},
+        () => {},
+    )
+    return result
+}
+
+/** The pattern a tool must edit; throws when it does not exist. @param {string} patternName */
+async function findPattern(patternName) {
+    const pattern = await loadPatternFromJson(patternName)
+    if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
+    return pattern
+}
+
+/** Writes an edited pattern to its own file and to library.json. @returns {Promise<string>} the file */
+async function savePattern(pattern) {
+    const filePath = await savePatternToDisk(pattern)
+    await updatePatternInIndex(pattern)
+    return filePath
+}
+
+/** @param {string} patternName @param {(pattern: any) => void} edit */
+async function editPattern(patternName, edit) {
+    const pattern = await findPattern(patternName)
+    edit(pattern)
+    return { pattern, filePath: await savePattern(pattern) }
+}
+
+/** The index of the arrangement a tool must edit; throws when it does not exist. */
+async function findArrangement(arrangement) {
+    const index = await selectArrangement(arrangement)
+    if (index < 0 || !appState.songs?.[index]) {
+        throw new Error(`Arrangement "${arrangement ?? index}" not found`)
+    }
+    return index
+}
+
+/** One function per tool of the catalog: takes its arguments, returns what the client gets as JSON. */
+const TOOL_HANDLERS = {
+    async createNewPattern({ patternName }) {
+        if (!patternName) throw new Error('patternName is required')
+
+        const name = String(patternName).trim()
+        const fileName = sanitizePatternFileName(name)
+        if (!fileName) throw new Error('patternName needs at least one letter or digit')
+
+        await ensureLibraryLoaded()
+        const holder = appState.patterns.find((p) => sanitizePatternFileName(p?.name) === fileName)
+        if (holder) throw new Error(`Pattern name already used by "${holder.name}"`)
+
+        const cmd = new Commander()
+        const pattern = cmd.addPattern(name)
+        const filePath = await savePatternToDisk(pattern)
+
+        await addPatternToIndex(pattern)
+
+        return { message: 'Pattern created', pattern, filePath }
+    },
+
+    async addNotesToPattern({ patternName, notes: notesArg }) {
+        let notes
+        try {
+            notes = typeof notesArg === 'string' ? JSON.parse(notesArg) : notesArg
+        } catch (e) {
+            throw new Error(`Invalid JSON in 'notes' argument: ${e.message}`, { cause: e })
+        }
+
+        const pattern = await findPattern(patternName)
+
+        const cmd = new Commander()
+        const stepsPerBeat = pattern.stepsPerBeat || 4
+
+        const noteInputs = notes.map((n) => {
+            const { beat, beatStep } = stepToBeat(n.step, stepsPerBeat)
+            if (!(beat >= 0)) throw new Error(`Invalid step value: ${n.step}`)
+            return {
+                trackName: String(n.trackName).trim().toUpperCase(),
+                beat,
+                beatStep,
+                velocity: 0.8,
+                pan: 0,
+                pitch: 0,
+                ...readNoteValues(n),
+            }
+        })
+
+        let cNotes = 0
+        let uNotes = 0
+        for (const noteInput of noteInputs) {
+            const track = ensureTrack(cmd, pattern, noteInput.trackName, stepsPerBeat)
+            ensurePatternHasEnoughBeats(cmd, pattern, noteInput.beat)
+            if (upsertNoteOnTrack(cmd, track, noteInput) === 'created') cNotes++
+            else uNotes++
+        }
+
+        const filePath = await savePattern(pattern)
+
+        return { message: 'Notes added', cNotes, uNotes, filePath }
+    },
+
+    async updateTrack({ patternName, trackName, updates, noteUpdates }) {
+        const pattern = await findPattern(patternName)
+
+        const noteValues = readNoteValues(noteUpdates ?? {})
+
+        const instrumentsManager = new InstrumentsManager()
+        const searchName = updates.auto === false && updates.instId ? updates.instId : trackName
+        const inst = instrumentsManager.findInstrumentFromFileName(String(searchName).trim().toUpperCase())
+        const normalizedTrackName = String(inst.id).trim().toUpperCase()
+
+        const cmd = new Commander()
+        let track = getTrackFromType(pattern, normalizedTrackName)
+        let action = 'updated'
+
+        if (!track) {
+            track = cmd.addTrack(pattern, normalizedTrackName)
+            action = 'added'
+        }
+
+        if (!track) throw new Error(`Could not create track: ${normalizedTrackName}`)
+
+        cmd.updateTrack(track, updates, { desc: 'MCP updateTrack' })
+
+        const notesUpdated = Object.keys(noteValues).length > 0 ? track.notes.length : 0
+        for (const note of track.notes) Object.assign(note, noteValues)
+
+        const filePath = await savePattern(pattern)
+
+        return {
+            message: `Track ${action} successfully`,
+            action,
+            trackName: track.name,
+            notesUpdated,
+            filePath,
+        }
+    },
+
+    async savePatternToJson({ patternName }) {
+        const pattern = await findPattern(patternName)
+        const filePath = await savePatternToDisk(pattern)
+        return { message: 'Saved', filePath }
+    },
+
+    async listAllInstrumentsNames() {
+        const instruments = InstrumentsManager.DATA?.instruments ?? []
+        const ids = instruments.map((i) => i.id).sort()
+        const instrumentsList = instruments.map((i) => ({
+            id: i.id,
+            name: i.name?.syn ? i.name.syn[0] : i.id,
+            drum: i.drum,
+            pan: i.pan,
+        }))
+        return {
+            instrumentNames: ids,
+            count: ids.length,
+            instruments: instrumentsList,
+        }
+    },
+
+    async listPatterns() {
+        try {
+            const { patterns } = await readSongIndex()
+            const patternNames = patterns.map((p) => p.name).sort()
+            return { patterns: patternNames, count: patternNames.length }
+        } catch (err) {
+            return { error: err.message }
+        }
+    },
+
+    async loadPattern({ patternName }) {
+        try {
+            const { patterns } = await readSongIndex()
+            const source = patterns.find((p) => isSameName(p.name, patternName))
+            if (!source) {
+                return { error: `Pattern not found: ${patternName}` }
+            }
+            // Normalize through the model so compact / default-omitted data
+            // comes back complete — read-only, app state untouched.
+            return normalizePattern(source)
+        } catch (err) {
+            return { error: err.message }
+        }
+    },
+
+    async listKitSamples() {
+        const samples = await listSampleFiles(KITS_DIR)
+        return { count: samples.length, samples }
+    },
+
+    async analyzeSamples({ samples }) {
+        const analyzer = new Analyzer()
+        const results = []
+        for (const s of samples) {
+            try {
+                const { absolutePath, relativePath } = resolveKitSamplePath(s)
+                const buf = await readFile(absolutePath)
+                results.push({ samplePath: relativePath, analysis: analyzer.analyzeWavBuffer(buf) })
+            } catch (e) {
+                results.push({ samplePath: s, error: e.message })
+            }
+        }
+        return { results }
+    },
+
+    async setPatternBpm({ patternName, bpm }) {
+        const { pattern, filePath } = await editPattern(patternName, (edited) => {
+            new Commander().setPatternBpm(edited, Number(bpm))
+        })
+
+        return {
+            message: 'BPM updated',
+            patternName: pattern.name,
+            bpm: pattern.bpm,
+            filePath,
+        }
+    },
+
+    async setPatternTags({ patternName, tags }) {
+        const { pattern, filePath } = await editPattern(patternName, (edited) => {
+            edited.tags = Array.isArray(tags) ? tags : []
+        })
+
+        return {
+            message: 'Tags updated',
+            patternName: pattern.name,
+            tags: pattern.tags,
+            filePath,
+        }
+    },
+
+    async setPatternBeatCount({ patternName, beatCount }) {
+        const { pattern, filePath } = await editPattern(patternName, (edited) => {
+            new Commander().setPatternBeatCount(edited, Number(beatCount))
+        })
+
+        return {
+            message: 'Number of beats updated',
+            patternName: pattern.name,
+            beatCount: pattern.beatCount,
+            filePath,
+        }
+    },
+
+    async setPatternDescription({ patternName, description }) {
+        const { pattern, filePath } = await editPattern(patternName, (edited) => {
+            edited.description = String(description ?? '')
+        })
+
+        return {
+            message: 'Description updated',
+            patternName: pattern.name,
+            description: pattern.description,
+            filePath,
+        }
+    },
+
+    async listArrangements() {
+        await ensureLibraryLoaded()
+        const { songs } = await readSongIndex()
+        appState.songs = structuredClone(songs)
+        const arrangements = appState.songs.map((song, index) => arrangementToJson(song, index))
+        return {
+            arrangements,
+            count: arrangements.length,
+            selectedIdx: appState.selectedSongIdx ?? 0,
+        }
+    },
+
+    async createArrangement({ name, description, bpm, loopMeasureCount, clips }) {
+        if (!name) throw new Error('name is required')
+
+        await ensureLibraryLoaded()
+        const { songs } = await readSongIndex()
+        appState.songs = structuredClone(songs)
+
+        const cmd = new Commander()
+        const song = cmd.addSong({ name, description, bpm, loopMeasureCount })
+        if (!song) throw new Error(`Could not create arrangement "${name}"`)
+
+        const placed = []
+        const skipped = []
+        for (const clip of Array.isArray(clips) ? clips : []) {
+            const added = cmd.addPatternAtMeasure(clip?.patternName, clip?.startMeasure ?? 0, {
+                measureCount: clip?.measureCount,
+            })
+            if (added) placed.push(added)
+            else skipped.push({ patternName: clip?.patternName, startMeasure: clip?.startMeasure ?? 0 })
+        }
+
+        await saveSongIndex(appState.songs, libraryIdsRepaired ? appState.patterns : undefined)
+
+        return {
+            message: 'Arrangement created',
+            arrangement: arrangementToJson(song, appState.songs.length - 1),
+            placedClips: placed.length,
+            skippedClips: skipped,
+        }
+    },
+
+    async addPatternToArrangement({ patternName, startMeasure = 0, measureCount, arrangement }) {
+        if (!patternName) throw new Error('patternName is required')
+
+        const index = await findArrangement(arrangement)
+
+        const cmd = new Commander()
+        const clip = cmd.addPatternAtMeasure(patternName, startMeasure, { measureCount, songIdx: index })
+        if (!clip) throw new Error(`Could not place "${patternName}" — is that pattern name known?`)
+
+        await saveSongIndex(appState.songs, libraryIdsRepaired ? appState.patterns : undefined)
+
+        return {
+            message: 'Pattern placed in the arrangement',
+            arrangement: arrangementToJson(appState.songs[index], index),
+            clip,
+        }
+    },
+
+    async removePatternFromArrangement({ startMeasure, patternName, arrangement }) {
+        if (startMeasure === undefined && !patternName) {
+            throw new Error('Provide "startMeasure", "patternName", or both')
+        }
+
+        const index = await findArrangement(arrangement)
+
+        const cmd = new Commander()
+        let removed = []
+        if (startMeasure !== undefined) {
+            removed = removed.concat(cmd.removePatternAtMeasure(startMeasure, { songIdx: index }))
+        }
+        if (patternName) {
+            removed = removed.concat(cmd.removePatternClips(patternName, { songIdx: index }))
+        }
+        if (removed.length === 0) throw new Error('No matching clip to remove')
+
+        await saveSongIndex(appState.songs)
+
+        return {
+            message: `${removed.length} clip(s) removed`,
+            arrangement: arrangementToJson(appState.songs[index], index),
+            removed,
+        }
+    },
+
+    async selectPattern({ patternName, index }) {
+        await ensureLibraryLoaded()
+        const count = appState.patterns.length
+
+        let target
+        if (patternName !== undefined && patternName !== null && patternName !== '') {
+            target = appState.patterns.findIndex((pattern) => isSameName(pattern?.name, patternName))
+            if (target < 0) throw new Error(`Pattern not found: ${patternName}`)
+        } else if (index !== undefined && index !== null) {
+            target = Number(index)
+            if (!Number.isInteger(target) || target < 0 || target >= count) {
+                throw new Error(`Invalid pattern index: ${index}`)
+            }
+        } else {
+            target = appState.selectedPatternIdx
+        }
+
+        // Direct write, not Commander.setSelectedPatternIdx: that command drives
+        // seq/flatNotes/auto-assign, which do not exist behind this read-only
+        // library shadow — it would fail and roll the switch back.
+        appState.selectedPatternIdx = target
+        const pattern = appState.selectedPattern
+        if (!pattern) throw new Error('No pattern selected')
+        return {
+            index: target,
+            name: pattern.name,
+            bpm: pattern.bpm,
+            beatCount: pattern.beatCount,
+            tracks: getTracksArray(pattern).length,
+        }
+    },
+
+    async setColorScheme({ scheme }) {
+        if (scheme === undefined || scheme === null) throw new Error('scheme is required')
+
+        const value = normalizeColorScheme(scheme)
+        const filePath = resolve(dataDir(), 'settings.json')
+
+        let raw = null
+        try {
+            raw = await readFile(filePath, 'utf8')
+        } catch (e) {
+            if (e?.code !== 'ENOENT') throw new Error(`Cannot read ${filePath}: ${e.message}`, { cause: e })
+        }
+        let settings = {}
+        if (raw !== null) {
+            try {
+                settings = JSON.parse(raw)
+            } catch (e) {
+                throw new Error(`Invalid JSON in ${filePath}: ${e.message}`, { cause: e })
+            }
+            if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {}
+        }
+
+        const previous = normalizeColorScheme(settings.colorScheme)
+        settings.colorScheme = value
+        await writeFileAtomic(filePath, `${JSON.stringify(settings, null, 4)}\n`)
+
+        return {
+            message: `Color scheme set to ${value} (applied at the next app boot)`,
+            scheme: value,
+            previous,
+            filePath,
+        }
+    },
+}
+
+async function runTool(toolName, args, onError) {
     try {
-        if (toolName === 'createNewPattern') {
-            const { patternName } = args
-            if (!patternName) throw new Error('patternName is required')
-
-            const cmd = new Commander()
-            const pattern = cmd.addPattern(String(patternName).trim())
-            const filePath = await savePatternToDisk(pattern)
-
-            await addPatternToIndex(pattern)
-
-            return {
-                content: [{ type: 'text', text: JSON.stringify({ message: 'Pattern created', pattern, filePath }) }],
-            }
-        }
-
-        if (toolName === 'addNotesToPattern') {
-            const { patternName, notes: notesArg } = args
-            let notes
-            try {
-                notes = typeof notesArg === 'string' ? JSON.parse(notesArg) : notesArg
-            } catch (e) {
-                throw new Error(`Invalid JSON in 'notes' argument: ${e.message}`, { cause: e })
-            }
-
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            const cmd = new Commander()
-            const stepsPerBeat = pattern.stepsPerBeat || 4
-
-            let cNotes = 0,
-                uNotes = 0
-            const existingTrackNames = new Set(pattern.tracks.map((t) => t.name))
-
-            for (const n of notes) {
-                const trackName = String(n.trackName).trim().toUpperCase()
-                if (!existingTrackNames.has(trackName)) {
-                    existingTrackNames.add(trackName)
-                }
-
-                const track = ensureTrack(cmd, pattern, trackName, stepsPerBeat)
-                const { beat, beatStep } = stepToBeat(n.step, stepsPerBeat)
-
-                ensurePatternHasEnoughBeats(cmd, pattern, beat)
-
-                const noteInput = {
-                    trackName,
-                    beat,
-                    beatStep,
-                    velocity: Number(n.velocity ?? 0.8),
-                    pan: Number(n.pan ?? 0),
-                    pitch: Number(n.pitch ?? 0),
-                    every: n.every,
-                    pos: n.pos,
-                    prob: n.prob,
-                    arpTriggerProbability: n.arpTriggerProbability,
-                    retriggerCount: n.retriggerCount,
-                    rate: n.rate,
-                    arp: n.arp,
-                    euclideanFill: n.euclideanFill,
-                    euclideanRotation: n.euclideanRotation,
-                }
-
-                const status = upsertNoteOnTrack(cmd, track, noteInput)
-                status === 'created' ? cNotes++ : uNotes++
-            }
-
-            const filePath = await savePatternToDisk(pattern)
-
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [{ type: 'text', text: JSON.stringify({ message: 'Notes added', cNotes, uNotes, filePath }) }],
-            }
-        }
-
-        if (toolName === 'updateTrack') {
-            const { patternName, trackName, updates, noteUpdates } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            const instrumentsManager = new InstrumentsManager()
-            const searchName = updates.auto === false && updates.instId ? updates.instId : trackName
-            const inst = instrumentsManager.findInstrumentFromFileName(String(searchName).trim().toUpperCase())
-            const normalizedTrackName = String(inst.id).trim().toUpperCase()
-
-            const cmd = new Commander()
-            let track = getTrackFromType(pattern, normalizedTrackName)
-            let action = 'updated'
-
-            if (!track) {
-                track = cmd.addTrack(pattern, normalizedTrackName)
-                action = 'added'
-            }
-
-            if (!track) throw new Error(`Could not create track: ${normalizedTrackName}`)
-
-            cmd.updateTrack(track, updates, { desc: 'MCP updateTrack' })
-
-            let notesUpdated = 0
-            if (noteUpdates) {
-                const noteProps = [
-                    'every',
-                    'pos',
-                    'prob',
-                    'arpTriggerProbability',
-                    'retriggerCount',
-                    'rate',
-                    'arp',
-                    'euclideanFill',
-                    'euclideanRotation',
-                    'velocity',
-                    'pan',
-                    'pitch',
-                ]
-                const hasNoteProps = noteProps.some((prop) => noteUpdates[prop] !== undefined)
-
-                if (hasNoteProps && track.notes) {
-                    for (const note of track.notes) {
-                        if (noteUpdates.every !== undefined)
-                            note.every = Math.min(Math.max(Number(noteUpdates.every), 1), 16)
-                        if (noteUpdates.pos !== undefined) note.pos = Math.min(Math.max(Number(noteUpdates.pos), 0), 15)
-                        if (noteUpdates.prob !== undefined)
-                            note.prob = Math.min(Math.max(Number(noteUpdates.prob), 0), 1)
-                        if (noteUpdates.arpTriggerProbability !== undefined)
-                            note.arpTriggerProbability = Math.min(
-                                Math.max(Number(noteUpdates.arpTriggerProbability), 0),
-                                1,
-                            )
-                        if (noteUpdates.retriggerCount !== undefined)
-                            note.retriggerCount = Math.min(Math.max(Number(noteUpdates.retriggerCount), 1), 16)
-                        if (noteUpdates.rate !== undefined)
-                            note.rate = Math.min(Math.max(Number(noteUpdates.rate), 1), 16)
-                        if (noteUpdates.arp !== undefined) note.arp = noteUpdates.arp
-                        if (noteUpdates.euclideanFill !== undefined)
-                            note.euclideanFill = Math.min(Math.max(Number(noteUpdates.euclideanFill), 0), 16)
-                        if (noteUpdates.euclideanRotation !== undefined)
-                            note.euclideanRotation = Math.min(Math.max(Number(noteUpdates.euclideanRotation), 0), 15)
-                        if (noteUpdates.velocity !== undefined) note.velocity = Number(noteUpdates.velocity)
-                        if (noteUpdates.pan !== undefined) note.pan = Number(noteUpdates.pan)
-                        if (noteUpdates.pitch !== undefined) note.pitch = Number(noteUpdates.pitch)
-                        notesUpdated++
-                    }
-                }
-            }
-
-            const filePath = await savePatternToDisk(pattern)
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: `Track ${action} successfully`,
-                            action,
-                            trackName: track.name,
-                            notesUpdated,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'savePatternToJson') {
-            const { patternName } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-            const filePath = await savePatternToDisk(pattern)
-            return {
-                content: [{ type: 'text', text: JSON.stringify({ message: 'Saved', filePath }) }],
-            }
-        }
-
-        if (toolName === 'listAllInstrumentsNames') {
-            const instruments = InstrumentsManager.DATA?.instruments ?? []
-            const ids = instruments.map((i) => i.id).sort()
-            const instrumentsList = instruments.map((i) => ({
-                id: i.id,
-                name: i.name?.syn ? i.name.syn[0] : i.id,
-                drum: i.drum,
-                pan: i.pan,
-            }))
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            instrumentNames: ids,
-                            count: ids.length,
-                            instruments: instrumentsList,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'listPatterns') {
-            try {
-                const { patterns } = await readSongIndex()
-                const patternNames = patterns.map((p) => p.name).sort()
-                return {
-                    content: [
-                        { type: 'text', text: JSON.stringify({ patterns: patternNames, count: patternNames.length }) },
-                    ],
-                }
-            } catch (err) {
-                return { content: [{ type: 'text', text: JSON.stringify({ error: err.message }) }] }
-            }
-        }
-
-        if (toolName === 'loadPattern') {
-            const { patternName } = args
-            try {
-                const { patterns } = await readSongIndex()
-                const source = patterns.find((p) => p.name === patternName)
-                if (!source) {
-                    return {
-                        content: [
-                            { type: 'text', text: JSON.stringify({ error: `Pattern not found: ${patternName}` }) },
-                        ],
-                    }
-                }
-                // Normalize through the model so compact / default-omitted data
-                // comes back complete — read-only, app state untouched.
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(normalizePattern(source)) }],
-                }
-            } catch (err) {
-                return { content: [{ type: 'text', text: JSON.stringify({ error: err.message }) }] }
-            }
-        }
-
-        if (toolName === 'listKitSamples') {
-            const samples = await listSampleFiles(KITS_DIR)
-            return { content: [{ type: 'text', text: JSON.stringify({ count: samples.length, samples }) }] }
-        }
-
-        if (toolName === 'analyzeSamples') {
-            const { samples } = args
-            const analyzer = new Analyzer()
-            const results = []
-            for (const s of samples) {
-                try {
-                    const { absolutePath, relativePath } = resolveKitSamplePath(s)
-                    const buf = await readFile(absolutePath)
-                    results.push({ samplePath: relativePath, analysis: analyzer.analyzeWavBuffer(buf) })
-                } catch (e) {
-                    results.push({ samplePath: s, error: e.message })
-                }
-            }
-            return { content: [{ type: 'text', text: JSON.stringify({ results }) }] }
-        }
-
-        if (toolName === 'setPatternBpm') {
-            const { patternName, bpm } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            const cmd = new Commander()
-            cmd.setPatternBpm(pattern, Number(bpm))
-            const filePath = await savePatternToDisk(pattern)
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'BPM updated',
-                            patternName: pattern.name,
-                            bpm: pattern.bpm,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'setPatternTags') {
-            const { patternName, tags } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            pattern.tags = Array.isArray(tags) ? tags : []
-            const filePath = await savePatternToDisk(pattern)
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'Tags updated',
-                            patternName: pattern.name,
-                            tags: pattern.tags,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'setPatternBeatCount') {
-            const { patternName, beatCount } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            const cmd = new Commander()
-            cmd.setPatternBeatCount(pattern, Number(beatCount))
-            const filePath = await savePatternToDisk(pattern)
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'Number of beats updated',
-                            patternName: pattern.name,
-                            beatCount: pattern.beatCount,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'setPatternDescription') {
-            const { patternName, description } = args
-            const pattern = await loadPatternFromJson(patternName)
-            if (!pattern) throw new Error(`Pattern '${patternName}' not found.`)
-
-            pattern.description = String(description ?? '')
-            const filePath = await savePatternToDisk(pattern)
-            await updatePatternInIndex(pattern)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'Description updated',
-                            patternName: pattern.name,
-                            description: pattern.description,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'listArrangements') {
-            await ensureLibraryLoaded()
-            const { songs } = await readSongIndex()
-            appState.songs = structuredClone(songs)
-            const arrangements = appState.songs.map((song, index) => arrangementToJson(song, index))
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            arrangements,
-                            count: arrangements.length,
-                            selectedIdx: appState.selectedSongIdx ?? 0,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'createArrangement') {
-            const { name, description, bpm, loopMeasureCount, clips } = args
-            if (!name) throw new Error('name is required')
-
-            await ensureLibraryLoaded()
-            const { songs } = await readSongIndex()
-            appState.songs = structuredClone(songs)
-
-            const cmd = new Commander()
-            const song = cmd.addSong({ name, description, bpm, loopMeasureCount })
-            if (!song) throw new Error(`Could not create arrangement "${name}"`)
-
-            const placed = []
-            const skipped = []
-            for (const clip of Array.isArray(clips) ? clips : []) {
-                const added = cmd.addPatternAtMeasure(clip?.patternName, clip?.startMeasure ?? 0, {
-                    measureCount: clip?.measureCount,
-                })
-                if (added) placed.push(added)
-                else skipped.push({ patternName: clip?.patternName, startMeasure: clip?.startMeasure ?? 0 })
-            }
-
-            await saveSongIndex(appState.songs, libraryIdsRepaired ? appState.patterns : undefined)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'Arrangement created',
-                            arrangement: arrangementToJson(song, appState.songs.length - 1),
-                            placedClips: placed.length,
-                            skippedClips: skipped,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'addPatternToArrangement') {
-            const { patternName, startMeasure = 0, measureCount, arrangement } = args
-            if (!patternName) throw new Error('patternName is required')
-
-            const index = await selectArrangement(arrangement)
-            if (index < 0 || !appState.songs?.[index]) {
-                throw new Error(`Arrangement "${arrangement ?? index}" not found`)
-            }
-
-            const cmd = new Commander()
-            const clip = cmd.addPatternAtMeasure(patternName, startMeasure, { measureCount, songIdx: index })
-            if (!clip) throw new Error(`Could not place "${patternName}" — is that pattern name known?`)
-
-            await saveSongIndex(appState.songs, libraryIdsRepaired ? appState.patterns : undefined)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: 'Pattern placed in the arrangement',
-                            arrangement: arrangementToJson(appState.songs[index], index),
-                            clip,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'removePatternFromArrangement') {
-            const { startMeasure, patternName, arrangement } = args
-            if (startMeasure === undefined && !patternName) {
-                throw new Error('Provide "startMeasure", "patternName", or both')
-            }
-
-            const index = await selectArrangement(arrangement)
-            if (index < 0 || !appState.songs?.[index]) {
-                throw new Error(`Arrangement "${arrangement ?? index}" not found`)
-            }
-
-            const cmd = new Commander()
-            let removed = []
-            if (startMeasure !== undefined) {
-                removed = removed.concat(cmd.removePatternAtMeasure(startMeasure, { songIdx: index }))
-            }
-            if (patternName) {
-                removed = removed.concat(cmd.removePatternClips(patternName, { songIdx: index }))
-            }
-            if (removed.length === 0) throw new Error('No matching clip to remove')
-
-            await saveSongIndex(appState.songs)
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: `${removed.length} clip(s) removed`,
-                            arrangement: arrangementToJson(appState.songs[index], index),
-                            removed,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'selectPattern') {
-            const { patternName, index } = args
-            await ensureLibraryLoaded()
-            const count = appState.patterns.length
-
-            let target
-            if (patternName !== undefined && patternName !== null && patternName !== '') {
-                target = appState.patterns.findIndex(
-                    (pattern) => pattern?.name?.toUpperCase() === String(patternName).trim().toUpperCase(),
-                )
-                if (target < 0) throw new Error(`Pattern not found: ${patternName}`)
-            } else if (index !== undefined && index !== null) {
-                target = Number(index)
-                if (!Number.isInteger(target) || target < 0 || target >= count) {
-                    throw new Error(`Invalid pattern index: ${index}`)
-                }
-            } else {
-                target = appState.selectedPatternIdx
-            }
-
-            // Direct write, not Commander.setSelectedPatternIdx: that command drives
-            // seq/flatNotes/auto-assign, which do not exist behind this read-only
-            // library shadow — it would fail and roll the switch back.
-            appState.selectedPatternIdx = target
-            const pattern = appState.selectedPattern
-            if (!pattern) throw new Error('No pattern selected')
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            index: target,
-                            name: pattern.name,
-                            bpm: pattern.bpm,
-                            beatCount: pattern.beatCount,
-                            tracks: getTracksArray(pattern).length,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        if (toolName === 'setColorScheme') {
-            const { scheme } = args
-            if (scheme === undefined || scheme === null) throw new Error('scheme is required')
-
-            const value = normalizeColorScheme(scheme)
-            const filePath = resolve(dataDir(), 'settings.json')
-
-            let raw = null
-            try {
-                raw = await readFile(filePath, 'utf8')
-            } catch (e) {
-                if (e?.code !== 'ENOENT') throw new Error(`Cannot read ${filePath}: ${e.message}`, { cause: e })
-            }
-            let settings = {}
-            if (raw !== null) {
-                try {
-                    settings = JSON.parse(raw)
-                } catch (e) {
-                    throw new Error(`Invalid JSON in ${filePath}: ${e.message}`, { cause: e })
-                }
-                if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {}
-            }
-
-            const previous = normalizeColorScheme(settings.colorScheme)
-            settings.colorScheme = value
-            await writeFile(filePath, `${JSON.stringify(settings, null, 4)}\n`, 'utf8')
-
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify({
-                            message: `Color scheme set to ${value} (applied at the next app boot)`,
-                            scheme: value,
-                            previous,
-                            filePath,
-                        }),
-                    },
-                ],
-            }
-        }
-
-        throw new Error(`Unknown tool: ${toolName}`)
+        if (!Object.hasOwn(TOOL_HANDLERS, toolName)) throw new Error(`Unknown tool: ${toolName}`)
+        const result = await TOOL_HANDLERS[toolName](args)
+        return { content: [{ type: 'text', text: JSON.stringify(result) }] }
     } catch (error) {
         if (onError) onError(error)
 

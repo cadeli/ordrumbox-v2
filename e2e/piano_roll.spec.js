@@ -78,9 +78,7 @@ test.describe('Piano roll note editing', () => {
         expect(louder.velocity).toBeLessThanOrEqual(1)
 
         await dragNote(page, note, 0, 40)
-        await expect
-            .poll(() => noteState(page, step).then((n) => n?.velocity))
-            .toBeLessThan(louder.velocity)
+        await expect.poll(() => noteState(page, step).then((n) => n?.velocity)).toBeLessThan(louder.velocity)
     })
 
     test('dragging a note sideways transposes it and shows the gauge', async ({ page }) => {

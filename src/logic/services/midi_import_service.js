@@ -1,10 +1,33 @@
 import { appState } from '../../state/app_state.js'
 import { soundRegistry } from '../../state/sound_registry.js'
-import { TICK, MIDI_MAX_BEATS, MIDI_MAX_PATTERNS, NOT_FOUND } from '../../core/constants.js'
+import { MIDI_MAX_BEATS, MIDI_MAX_PATTERNS, NOT_FOUND } from '../../core/constants.js'
 import { parseMidi, findAllNotes, extractProgramChanges, midiVelocityToNormalized } from '../midi/midi_parser.js'
-import { C3_MIDI_NOTE } from '../midi/midi_exporter.js'
-import { instrumentsManager, GM_DRUM_NAMES, GM_PROGRAM_NAMES } from './instruments_manager/index.js'
+import { C3_MIDI_NOTE, DRUM_CHANNEL } from '../midi/midi_mapping.js'
+import { SONG_MIN_BPM, SONG_MAX_BPM } from '../../model/song_schema.js'
+import { clamp } from '../../core/numbers.js'
+import { stepToBeat } from '../../core/notes.js'
+import { instrumentsManager, GM_DRUM_NAMES } from './instruments_manager/index.js'
 import { logger } from '../../core/logger.js'
+
+/** Instrument of a drum key, or of a program, that no instrument claims. */
+const FALLBACK_DRUM = 'PERC'
+const FALLBACK_MELODIC = 'MELO'
+
+const DEFAULT_PPQN = 96
+
+/** Steps per beat a track can be imported with, the usual grid first. */
+const DEFAULT_GRID = 4
+const FINE_GRID = 8
+
+/**
+ * A note of the file, with the pitch it gets on its track.
+ * @typedef {{ absTick: number, velocity: number, pitch: number }} ImportedNote
+ */
+
+/**
+ * Notes of one track on its grid, over the whole file.
+ * @typedef {{ trackName: string, stepsPerBeat: number, notes: { step: number, pitch: number, velocity: number }[] }} ImportedTrack
+ */
 
 export default class MidiImportService {
     #registry
@@ -23,345 +46,161 @@ export default class MidiImportService {
      */
     async importFile(file) {
         logger.debug('MidiImport', `parsing "${file.name}" (${file.size} bytes)`)
-        const arrayBuffer = await file.arrayBuffer()
-        const midiData = parseMidi(new Uint8Array(arrayBuffer))
-
-        logger.debug(
-            'MidiImport',
-            `format: ${midiData.header.format}, tracks: ${midiData.tracks.length}, division: ${midiData.header.division}, tempo: ${/** @type {{tempo?: number}} */ (midiData.header).tempo ?? 'none'}`,
-        )
+        const midiData = parseMidi(new Uint8Array(await file.arrayBuffer()))
+        const { tempo, division } = midiData.header
 
         const notes = findAllNotes(midiData)
         if (notes.length === 0) {
-            logger.warn('MidiImport', 'no Note On events found — file may be type-0 with only track 0, or empty')
+            logger.warn('MidiImport', 'no Note On events found')
             return { trackCount: 0, patternCount: 0, warning: 'No MIDI notes found in file' }
         }
-        logger.debug('MidiImport', `found ${notes.length} note-on events`)
 
-        const channelPrograms = extractProgramChanges(midiData)
-        logger.debug(
-            'MidiImport',
-            `program changes: ${[...channelPrograms.entries()].map(([ch, pr]) => `ch${ch}=pr${pr}`).join(', ') || 'none'}`,
+        const ppqn = division || DEFAULT_PPQN
+        const tracks = [...groupByInstrument(notes, extractProgramChanges(midiData))].map(([trackName, trackNotes]) =>
+            quantizeTrack(trackName, trackNotes, ppqn),
         )
-
-        const im = instrumentsManager
-
-        const channelNotes = new Map()
-        const channelTrackNames = new Map()
-        for (const note of notes) {
-            if (!channelNotes.has(note.channel)) channelNotes.set(note.channel, [])
-            channelNotes.get(note.channel).push(note)
-            if (!channelTrackNames.has(note.channel)) {
-                channelTrackNames.set(note.channel, midiData.trackNames[note.trackIdx] ?? '')
-            }
-        }
-        logger.debug(
-            'MidiImport',
-            `channels with notes: ${[...channelNotes.keys()].join(', ')} (${[...channelNotes.values()].map((n) => n.length).join('+')} notes)`,
-        )
-
-        const { trackDefs } = this.#resolveTrackDefs(channelNotes, channelTrackNames, channelPrograms, im)
-
-        this.#logImportSummary(trackDefs)
-
-        if (trackDefs.length === 0) {
-            logger.warn('MidiImport', 'no matching instruments — dumping channel/note summary:')
-            for (const [channel, chNotes] of channelNotes) {
-                const midiNotes = [...new Set(chNotes.map((n) => n.note))].sort((a, b) => a - b)
-                logger.warn(
-                    'MidiImport',
-                    `  ch${channel}: notes [${midiNotes.join(', ')}], program=${channelPrograms.get(channel) ?? 'none'}, count=${chNotes.length}`,
-                )
-            }
-            return { trackCount: 0, patternCount: 0, warning: 'No matching instruments found in MIDI file' }
+        for (const { trackName, stepsPerBeat, notes: trackNotes } of tracks) {
+            logger.info('MidiImport', `${trackName}: ${trackNotes.length} notes, ${stepsPerBeat} steps per beat`)
         }
 
         const baseName = file.name.replace(/\.midi?$/i, '')
-        // The parser does not read the 0x51 meta event, so tempo is always
-        // absent and the import falls back to 120 bpm. The cast keeps that
-        // behaviour while flagging the field as possibly missing.
-        const tempo = /** @type {{tempo?: number}} */ (midiData.header).tempo
-        const bpm = tempo ? Math.round(60000000 / tempo) : 120
-        const PPQN = midiData.header.division ?? 96
-        const patternCount = this.#createPatternsFromTrackDefs(trackDefs, baseName, bpm, PPQN)
+        const bpm = tempo ? clamp(Math.round(60_000_000 / tempo), SONG_MIN_BPM, SONG_MAX_BPM) : 120
+        const patternCount = this.#createPatterns(tracks, baseName, bpm)
 
-        const newIdx = appState.patterns.length - 1
-        await this.#registry.cmd.setSelectedPatternIdx(newIdx)
-
+        await this.#registry.cmd.setSelectedPatternIdx(appState.patterns.length - 1)
         this.#registry.audioEngine?.invalidateCache()
+
         const message =
-            patternCount > 1
-                ? `MIDI imported: ${trackDefs.length} track(s) into ${patternCount} patterns`
-                : `MIDI imported: ${trackDefs.length} track(s)`
+            `MIDI imported: ${tracks.length} track(s)` + (patternCount > 1 ? ` into ${patternCount} patterns` : '')
+        const droppedCount = tracks
+            .flatMap(({ stepsPerBeat, notes: trackNotes }) => trackNotes.map(({ step }) => step / stepsPerBeat))
+            .filter((beat) => beat >= MIDI_MAX_PATTERNS * MIDI_MAX_BEATS).length
 
-        return { trackCount: trackDefs.length, patternCount, message }
+        return {
+            trackCount: tracks.length,
+            patternCount,
+            message,
+            ...(droppedCount > 0 && {
+                warning: `${message}. The file is too long: ${droppedCount} note(s) after beat ${MIDI_MAX_PATTERNS * MIDI_MAX_BEATS} left out`,
+            }),
+        }
     }
 
-    #resolveTrackDefs(channelNotes, channelTrackNames, channelPrograms, im) {
-        const resolveRootMidi = (trackName) => {
-            const upper = trackName?.trim().toUpperCase() ?? ''
-            for (const sound of Object.values(soundRegistry.sounds ?? {})) {
-                if (sound.rootMidi != null && upper.includes(sound.key?.toUpperCase() ?? '')) {
-                    return sound.rootMidi
-                }
-            }
-            return C3_MIDI_NOTE
-        }
-
-        const makeDef = (trackName, groupNotes, opts) => ({
-            trackName,
-            groupNotes,
-            midiTrackName: opts.midiTrackName,
-            program: opts.program,
-            channel: opts.channel,
-            ...opts,
-        })
-
-        const trackDefs = []
-        const skippedChannels = []
-
-        for (const [channel, chNotes] of channelNotes) {
-            const program = channelPrograms.get(channel) ?? 0
-            const midiTrackName = channelTrackNames.get(channel) ?? ''
-            const isDrumChannel = channel === 9
-
-            logger.warn(
-                'MidiImport',
-                `── Channel ${channel}, program=${program}, name="${midiTrackName}", notes=${chNotes.length} ──`,
-            )
-
-            if (!isDrumChannel) {
-                const melodicInst = im.findInstrumentFromMidiProgram(program)
-                if (melodicInst.id !== NOT_FOUND && !melodicInst.drum) {
-                    const trackName = melodicInst.id
-                    if (!trackDefs.some((d) => d.trackName === trackName)) {
-                        trackDefs.push(
-                            makeDef(trackName, chNotes, {
-                                baseNote: resolveRootMidi(trackName),
-                                midiTrackName,
-                                program,
-                                channel,
-                                isDrum: false,
-                            }),
-                        )
-                        logger.warn(
-                            'MidiImport',
-                            `  → ${trackName} (tier1: findInstrumentFromMidiProgram ch=${channel} prog=${program})`,
-                        )
-                    }
-                    continue
-                }
-            }
-
-            const drumResult = this.#resolveDrumTrack(chNotes, channel, program, midiTrackName, im)
-            if (drumResult) {
-                for (const def of drumResult) trackDefs.push(def)
-                continue
-            }
-
-            if (midiTrackName) {
-                // findByName answers with a NOT_FOUND instrument, never null:
-                // testing the object would push a track literally named NOT_FOUND.
-                const nameInst = im.findByName(midiTrackName)
-                // `!nameInst.drum` as in tier-1: a melodic instrument found by
-                // NAME on a non-drum channel belongs to the melodic tier, not here.
-                if (nameInst.id !== NOT_FOUND && !nameInst.drum) {
-                    const trackName = nameInst.id
-                    if (!trackDefs.some((d) => d.trackName === trackName)) {
-                        trackDefs.push(
-                            makeDef(trackName, chNotes, {
-                                baseNote: resolveRootMidi(trackName),
-                                midiTrackName,
-                                program,
-                                channel,
-                                isDrum: false,
-                            }),
-                        )
-                        logger.warn('MidiImport', `  → ${trackName} (tier3: findByName "${midiTrackName}")`)
-                    }
-                    continue
-                }
-            }
-
-            skippedChannels.push(channel)
-            logger.warn('MidiImport', `  → SKIPPED (no instrument found for ch=${channel} prog=${program})`)
-        }
-
-        for (const channel of skippedChannels) {
-            const allInstIds = [...im.instrumentById.keys()].sort()
-            const usedIds = new Set(trackDefs.map((d) => d.trackName))
-            let fallbackIdx = 0
-            while (fallbackIdx < allInstIds.length && usedIds.has(allInstIds[fallbackIdx])) fallbackIdx++
-            if (fallbackIdx >= allInstIds.length) continue
-
-            const instId = allInstIds[fallbackIdx]
-            const chNotes = channelNotes.get(channel)
-            const program = channelPrograms.get(channel) ?? 0
-            trackDefs.push(
-                makeDef(instId, chNotes, {
-                    baseNote: resolveRootMidi(instId),
-                    midiTrackName: channelTrackNames.get(channel) ?? '',
-                    program,
-                    channel,
-                    isDrum: false,
-                }),
-            )
-            usedIds.add(instId)
-        }
-
-        return { trackDefs, skippedChannels }
-    }
-
-    #resolveDrumTrack(chNotes, channel, program, midiTrackName, im) {
-        const noteGroups = new Map()
-        for (const note of chNotes) {
-            if (!noteGroups.has(note.note)) noteGroups.set(note.note, [])
-            noteGroups.get(note.note).push(note)
-        }
-
-        const results = []
-        let drumFound = false
-        for (const [noteKey, grpNotes] of noteGroups) {
-            let drumInst = im.findInstrumentFromMidi(channel, noteKey)
-            let matchMethod = drumInst.id !== NOT_FOUND ? 'findInstrumentFromMidi' : null
-            if (drumInst.id === NOT_FOUND) {
-                const gmName = GM_DRUM_NAMES[noteKey]
-                if (gmName) {
-                    drumInst = im.findInstrumentFromFileName(gmName)
-                    if (drumInst.id !== NOT_FOUND)
-                        matchMethod = `GM_DRUM_NAMES[${noteKey}]="${gmName}" → findInstrumentFromFileName`
-                }
-                if (drumInst.id === NOT_FOUND) {
-                    logger.warn('MidiImport', `  note ${noteKey}: no instrument found`)
-                    continue
-                }
-            }
-
-            const trackName = drumInst.id
-            if (!results.some((d) => d.trackName === trackName)) {
-                results.push({
-                    trackName,
-                    groupNotes: grpNotes,
-                    baseNote: noteKey,
-                    midiTrackName,
-                    program,
-                    channel,
-                    isDrum: true,
-                    key: noteKey,
-                })
-                drumFound = true
-                logger.warn('MidiImport', `  → ${trackName} (tier2: ${matchMethod}, note=${noteKey})`)
-            }
-        }
-
-        return drumFound ? results : null
-    }
-
-    #logImportSummary(trackDefs) {
-        const drumkitList = soundRegistry.drumkitList
-        const selectedDrumkitName = drumkitList?.[appState.selectedDrumkitIdx]?.name ?? ''
-
-        const resolveSampleUrl = (trackName) => {
-            for (const sound of Object.values(soundRegistry.sounds)) {
-                if (
-                    sound.kitName === selectedDrumkitName &&
-                    trackName.toUpperCase().includes(sound.key.toUpperCase())
-                ) {
-                    return sound.url
-                }
-            }
-            for (const sound of Object.values(soundRegistry.sounds)) {
-                if (trackName.toUpperCase().includes(sound.key.toUpperCase())) {
-                    return sound.url
-                }
-            }
-            logger.warn('MidiImport', `No sample found for track "${trackName}" in drumkit "${selectedDrumkitName}"`)
-            return null
-        }
-
-        logger.warn('MidiImport', `═══ IMPORT SUMMARY: ${trackDefs.length} track(s) ═══`)
-        for (const def of trackDefs) {
-            const sampleUrl = resolveSampleUrl(def.trackName) ?? '?'
-            if (def.isDrum) {
-                const gmName = GM_DRUM_NAMES[def.key] ?? ''
-                logger.warn(
-                    'MidiImport',
-                    `  original: "ch: ${def.channel}, key: ${def.key}${gmName ? ', ' + gmName : ''}" → ${def.trackName} (${def.groupNotes.length} notes) [${sampleUrl}]`,
-                )
-            } else {
-                const gmProgName = GM_PROGRAM_NAMES[def.program] ?? ''
-                logger.warn(
-                    'MidiImport',
-                    `  original: "ch: ${def.channel}, program: ${def.program}${gmProgName ? ', ' + gmProgName : ''}" → ${def.trackName} (${def.groupNotes.length} notes) [${sampleUrl}]`,
-                )
-            }
-        }
-        logger.warn('MidiImport', `═══════════════════════════════════════════`)
-    }
-
-    #createPatternsFromTrackDefs(trackDefs, baseName, bpm, PPQN) {
+    /**
+     * @param {ImportedTrack[]} tracks
+     * @param {string} baseName
+     * @param {number} bpm
+     * @returns {number} how many patterns were created
+     */
+    #createPatterns(tracks, baseName, bpm) {
         const cmd = this.#registry.cmd
-        const TICK_RATIO = PPQN / TICK
-
-        let maxTick = 0
-        for (const def of trackDefs) {
-            for (const note of def.groupNotes) {
-                if (note.absTick > maxTick) maxTick = note.absTick
-            }
-        }
-        const totalEngineTicks = Math.round(maxTick / TICK_RATIO)
-        const totalBeats = Math.max(1, Math.ceil(totalEngineTicks / TICK))
-
-        const patternCount = Math.min(MIDI_MAX_PATTERNS, Math.ceil(totalBeats / MIDI_MAX_BEATS))
-        const beatsPerPattern = MIDI_MAX_BEATS
-
-        logger.debug(
-            'MidiImport',
-            `maxTick=${maxTick}, PPQN=${PPQN}, TICK_RATIO=${TICK_RATIO.toFixed(3)}, totalBeats=${totalBeats}, patterns=${patternCount}, beatsPerPattern=${beatsPerPattern}`,
-        )
+        const lastBeat = tracks
+            .flatMap(({ stepsPerBeat, notes }) => notes.map(({ step }) => Math.floor(step / stepsPerBeat)))
+            .reduce((max, beat) => Math.max(max, beat), 0)
+        const patternCount = Math.min(MIDI_MAX_PATTERNS, Math.floor(lastBeat / MIDI_MAX_BEATS) + 1)
 
         // The whole import is ONE undoable history entry (not one per note).
         cmd.recordTransaction('Import MIDI file', () => {
             for (let p = 0; p < patternCount; p++) {
-                const patStartBeat = p * beatsPerPattern
-                const patEndBeat = patStartBeat + beatsPerPattern
-
                 const suffix = patternCount > 1 ? ` ${p + 1}/${patternCount}` : ''
                 const pattern = cmd.addPattern(`${baseName}${suffix}`)
-                pattern.beatCount = beatsPerPattern
+                pattern.beatCount = MIDI_MAX_BEATS
                 pattern.bpm = bpm
 
-                const patStartTick = patStartBeat * TICK
-                const patEndTick = patEndBeat * TICK
+                for (const { trackName, stepsPerBeat, notes } of tracks) {
+                    const track = cmd.addTrack(pattern, trackName, stepsPerBeat)
+                    const firstStep = p * MIDI_MAX_BEATS * stepsPerBeat
+                    const endStep = firstStep + MIDI_MAX_BEATS * stepsPerBeat
 
-                for (const def of trackDefs) {
-                    const track = cmd.addTrack(pattern, def.trackName)
-                    const ticksPerStep = TICK / (track.stepsPerBeat ?? 4)
-
-                    let noteCount = 0
-                    for (const note of def.groupNotes) {
-                        const engineTicks = Math.round(note.absTick / TICK_RATIO)
-                        if (engineTicks < patStartTick || engineTicks >= patEndTick) continue
-
-                        const beat = Math.floor(engineTicks / TICK) - patStartBeat
-                        const beatStep = Math.round((engineTicks % TICK) / ticksPerStep)
-                        const pitch = note.note - def.baseNote
-
-                        cmd.addNote(track, beat, beatStep, pitch)
-                        const addedNote = track.notes.at(-1)
-                        if (addedNote) {
-                            addedNote.velocity = midiVelocityToNormalized(note.velocity)
-                        }
-                        noteCount++
+                    for (const { step, pitch, velocity } of notes) {
+                        if (step < firstStep || step >= endStep) continue
+                        const { beat, beatStep } = stepToBeat(step - firstStep, stepsPerBeat)
+                        cmd.addNote(track, beat, beatStep, pitch).velocity = midiVelocityToNormalized(velocity)
                     }
-                    logger.debug(
-                        'MidiImport',
-                        `pattern "${pattern.name}" track "${def.trackName}": ${noteCount} notes placed`,
-                    )
                 }
             }
         })
 
         return patternCount
     }
+}
+
+/**
+ * Gather the notes by the instrument that plays them, whatever their channel or
+ * drum key: a pattern has one track per instrument.
+ *
+ * @param {ReturnType<typeof findAllNotes>} notes
+ * @param {Map<number, number>} channelPrograms
+ * @returns {Map<string, ImportedNote[]>} by track name
+ */
+function groupByInstrument(notes, channelPrograms) {
+    /** @type {Map<string, ImportedNote[]>} */
+    const tracks = new Map()
+    /** @type {Map<string, { trackName: string, rootMidi: number }>} */
+    const voices = new Map()
+
+    for (const { channel, note, absTick, velocity } of notes) {
+        const isDrum = channel === DRUM_CHANNEL
+        const source = isDrum ? `key ${note}` : `channel ${channel}`
+        if (!voices.has(source)) {
+            const trackName = isDrum ? drumInstrumentId(note) : melodicInstrumentId(channelPrograms.get(channel) ?? 0)
+            voices.set(source, { trackName, rootMidi: isDrum ? note : resolveRootMidi(trackName) })
+        }
+        const { trackName, rootMidi } = voices.get(source)
+        if (!tracks.has(trackName)) tracks.set(trackName, [])
+        tracks.get(trackName).push({ absTick, velocity, pitch: note - rootMidi })
+    }
+    return tracks
+}
+
+/** @param {number} noteKey */
+function drumInstrumentId(noteKey) {
+    const { id } = instrumentsManager.findInstrumentFromMidi(DRUM_CHANNEL, noteKey)
+    if (id !== NOT_FOUND) return id
+    const gmName = GM_DRUM_NAMES[noteKey]
+    const byName = gmName ? instrumentsManager.findInstrumentFromFileName(gmName).id : NOT_FOUND
+    return byName !== NOT_FOUND ? byName : FALLBACK_DRUM
+}
+
+/** @param {number} program */
+function melodicInstrumentId(program) {
+    const { id } = instrumentsManager.findInstrumentFromMidiProgram(program)
+    return id !== NOT_FOUND ? id : FALLBACK_MELODIC
+}
+
+/** MIDI note of pitch 0: the root of the sample when it has one, else C3. */
+function resolveRootMidi(trackName) {
+    const upper = trackName.toUpperCase()
+    const sound = Object.values(soundRegistry.sounds ?? {}).find(
+        ({ rootMidi, key }) => rootMidi != null && upper.includes(key?.toUpperCase() ?? ''),
+    )
+    return sound?.rootMidi ?? C3_MIDI_NOTE
+}
+
+/**
+ * Put notes on the usual grid, or on the finer one when it tells apart notes
+ * the usual one would merge (32nd notes, rolls).
+ *
+ * @param {string} trackName
+ * @param {ImportedNote[]} trackNotes
+ * @param {number} ppqn
+ * @returns {ImportedTrack}
+ */
+function quantizeTrack(trackName, trackNotes, ppqn) {
+    const usual = placeOnGrid(trackNotes, ppqn, DEFAULT_GRID)
+    const fine = placeOnGrid(trackNotes, ppqn, FINE_GRID)
+    return fine.length > usual.length
+        ? { trackName, stepsPerBeat: FINE_GRID, notes: fine }
+        : { trackName, stepsPerBeat: DEFAULT_GRID, notes: usual }
+}
+
+/** One note per step and pitch, the loudest: the same sound twice at once is only louder. */
+function placeOnGrid(trackNotes, ppqn, stepsPerBeat) {
+    const cells = new Map()
+    for (const { absTick, pitch, velocity } of trackNotes) {
+        const step = Math.round((absTick * stepsPerBeat) / ppqn)
+        const cell = `${step}:${pitch}`
+        if (velocity > (cells.get(cell)?.velocity ?? 0)) cells.set(cell, { step, pitch, velocity })
+    }
+    return [...cells.values()].sort((a, b) => a.step - b.step || a.pitch - b.pitch)
 }

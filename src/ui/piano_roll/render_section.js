@@ -7,45 +7,57 @@ import { noteOpacity, noteTriggerKind } from '../components/note_paint.js'
 import { createStepResolver } from '../../patterns/step_resolver.js'
 import { getNoteSubPositions } from '../../patterns/note_positions.js'
 import { formatNoteTooltip } from '../components/ui_utils.js'
-import {
-    BLACK_KEY_INDICES,
-    GRID_HEIGHT,
-    MIDI_MIN,
-    MIDDLE_C,
-    NOTE_HEIGHT,
-    TOTAL_KEYS,
-    midiName,
-} from './piano_roll_constants.js'
+import { BLACK_KEY_INDICES, GRID_HEIGHT, MIDI_MIN, NOTE_HEIGHT, TOTAL_KEYS, midiName } from './piano_roll_constants.js'
+import { rowOfPitch } from './roll_selection.js'
 
 export default class RenderSection {
     #editor
+    // What the next sync() has to redraw besides the notes
+    #isKeysStale = true
+    #isGridStale = true
+    #isCenterPending = true
 
-    /** @param {import('../piano_roll_panel.js').default} editor */
     /** @param {import('../piano_roll_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
+    }
+
+    /** The columns changed (page, width, subdivision): redraw the grid at the next sync(). */
+    invalidateGrid() {
+        this.#isGridStale = true
+    }
+
+    /** The pattern or the track changed: redraw keys and grid at the next sync(). */
+    invalidateAll() {
+        this.#isKeysStale = true
+        this.#isGridStale = true
+    }
+
+    /** Scroll to the centre row of the track at the next sync(). */
+    requestCenter() {
+        this.#isCenterPending = true
     }
 
     sync() {
         if (!this.#editor.container) return
         this.#editor.viewport.clampPage()
         this.#editor.viewport.measureCellWidth()
-        if (this.#editor.keysDirty) {
+        if (this.#isKeysStale) {
             this.#renderKeys()
-            this.#editor.keysDirty = false
+            this.#isKeysStale = false
         }
-        if (this.#editor.gridDirty) {
+        if (this.#isGridStale) {
             this.#renderGrid()
-            this.#editor.gridDirty = false
+            this.#isGridStale = false
         }
         this.#renderLoopPoint()
         this.#renderNotes()
         this.#updateTrackName()
         this.#editor.viewport.updatePageInfo()
         this.#editor.playback.reattach()
-        if (this.#editor.pendingCenterScroll) {
+        if (this.#isCenterPending) {
             this.#editor.viewport.scrollToTrackCenter()
-            this.#editor.pendingCenterScroll = false
+            this.#isCenterPending = false
         }
     }
 
@@ -81,7 +93,7 @@ export default class RenderSection {
         const gridEl = /** @type {HTMLElement|null} */ (this.#editor.container.querySelector('#pp-piano-grid'))
         if (!gridEl || !this.#editor.track) return
         const { stepsPerBeat, pageStartStep, visibleSteps } = this.#editor.pageInfo()
-        const gridWidth = visibleSteps * this.#editor.cellWidth
+        const gridWidth = visibleSteps * this.#editor.viewport.cellWidth
         gridEl.style.height = `${GRID_HEIGHT}px`
         gridEl.style.width = `${gridWidth}px`
 
@@ -90,7 +102,7 @@ export default class RenderSection {
             const stepInBeat = (pageStartStep + s) % stepsPerBeat
             const cls =
                 stepInBeat === 0 ? 'beat' : stepsPerBeat >= 4 && stepInBeat === stepsPerBeat / 2 ? 'half' : 'step'
-            html += `<div class="pp-pr-col ${cls}" style="left:${s * this.#editor.cellWidth}px;width:${this.#editor.cellWidth}px"></div>`
+            html += `<div class="pp-pr-col ${cls}" style="left:${s * this.#editor.viewport.cellWidth}px;width:${this.#editor.viewport.cellWidth}px"></div>`
         }
         for (let i = 0; i < TOTAL_KEYS; i++) {
             const isC = (((MIDI_MIN + i) % 12) + 12) % 12 === 0
@@ -113,7 +125,7 @@ export default class RenderSection {
         if (loopAtStep > pageStartStep && loopAtStep <= pageStartStep + visibleSteps) {
             const lpEl = document.createElement('div')
             lpEl.className = 'pp-pr-loop-point'
-            lpEl.style.left = `${(loopAtStep - pageStartStep) * this.#editor.cellWidth}px`
+            lpEl.style.left = `${(loopAtStep - pageStartStep) * this.#editor.viewport.cellWidth}px`
             lpEl.style.height = `${GRID_HEIGHT}px`
             gridEl.appendChild(lpEl)
         }
@@ -134,15 +146,15 @@ export default class RenderSection {
         notes.forEach((note, noteIdx) => {
             const step = getNoteAbsoluteStep(note, stepsPerBeat)
             if (step < pageStartStep || step >= pageEndStep) return
-            const row = MIDDLE_C + trackPitchOffset + (note.pitch ?? 0) - MIDI_MIN
+            const row = rowOfPitch(track, note.pitch)
             if (row < 0 || row >= TOTAL_KEYS) return
 
             const pageStep = step - pageStartStep
 
             const el = document.createElement('div')
-            el.className = `pp-pr-note${this.#editor.selectedNote === note ? ' selected' : ''}`
-            el.style.left = `${pageStep * this.#editor.cellWidth + 1}px`
-            el.style.width = `${this.#editor.cellWidth - 2}px`
+            el.className = `pp-pr-note${this.#editor.selection.note === note ? ' selected' : ''}`
+            el.style.left = `${pageStep * this.#editor.viewport.cellWidth + 1}px`
+            el.style.width = `${this.#editor.viewport.cellWidth - 2}px`
             el.style.bottom = `${row * NOTE_HEIGHT + 1}px`
             el.style.height = `${NOTE_HEIGHT - 2}px`
             el.style.opacity = noteOpacity(note.velocity).toFixed(2)
@@ -165,9 +177,9 @@ export default class RenderSection {
                 if (ghRow < 0 || ghRow >= TOTAL_KEYS) return
                 const gh = document.createElement('div')
                 gh.className = `pp-pr-ghost pp-pr-ghost-${type}`
-                gh.style.left = `${ghStep * this.#editor.cellWidth}px`
+                gh.style.left = `${ghStep * this.#editor.viewport.cellWidth}px`
                 gh.style.bottom = `${ghRow * NOTE_HEIGHT}px`
-                gh.style.width = `${this.#editor.cellWidth}px`
+                gh.style.width = `${this.#editor.viewport.cellWidth}px`
                 gh.style.height = `${NOTE_HEIGHT}px`
                 gh.dataset.step = String(pos)
                 fragment.appendChild(gh)
@@ -175,17 +187,17 @@ export default class RenderSection {
         })
 
         if (
-            this.#editor.cursorStep >= pageStartStep &&
-            this.#editor.cursorStep < pageEndStep &&
-            this.#editor.cursorRow >= 0 &&
-            this.#editor.cursorRow < TOTAL_KEYS &&
-            !this.#editor.selectedNote
+            this.#editor.selection.step >= pageStartStep &&
+            this.#editor.selection.step < pageEndStep &&
+            this.#editor.selection.row >= 0 &&
+            this.#editor.selection.row < TOTAL_KEYS &&
+            !this.#editor.selection.note
         ) {
             const cursor = document.createElement('div')
             cursor.className = 'pp-pr-cursor'
-            cursor.style.left = `${(this.#editor.cursorStep - pageStartStep) * this.#editor.cellWidth}px`
-            cursor.style.bottom = `${this.#editor.cursorRow * NOTE_HEIGHT}px`
-            cursor.style.width = `${this.#editor.cellWidth}px`
+            cursor.style.left = `${(this.#editor.selection.step - pageStartStep) * this.#editor.viewport.cellWidth}px`
+            cursor.style.bottom = `${this.#editor.selection.row * NOTE_HEIGHT}px`
+            cursor.style.width = `${this.#editor.viewport.cellWidth}px`
             cursor.style.height = `${NOTE_HEIGHT}px`
             fragment.appendChild(cursor)
         }

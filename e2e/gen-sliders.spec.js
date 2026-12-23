@@ -85,26 +85,26 @@ const isolateGates = (page, trackIdx, keep) =>
             const pattern = appState.patterns[appState.selectedPatternIdx]
             const tracks = Array.isArray(pattern.tracks) ? pattern.tracks : Object.values(pattern.tracks ?? {})
             const gates = [
-                'prob_pitch',
-                'prob_velocity',
-                'prob_silence',
-                'prob_fill',
-                'prob_ghost',
-                'prob_retrig',
-                'prob_euclid',
-                'prob_note',
-                'prob_arp',
+                'autoPitchChance',
+                'autoVelocityChance',
+                'autoSilenceChance',
+                'autoFillChance',
+                'autoGhostChance',
+                'autoRetriggerChance',
+                'autoEuclideanChance',
+                'autoNoteProbabilityChance',
+                'autoArpChance',
             ]
             const updates = {}
             for (const gate of gates) updates[gate] = gate === keep ? 100 : 0
             serviceRegistry.cmd.updateTrack(tracks[trackIdx], updates, { desc: 'gen-sliders isolate' })
 
-            // auto_variation* are deliberately absent from TRACK_VALUE_RANGES,
+            // autoHitVariation* are deliberately absent from TRACK_VALUE_RANGES,
             // so cmd.updateTrack would drop them. Pinning them at 100 takes the
             // budget out of whatever the generator happened to pick, so the
             // assertions below do not depend on that draw.
-            tracks[trackIdx].auto_variation = 100
-            tracks[trackIdx].auto_variation2 = 100
+            tracks[trackIdx].autoHitVariation = 100
+            tracks[trackIdx].autoNoteVariation = 100
         },
         { trackIdx, keep },
     )
@@ -267,93 +267,93 @@ test.describe('Generation sliders — individual effect', () => {
     test.describe('groove panel — auto on', () => {
         const groove = (page) => page.locator('#te-panel [data-gen-panel="groove"]')
 
-        test('prob_pitch never moves a pitch at 0, always moves one at 100', async ({ page }) => {
+        test('autoPitchChance never moves a pitch at 0, always moves one at 100', async ({ page }) => {
             const pitches = new Set((await sourceNotes(page, trackIdx)).map((n) => n.pitch ?? 0))
-            await isolateGates(page, trackIdx, 'prob_pitch')
+            await isolateGates(page, trackIdx, 'autoPitchChance')
 
-            await fillInput(groove(page).locator('input[data-key="prob_pitch"]'), 0)
+            await fillInput(groove(page).locator('input[data-key="autoPitchChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(base.length).toBeGreaterThan(0)
             expect(none(base, (n) => !pitches.has(n.pitch ?? 0))).toBe(true)
 
-            await fillInput(groove(page).locator('input[data-key="prob_pitch"]'), 100)
+            await fillInput(groove(page).locator('input[data-key="autoPitchChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 8)
             expect(any(varied, (n) => !pitches.has(n.pitch ?? 0))).toBe(true)
         })
 
-        test('prob_velocity never moves a velocity at 0, always moves one at 100', async ({ page }) => {
+        test('autoVelocityChance never moves a velocity at 0, always moves one at 100', async ({ page }) => {
             const velocities = new Set((await sourceNotes(page, trackIdx)).map((n) => n.velocity))
-            await isolateGates(page, trackIdx, 'prob_velocity')
+            await isolateGates(page, trackIdx, 'autoVelocityChance')
 
-            await fillInput(groove(page).locator('input[data-key="prob_velocity"]'), 0)
+            await fillInput(groove(page).locator('input[data-key="autoVelocityChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(none(base, (n) => !velocities.has(n.velocity))).toBe(true)
 
-            await fillInput(groove(page).locator('input[data-key="prob_velocity"]'), 100)
+            await fillInput(groove(page).locator('input[data-key="autoVelocityChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 8)
             expect(any(varied, (n) => !velocities.has(n.velocity))).toBe(true)
         })
 
-        test('prob_silence never removes a note at 0, always removes one at 100', async ({ page }) => {
+        test('autoSilenceChance never removes a note at 0, always removes one at 100', async ({ page }) => {
             // A silence op only has a candidate on a note flanked on both sides.
             await seedNotes(page, trackIdx, denseGrid())
-            await isolateGates(page, trackIdx, 'prob_silence')
+            await isolateGates(page, trackIdx, 'autoSilenceChance')
 
-            await fillInput(groove(page).locator('input[data-key="prob_silence"]'), 0)
+            await fillInput(groove(page).locator('input[data-key="autoSilenceChance"]'), 0)
             const base = await rollMany(page, trackIdx, 4)
 
-            await fillInput(groove(page).locator('input[data-key="prob_silence"]'), 100)
+            await fillInput(groove(page).locator('input[data-key="autoSilenceChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 4)
             expect(varied.length, 'a Silence of 100 must drop notes').toBeLessThan(base.length)
         })
 
-        test('prob_fill never adds a note at 0, always adds one at 100', async ({ page }) => {
-            await isolateGates(page, trackIdx, 'prob_fill')
+        test('autoFillChance never adds a note at 0, always adds one at 100', async ({ page }) => {
+            await isolateGates(page, trackIdx, 'autoFillChance')
 
-            await fillInput(groove(page).locator('input[data-key="prob_fill"]'), 0)
+            await fillInput(groove(page).locator('input[data-key="autoFillChance"]'), 0)
             const base = await rollMany(page, trackIdx, 4)
 
-            await fillInput(groove(page).locator('input[data-key="prob_fill"]'), 100)
+            await fillInput(groove(page).locator('input[data-key="autoFillChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 4)
             expect(varied.length, 'a Fill of 100 must add notes').toBeGreaterThan(base.length)
         })
 
-        test('prob_ghost never adds a soft note at 0, always adds one at 100', async ({ page }) => {
+        test('autoGhostChance never adds a soft note at 0, always adds one at 100', async ({ page }) => {
             const velocities = new Set((await sourceNotes(page, trackIdx)).map((n) => n.velocity))
-            await isolateGates(page, trackIdx, 'prob_ghost')
+            await isolateGates(page, trackIdx, 'autoGhostChance')
 
-            await fillInput(groove(page).locator('input[data-key="prob_ghost"]'), 0)
+            await fillInput(groove(page).locator('input[data-key="autoGhostChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(none(base, (n) => !velocities.has(n.velocity))).toBe(true)
 
-            await fillInput(groove(page).locator('input[data-key="prob_ghost"]'), 100)
+            await fillInput(groove(page).locator('input[data-key="autoGhostChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 24)
             expect(any(varied, (n) => !velocities.has(n.velocity))).toBe(true)
         })
 
-        test('pitch_range bounds how far a pitch can travel', async ({ page }) => {
+        test('pitchRange bounds how far a pitch can travel', async ({ page }) => {
             const sourcePitches = new Set((await sourceNotes(page, trackIdx)).map((n) => n.pitch ?? 0))
-            await isolateGates(page, trackIdx, 'prob_pitch')
+            await isolateGates(page, trackIdx, 'autoPitchChance')
 
             // Only the re-pitched notes may move: the rest keep their source
             // pitch, which is free to sit well outside the range.
             const movedOut = (notes, limit) =>
                 notes.filter((n) => !sourcePitches.has(n.pitch ?? 0) && Math.abs(n.pitch ?? 0) > limit)
 
-            await fillInput(groove(page).locator('input[data-key="pitch_range"]'), 1)
+            await fillInput(groove(page).locator('input[data-key="pitchRange"]'), 1)
             const tight = await rollMany(page, trackIdx, 8)
             expect(tight.length).toBeGreaterThan(0)
             expect(movedOut(tight, 1).length, 'a Pitch Rng of 1 must keep every new pitch inside +/-1').toBe(0)
 
-            await fillInput(groove(page).locator('input[data-key="pitch_range"]'), 24)
+            await fillInput(groove(page).locator('input[data-key="pitchRange"]'), 24)
             const wide = await rollMany(page, trackIdx, 8)
             expect(movedOut(wide, 12).length, 'a Pitch Rng of 24 must throw pitches past an octave').toBeGreaterThan(0)
         })
 
-        test('pitch_scale_lock keeps every varied pitch inside the scale', async ({ page }) => {
+        test('pitchScaleLock keeps every varied pitch inside the scale', async ({ page }) => {
             const sourcePitches = new Set((await sourceNotes(page, trackIdx)).map((n) => n.pitch ?? 0))
-            await isolateGates(page, trackIdx, 'prob_pitch')
-            await fillInput(groove(page).locator('input[data-key="pitch_range"]'), 24)
+            await isolateGates(page, trackIdx, 'autoPitchChance')
+            await fillInput(groove(page).locator('input[data-key="pitchRange"]'), 24)
 
             const steps = await scaleSteps(page, trackIdx)
             const onScale = (pitch) => steps.includes(Math.abs(pitch ?? 0) % 12)
@@ -361,14 +361,14 @@ test.describe('Generation sliders — individual effect', () => {
             // free to sit outside the scale: only the re-picked ones count.
             const offScaleMoves = (notes) => notes.filter((n) => !sourcePitches.has(n.pitch ?? 0) && !onScale(n.pitch))
 
-            await groove(page).locator('button[data-key="pitch_scale_lock"]').click()
-            await expect.poll(() => trackField(page, trackIdx, 'pitch_scale_lock'), GEN).toBe(true)
+            await groove(page).locator('button[data-key="pitchScaleLock"]').click()
+            await expect.poll(() => trackField(page, trackIdx, 'pitchScaleLock'), GEN).toBe(true)
             const locked = await rollMany(page, trackIdx, 12)
             expect(locked.length).toBeGreaterThan(0)
             expect(offScaleMoves(locked).length, 'Scale Lock must never leave the scale').toBe(0)
 
-            await groove(page).locator('button[data-key="pitch_scale_lock"]').click()
-            await expect.poll(() => trackField(page, trackIdx, 'pitch_scale_lock'), GEN).toBe(false)
+            await groove(page).locator('button[data-key="pitchScaleLock"]').click()
+            await expect.poll(() => trackField(page, trackIdx, 'pitchScaleLock'), GEN).toBe(false)
             const free = await rollMany(page, trackIdx, 12)
             expect(offScaleMoves(free).length, 'without Scale Lock a wide range must leave the scale').toBeGreaterThan(
                 0,
@@ -386,58 +386,58 @@ test.describe('Generation sliders — individual effect', () => {
             await expect(engine(page)).toBeVisible()
         })
 
-        test('prob_retrig never retriggers at 0, always retriggers at 100', async ({ page }) => {
-            await isolateGates(page, trackIdx, 'prob_retrig')
+        test('autoRetriggerChance never retriggers at 0, always retriggers at 100', async ({ page }) => {
+            await isolateGates(page, trackIdx, 'autoRetriggerChance')
 
-            await fillInput(engine(page).locator('input[data-key="prob_retrig"]'), 0)
+            await fillInput(engine(page).locator('input[data-key="autoRetriggerChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(base.length).toBeGreaterThan(0)
             expect(none(base, (n) => n.retriggerCount > 1)).toBe(true)
 
-            await fillInput(engine(page).locator('input[data-key="prob_retrig"]'), 100)
+            await fillInput(engine(page).locator('input[data-key="autoRetriggerChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 8)
             expect(any(varied, (n) => n.retriggerCount > 1)).toBe(true)
         })
 
-        test('prob_euclid never fills a beat at 0, always fills one at 100', async ({ page }) => {
-            await isolateGates(page, trackIdx, 'prob_euclid')
+        test('autoEuclideanChance never fills a beat at 0, always fills one at 100', async ({ page }) => {
+            await isolateGates(page, trackIdx, 'autoEuclideanChance')
 
-            await fillInput(engine(page).locator('input[data-key="prob_euclid"]'), 0)
+            await fillInput(engine(page).locator('input[data-key="autoEuclideanChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(none(base, (n) => n.euclideanFill > 0)).toBe(true)
 
-            await fillInput(engine(page).locator('input[data-key="prob_euclid"]'), 100)
+            await fillInput(engine(page).locator('input[data-key="autoEuclideanChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 8)
             expect(any(varied, (n) => n.euclideanFill > 0)).toBe(true)
         })
 
-        test('prob_note never randomizes a play probability at 0, always at 100', async ({ page }) => {
+        test('autoNoteProbabilityChance never randomizes a play probability at 0, always at 100', async ({ page }) => {
             const probs = new Set((await sourceNotes(page, trackIdx)).map((n) => n.prob ?? 1))
-            await isolateGates(page, trackIdx, 'prob_note')
+            await isolateGates(page, trackIdx, 'autoNoteProbabilityChance')
 
-            await fillInput(engine(page).locator('input[data-key="prob_note"]'), 0)
+            await fillInput(engine(page).locator('input[data-key="autoNoteProbabilityChance"]'), 0)
             const base = await rollMany(page, trackIdx, 8)
             expect(base.length).toBeGreaterThan(0)
             expect(none(base, (n) => !probs.has(n.prob ?? 1))).toBe(true)
 
-            await fillInput(engine(page).locator('input[data-key="prob_note"]'), 100)
+            await fillInput(engine(page).locator('input[data-key="autoNoteProbabilityChance"]'), 100)
             const varied = await rollMany(page, trackIdx, 8)
             expect(any(varied, (n) => !probs.has(n.prob ?? 1))).toBe(true)
         })
 
-        test('prob_note_depth stretches how far the draw can fall', async ({ page }) => {
+        test('autoNoteProbabilityRange stretches how far the draw can fall', async ({ page }) => {
             const probs = new Set((await sourceNotes(page, trackIdx)).map((n) => n.prob ?? 1))
-            await isolateGates(page, trackIdx, 'prob_note')
-            await fillInput(engine(page).locator('input[data-key="prob_note"]'), 100)
+            await isolateGates(page, trackIdx, 'autoNoteProbabilityChance')
+            await fillInput(engine(page).locator('input[data-key="autoNoteProbabilityChance"]'), 100)
 
-            await fillInput(engine(page).locator('input[data-key="prob_note_depth"]'), 0)
+            await fillInput(engine(page).locator('input[data-key="autoNoteProbabilityRange"]'), 0)
             const untouched = await rollMany(page, trackIdx, 8)
             expect(
                 none(untouched, (n) => !probs.has(n.prob ?? 1)),
                 'a Depth of 0 must leave the note alone',
             ).toBe(true)
 
-            await fillInput(engine(page).locator('input[data-key="prob_note_depth"]'), 100)
+            await fillInput(engine(page).locator('input[data-key="autoNoteProbabilityRange"]'), 100)
             const stretched = await rollMany(page, trackIdx, 8)
             expect(any(stretched, (n) => !probs.has(n.prob ?? 1))).toBe(true)
             expect(

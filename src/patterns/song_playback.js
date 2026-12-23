@@ -1,4 +1,4 @@
-// src/logic/song_playback.js
+// src/patterns/song_playback.js
 //
 // Resolves what the transport must sound at a given tick when a song
 // arrangement is playing. Pure: it takes the transport tick and returns the
@@ -22,7 +22,7 @@ import { BEATS_PER_MEASURE, songBpm, songLengthMeasures } from '../model/song_sc
  * @typedef {object} SongSource
  * @property {import('../model/pattern_schema.js').Pattern} pattern       the pattern to sound
  * @property {import('../model/song_schema.js').SongClip} clip the clip that placed it
- * @property {number} clipIndex     index of that clip in the song
+ * @property {number} clipIdx     index of that clip in the song
  * @property {number} loop          pattern-cycle counter, drives `every`/variation
  * @property {number} localStep     tick inside the pattern, 0..patternTicks-1
  * @property {number} patternTicks  length of the pattern in ticks
@@ -77,7 +77,7 @@ export function resolveSongSources(song, patternsById, tick, ticksPerBeat, loopM
         sources.push({
             pattern,
             clip,
-            clipIndex: i,
+            clipIdx: i,
             loop: Math.floor(elapsed / patternTicks),
             localStep: Math.floor(elapsed % patternTicks),
             patternTicks,

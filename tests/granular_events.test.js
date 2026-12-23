@@ -110,8 +110,7 @@ describe('Granular patternChange events', () => {
             const te = new TrackEditor({ serviceRegistry })
             te.init()
             const track = appState.patterns[0].tracks[0]
-            te.track = track
-            te.selectedTrackIdx = 0
+            te.setTrack(track, 0)
             playbackEvents.emit(EVENTS.TRACK_PARAM_CHANGE, track)
             expect(cap.trackParamChange).toHaveBeenCalled()
         })

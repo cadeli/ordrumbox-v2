@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildSw, computeBuildId } from '../scripts/sw_build.mjs'
 
-const SW_SOURCE = `const CACHE_NAME = 'ordrumbox-cache-__BUILD_ID__'\nconst RELEASE_BUILD = false\n`
+const SW_SOURCE = `const CACHE_NAME = 'ordrumbox-cache-__BUILD_ID__'\nconst RELEASE_BUILD = false\nconst BUNDLE_FILES = []\n`
 const HTML = '<!doctype html><html><script src="/assets/index-abc123.js"></script></html>'
 
 function createProject({ html = HTML, source = SW_SOURCE, withHtml = true, withSource = true } = {}) {
@@ -67,6 +67,21 @@ describe('sw build script', () => {
         expect(readFileSync(a.outFile, 'utf8')).not.toBe(readFileSync(b.outFile, 'utf8'))
     })
 
+    it('lists the scripts, styles and fonts of the bundle, and nothing else', () => {
+        const root = createProject()
+        roots.push(root)
+        for (const file of ['js/main.1.js', 'css/main.2.css', 'font.3.woff2', 'kits/real/kick.wav', 'data/kits.json']) {
+            mkdirSync(join(root, 'dist', 'assets', file, '..'), { recursive: true })
+            writeFileSync(join(root, 'dist', 'assets', file), '')
+        }
+
+        const out = readFileSync(buildSw({ root }).outFile, 'utf8')
+
+        expect(out).toContain(
+            'const BUNDLE_FILES = ["./assets/css/main.2.css","./assets/font.3.woff2","./assets/js/main.1.js"]',
+        )
+    })
+
     it('throws when dist/index.html is missing', () => {
         const root = createProject({ withHtml: false })
         roots.push(root)
@@ -86,6 +101,13 @@ describe('sw build script', () => {
         roots.push(root)
 
         expect(() => buildSw({ root })).toThrow(/RELEASE_BUILD/)
+    })
+
+    it('throws when the sw source lost the bundle list', () => {
+        const root = createProject({ source: SW_SOURCE.replace('const BUNDLE_FILES = []\n', '') })
+        roots.push(root)
+
+        expect(() => buildSw({ root })).toThrow(/BUNDLE_FILES/)
     })
 
     it('the repo sw.js still carries the build token and the release flag', () => {

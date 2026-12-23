@@ -4,7 +4,7 @@ vi.mock('../src/state/service_loader.js', () => ({
     serviceRegistry: { midiManager: null, audioCtx: { currentTime: 0 } },
 }))
 
-vi.mock('../src/core/timerworker.js', () => ({}))
+vi.mock('../src/core/timer_worker.js', () => ({}))
 
 class MockWorker {
     constructor() {

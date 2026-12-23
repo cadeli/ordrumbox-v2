@@ -5,7 +5,7 @@
  * animation, so it never interferes with hit testing, layout or drag flows.
  */
 
-import { pickRandom } from './random.js'
+import { pickRandom } from '../core/random.js'
 
 const BURST_CLASS = 'click-burst'
 const COLORS = ['--toy-pink', '--toy-cyan', '--toy-yellow', '--toy-violet', '--toy-orange', '--toy-lime']
@@ -14,8 +14,6 @@ const LIFETIME_MS = 700
 
 let active = 0
 let installed = false
-/** @type {Set<ReturnType<typeof setTimeout>>} */
-const pendingBursts = new Set()
 
 /** @param {number} x @param {number} y */
 function spawn(x, y) {
@@ -28,12 +26,10 @@ function spawn(x, y) {
 
     document.body.appendChild(el)
     active++
-    const timer = setTimeout(() => {
+    setTimeout(() => {
         el.remove()
         active--
-        pendingBursts.delete(timer)
     }, LIFETIME_MS)
-    pendingBursts.add(timer)
 }
 
 /** @param {PointerEvent} event */
@@ -49,10 +45,4 @@ export function initClickBursts() {
     if (installed || typeof document === 'undefined') return
     installed = true
     document.addEventListener('pointerdown', onPointerDown, { passive: true })
-}
-
-/** Cancel any pending burst cleanup timers. */
-export function cancelPendingBursts() {
-    for (const t of pendingBursts) clearTimeout(t)
-    pendingBursts.clear()
 }

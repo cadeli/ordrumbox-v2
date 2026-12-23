@@ -42,12 +42,8 @@ describe('nudgePitch', () => {
 
     it('includes the track transposition in the bound', () => {
         const trackPitch = 12
-        expect(nudgePitch(MIDI_MAX - MIDDLE_C - trackPitch, 1, trackPitch)).toBe(
-            MIDI_MAX - MIDDLE_C - trackPitch,
-        )
-        expect(nudgePitch(MIDI_MIN - MIDDLE_C - trackPitch, -1, trackPitch)).toBe(
-            MIDI_MIN - MIDDLE_C - trackPitch,
-        )
+        expect(nudgePitch(MIDI_MAX - MIDDLE_C - trackPitch, 1, trackPitch)).toBe(MIDI_MAX - MIDDLE_C - trackPitch)
+        expect(nudgePitch(MIDI_MIN - MIDDLE_C - trackPitch, -1, trackPitch)).toBe(MIDI_MIN - MIDDLE_C - trackPitch)
         expect(nudgePitch(0, 1, trackPitch)).toBe(1)
     })
 })

@@ -1,6 +1,8 @@
 // src/ui/output_panel/master_section.js
 // Master volume + pre-gain knobs for the output panel.
 
+import { EVENTS } from '../../core/events.js'
+import { playbackEvents } from '../../state/event_bus.js'
 import { OrKnob } from '../components/or_knob.js'
 import { formatSignedDb } from '../components/ui_utils.js'
 
@@ -39,7 +41,8 @@ export default class MasterSection {
             format: (v) => v.toFixed(2),
             onChange: (v) => {
                 this.#editor.audioEngine?.mixer?.setMasterBus({ master: v })
-                this.#editor.persistMaster('volume', v)
+                // Saves it (the panel's own subscription) and moves the grid's slider.
+                playbackEvents.emit(EVENTS.MASTER_VOLUME_CHANGE, v)
             },
         })
         const el = this.#masterVol.createElement()

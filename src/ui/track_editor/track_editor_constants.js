@@ -137,29 +137,29 @@ export const GEN_SUBTAB_DEFS = [
 ]
 
 export const GEN_GROOVE_PROPS = withRange([
-    { key: 'prob_pitch', label: 'Pitch', step: 1 },
-    { key: 'prob_velocity', label: 'Velocity', step: 1 },
-    { key: 'prob_silence', label: 'Silence', step: 1 },
-    { key: 'prob_fill', label: 'Fill', step: 1 },
-    { key: 'prob_ghost', label: 'Ghost', step: 1 },
-    { key: 'pitch_range', label: 'Pitch Rng', step: 1 },
-    { key: 'pitch_scale_lock', label: 'Scale Lock', type: 'boolean' },
+    { key: 'autoPitchChance', label: 'Pitch', step: 1 },
+    { key: 'autoVelocityChance', label: 'Velocity', step: 1 },
+    { key: 'autoSilenceChance', label: 'Silence', step: 1 },
+    { key: 'autoFillChance', label: 'Fill', step: 1 },
+    { key: 'autoGhostChance', label: 'Ghost', step: 1 },
+    { key: 'pitchRange', label: 'Pitch Rng', step: 1 },
+    { key: 'pitchScaleLock', label: 'Scale Lock', type: 'boolean' },
 ])
 
 export const GEN_ENGINE_PROPS = withRange([
-    { key: 'prob_retrig', label: 'Retrig', step: 1 },
-    { key: 'prob_euclid', label: 'Euclid', step: 1 },
-    { key: 'prob_note', label: 'Note Prob', step: 1 },
-    { key: 'prob_note_depth', label: 'Depth', step: 1 },
-    { key: 'prob_arp', label: 'Arp', step: 1 },
+    { key: 'autoRetriggerChance', label: 'Retrig', step: 1 },
+    { key: 'autoEuclideanChance', label: 'Euclid', step: 1 },
+    { key: 'autoNoteProbabilityChance', label: 'Note Prob', step: 1 },
+    { key: 'autoNoteProbabilityRange', label: 'Depth', step: 1 },
+    { key: 'autoArpChance', label: 'Arp', step: 1 },
     {
-        key: 'auto_variant',
+        key: 'autoVariant',
         label: 'Variant',
         type: 'select',
         options: ['', 'basic', 'fill', 'roll', 'sparse', 'dense'],
     },
     {
-        key: 'auto_density',
+        key: 'autoDensity',
         label: 'Density',
         step: 0.01,
         format: (v) => (v < 0 ? 'Auto' : v.toFixed(2)),

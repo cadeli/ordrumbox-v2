@@ -149,15 +149,15 @@ describe('isProbabilityTriggered', () => {
 // leaves both variation layers inert and the note count below reflects nothing
 // but track.probability.
 const GATES_CLOSED = {
-    prob_fill: 0,
-    prob_ghost: 0,
-    prob_silence: 0,
-    prob_velocity: 0,
-    prob_pitch: 0,
-    prob_retrig: 0,
-    prob_euclid: 0,
-    prob_note: 0,
-    prob_arp: 0,
+    autoFillChance: 0,
+    autoGhostChance: 0,
+    autoSilenceChance: 0,
+    autoVelocityChance: 0,
+    autoPitchChance: 0,
+    autoRetriggerChance: 0,
+    autoEuclideanChance: 0,
+    autoNoteProbabilityChance: 0,
+    autoArpChance: 0,
 }
 
 describe('track.probability', () => {

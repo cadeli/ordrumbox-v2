@@ -80,16 +80,16 @@ Unlike a pattern export, its patterns are written in full: defaults are kept, no
 | `desc`    | same          | `string`   | Description (shipped kits)  |
 | `samples` | `instruments` | `Sample[]` | Samples, at least one valid |
 
-| File key      | Runtime key    | Type             | Default  | Description                                      |
-| ------------- | -------------- | ---------------- | -------- | ------------------------------------------------ |
-| `path`        | `url`          | `string`         | —        | Audio file, relative to `assets/kits/`. Required |
-| `key`         | same           | `string`         | —        | Instrument id (`"KICK"`, `"CHH"`…). Required     |
-| `displayName` | `display_name` | `string`         | the path | Name shown in the app                            |
-| `rootMidi`    | same           | `number \| null` | `null`   | MIDI note of the sample                          |
-| `peakDb`      | same           | `number \| null` | `null`   | Peak level in dB                                 |
-| `decay`       | same           | `number \| null` | `null`   | Decay in ms                                      |
-| `gainDb`      | same           | `number`         | `0`      | Gain in dB                                       |
-| `transpose`   | `tune`         | `number`         | `0`      | Tuning in semitones                              |
+| File key      | Runtime key | Type             | Default  | Description                                      |
+| ------------- | ----------- | ---------------- | -------- | ------------------------------------------------ |
+| `path`        | `url`       | `string`         | —        | Audio file, relative to `assets/kits/`. Required |
+| `key`         | same        | `string`         | —        | Instrument id (`"KICK"`, `"CHH"`…). Required     |
+| `displayName` | same        | `string`         | the path | Name shown in the app                            |
+| `rootMidi`    | same        | `number \| null` | `null`   | MIDI note of the sample                          |
+| `peakDb`      | same        | `number \| null` | `null`   | Peak level in dB                                 |
+| `decay`       | same        | `number \| null` | `null`   | Decay in ms                                      |
+| `gainDb`      | same        | `number`         | `0`      | Gain in dB                                       |
+| `transpose`   | `tune`      | `number`         | `0`      | Tuning in semitones                              |
 
 A kit export refers to its audio files; it does not contain them.
 
@@ -97,7 +97,7 @@ A kit export refers to its audio files; it does not contain them.
 
 ## Synth presets (`assets/data/synth_presets.json` and synth exports)
 
-An object whose keys are the preset names (`"BASS_ANALOG"`…), the values a track stores in `synthPreset`. File and runtime names are identical. Missing groups and values take the defaults of `SYNTH_GROUP_DEFAULTS` in `src/ui/synth_editor/synth_editor_constants.js`, and the ranges are in the Synth Editor chapter of the [user guide](../userguide-ordrumbox-v2.html).
+An object whose keys are the preset names (`"BASS_ANALOG"`…), the values a track stores in `synthPreset`. File and runtime names are identical. Missing groups and values take the values of `SYNTH_DEFAULTS` in `src/audio/synth_defaults.js`, and the ranges are in the Synth Editor chapter of the [user guide](../userguide-ordrumbox-v2.html).
 
 | Key                                     | Content                                                             |
 | --------------------------------------- | ------------------------------------------------------------------- |

@@ -14,6 +14,7 @@ import Commander from '../src/logic/commands/commander.js'
 import { clampStepsPerBeat } from '../src/model/track_schema.js'
 import { areValidNoteKeys, normalizeNote } from '../src/core/note_schema.js'
 import { reportUserError, resetUserErrorReports } from '../src/core/notify.js'
+import '../src/ui/toast.js'
 import { PATTERN_DEFAULTS } from '../src/model/pattern_schema.js'
 
 function makeTrack(overrides = {}) {

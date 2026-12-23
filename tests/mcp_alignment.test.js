@@ -91,7 +91,7 @@ describe('MCP server stays aligned with the app model', () => {
         // Full normalized output: defaults filled, derived keys omitted.
         expect(track).toHaveProperty('delayDepth')
         expect(track).toHaveProperty('swingAmount')
-        expect(track).toHaveProperty('prob_pitch')
+        expect(track).toHaveProperty('autoPitchChance')
 
         const kits = await handleToolCall('listKitSamples', {})
         expect(JSON.parse(kits.content[0].text).count).toBeGreaterThan(0)
@@ -99,5 +99,4 @@ describe('MCP server stays aligned with the app model', () => {
         const instruments = await handleToolCall('listAllInstrumentsNames', {})
         expect(JSON.parse(instruments.content[0].text).count).toBeGreaterThan(0)
     })
-
 })

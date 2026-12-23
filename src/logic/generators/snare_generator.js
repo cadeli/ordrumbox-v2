@@ -7,7 +7,6 @@ import BaseGenerator from './base_generator.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class SnareGenerator extends BaseGenerator {
     static SNARE_GENERATION_CONFIGS = Object.freeze({
         basic: {
@@ -77,10 +76,8 @@ export default class SnareGenerator extends BaseGenerator {
         },
         roll: {
             mode: 'roll',
-            loopBeats: 1,
-            startBeatOffset: 1,
+            loopBeats: 4,
             retriggerCount: 8,
-            rate: 16,
             minVelocity: 0.32,
             maxVelocity: 1,
             velocity: {
@@ -97,7 +94,6 @@ export default class SnareGenerator extends BaseGenerator {
             loopBeats: 4,
             stepsBack: 16,
             retriggerCountMax: 8,
-            rate: 16,
             velocity: {
                 base: 0.7,
                 accentOnBeat: 0.18,
@@ -151,18 +147,14 @@ export default class SnareGenerator extends BaseGenerator {
 
     /** @param {Track} snareTrack @param {GeneratorConfig} config */
     generateSnareRollVariant = (snareTrack, config) => {
-        const loopPointAbsolute = this.getLoopPointAbsolute(snareTrack, config, 1)
         const stepsPerBeat = snareTrack.stepsPerBeat ?? 4
 
-        const lastBeat = Math.max(0, (snareTrack.beatCount ?? 1) - 1)
+        // the last beat of the loop, not of the track: past the loop point nothing repeats
+        const lastBeat = Math.max(0, Math.min(snareTrack.beatCount ?? 1, config.loopBeats ?? 1) - 1)
         const lastStep = Math.max(0, stepsPerBeat - 1)
         const retriggerCount = config.retriggerCount ?? 4
-        const rate = config.rate ?? 1
 
         for (let step = 0; step < stepsPerBeat; step++) {
-            const absoluteStep = lastBeat * stepsPerBeat + step
-            if (absoluteStep >= loopPointAbsolute) continue
-
             const progress = lastStep === 0 ? 1 : step / lastStep
             const velocity =
                 (config.minVelocity ?? 0.3) + ((config.maxVelocity ?? 1) - (config.minVelocity ?? 0.3)) * progress
@@ -180,10 +172,7 @@ export default class SnareGenerator extends BaseGenerator {
                     velocityBase: velocity,
                 }),
             )
-            if (ratchetCount > 1) {
-                note.retriggerCount = ratchetCount
-                note.rate = rate
-            }
+            this.setRatchet(note, ratchetCount)
         }
     }
 
@@ -223,7 +212,6 @@ export default class SnareGenerator extends BaseGenerator {
         const stepsBack = config.stepsBack ?? 16
         const startStep = Math.max(0, patternLength - stepsBack)
         const retriggerCountMax = config.retriggerCountMax ?? 0
-        const rate = config.rate ?? 1
 
         for (let absStep = startStep; absStep < patternLength; absStep++) {
             const beat = Math.floor(absStep / stepsPerBeat)
@@ -245,10 +233,7 @@ export default class SnareGenerator extends BaseGenerator {
             note.prob = Number(prob.toFixed(2))
             if (retriggerCountMax > 1) {
                 const ratchetCount = Math.max(1, Math.round(1 + (retriggerCountMax - 1) * prob))
-                if (ratchetCount > 1) {
-                    note.retriggerCount = ratchetCount
-                    note.rate = rate
-                }
+                this.setRatchet(note, ratchetCount)
             }
         }
     }

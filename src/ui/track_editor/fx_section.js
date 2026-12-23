@@ -33,7 +33,9 @@ export default class FxSection {
     /** @type {Array<{key: string, knob: import('../components/or_knob.js').OrKnob, prop: FxProp}>} */
     #knobRows = []
 
-    /** @param {import('../track_editor.js').default} editor */
+    /** @type {string|undefined} filter type the filter LED switches back on */
+    #prevFilterType
+
     /** @param {import('../track_editor.js').default} editor */
     constructor(editor) {
         this.#editor = editor
@@ -56,16 +58,15 @@ export default class FxSection {
      * @returns {Partial<import('../../model/track_schema.js').Track>} partial track updates (filterType or an amount key)
      */
     toggleFxByKey(key) {
-        const editor = this.#editor
-        const track = editor.track
+        const track = this.#editor.track
         if (key === 'filterType') {
             const cur = track.filterType
             const isOn = cur != null && cur !== 'allpass'
             if (isOn) {
-                editor.prevFilterType = cur
+                this.#prevFilterType = cur
                 return { filterType: 'allpass' }
             }
-            return { filterType: editor.prevFilterType ?? 'lowpass' }
+            return { filterType: this.#prevFilterType ?? 'lowpass' }
         }
         const isOn = Number(track[key] ?? 0) > 0
         return { [key]: isOn ? 0 : 0.5 }
@@ -83,7 +84,7 @@ export default class FxSection {
         if (!val) return null
         if (target.closest('[data-prop="filterType"]')) {
             const cur = track.filterType
-            editor.prevFilterType = cur === val ? undefined : cur
+            this.#prevFilterType = cur === val ? undefined : cur
             return { filterType: cur === val ? 'allpass' : val }
         }
         return null

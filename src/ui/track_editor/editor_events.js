@@ -139,15 +139,14 @@ export default class EditorEvents {
             }
 
             if (btn.dataset.key) this.#onToggle(btn)
-            else if (btn.dataset.action === 'toggle-auto') this.#sndSection.toggleAuto()
+            else if (btn.dataset.action === 'toggle-auto') void this.#sndSection.toggleAuto()
             else if (btn.dataset.action === 'load-sample') this.#sampleBar.openFilePicker()
         })
     }
 
     /** @param {string} propKey */
     #onRowClick(propKey) {
-        this.#editor.selectedPropKey = propKey
-        this.#editor.sync()
+        this.#editor.selectProp(propKey)
     }
 
     /** @param {HTMLSelectElement} sel */

@@ -67,7 +67,10 @@ export const INSTRUMENTS_DATA = {
         },
         {
             id: 'CHHK',
-            midi: [{ name: 'Closed Hi-Hat', keyBased: true }],
+            midi: [
+                { name: 'Pedal Hi-Hat', keyBased: true },
+                { name: 'Closed Hi-Hat', keyBased: true },
+            ],
             subst: { id1: 'CHH' },
             synonyms: ['PEDAL', 'CPEDAL'],
             drum: true,
@@ -240,7 +243,10 @@ export const INSTRUMENTS_DATA = {
         },
         {
             id: 'KICK',
-            midi: [{ name: 'Bass Drum 1', keyBased: true }],
+            midi: [
+                { name: 'Bass Drum 1', keyBased: true },
+                { name: 'Acoustic Bass Drum', keyBased: true },
+            ],
             subst: { id1: 'KICK' },
             synonyms: ['.*KICK.*', '.*KCK.*', '.*KIK.*', 'KD', '.*BD.*', 'ACC.*BD', 'D.*BASS', 'BASS.*DRUM', 'SINUS'],
             drum: true,

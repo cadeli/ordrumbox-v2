@@ -6,7 +6,7 @@ import { bindTabToggles } from './components/ui_utils.js'
 import BasePanel from './base_panel.js'
 import PatternSection from './tools_panel/pattern_section.js'
 import ExportSection from './tools_panel/export_section.js'
-import ImportSection from './tools_panel/import_section.js'
+import MidiImportSection from './tools_panel/midi_import_section.js'
 import MidiSection from './tools_panel/midi_section.js'
 import CacheSection from './tools_panel/cache_section.js'
 
@@ -27,7 +27,7 @@ export default class ToolsPanel extends BasePanel {
         this.#serviceRegistry = sr
         this.#pattern = new PatternSection(this)
         this.#export = new ExportSection(this)
-        this.#import = new ImportSection(this)
+        this.#import = new MidiImportSection(this)
         this.#midi = new MidiSection(this)
         this.#cache = new CacheSection(this)
     }

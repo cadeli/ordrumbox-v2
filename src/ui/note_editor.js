@@ -3,8 +3,9 @@ import { playbackEvents } from '../state/event_bus.js'
 import { OrTab } from './components/or_tab.js'
 import BasePanel from './base_panel.js'
 import { EVENTS } from '../core/events.js'
+import { NOTE_DEFAULTS } from '../core/note_schema.js'
 
-import SyncSection, { TAB_DEFS } from './note_editor/sync_section.js'
+import NoteSyncSection, { TAB_DEFS, loadScales } from './note_editor/note_sync_section.js'
 
 export default class NoteEditor extends BasePanel {
     #externalContainer
@@ -12,8 +13,6 @@ export default class NoteEditor extends BasePanel {
     #track
     #beat
     #beatStep
-    #knobs
-    #sliders
     #tab
     #sync
     #serviceRegistry
@@ -26,14 +25,12 @@ export default class NoteEditor extends BasePanel {
         this.#track = null
         this.#beat = 0
         this.#beatStep = 0
-        this.#knobs = []
-        this.#sliders = []
         this.#tab = new OrTab({
             tabs: TAB_DEFS,
             defaultTab: 'triggers',
             onChange: () => this.sync(),
         })
-        this.#sync = new SyncSection(this)
+        this.#sync = new NoteSyncSection(this)
     }
 
     get serviceRegistry() {
@@ -42,38 +39,17 @@ export default class NoteEditor extends BasePanel {
     get note() {
         return this.#note
     }
-    set note(v) {
-        this.#note = v
-    }
     get track() {
         return this.#track
-    }
-    set track(v) {
-        this.#track = v
     }
     get beat() {
         return this.#beat
     }
-    set beat(v) {
-        this.#beat = v
-    }
     get beatStep() {
         return this.#beatStep
     }
-    set beatStep(v) {
-        this.#beatStep = v
-    }
     get knobs() {
-        return this.#knobs
-    }
-    set knobs(v) {
-        this.#knobs = v
-    }
-    get sliders() {
-        return this.#sliders
-    }
-    set sliders(v) {
-        this.#sliders = v
+        return this.#sync.knobs
     }
     get tab() {
         return this.#tab
@@ -100,10 +76,7 @@ export default class NoteEditor extends BasePanel {
     }
 
     onDestroy() {
-        this.#knobs.forEach((k) => k.destroy())
-        this.#knobs = []
-        this.#sliders.forEach((s) => s.destroy())
-        this.#sliders = []
+        this.#sync.destroyControls()
     }
 
     createDOM() {
@@ -136,19 +109,31 @@ export default class NoteEditor extends BasePanel {
         return super.isVisible
     }
 
+    /**
+     * Edit another note; its scales are loaded before it is drawn.
+     * @param {{track: import('../model/track_schema.js').Track, note: import('../core/note_schema.js').Note, beat?: number, beatStep?: number}} data
+     */
+    async #setNote({ track, note, beat = 0, beatStep = 0 }) {
+        this.#track = track
+        this.#note = note
+        this.#beat = beat
+        this.#beatStep = beatStep
+        await loadScales()
+    }
+
     async show(data) {
-        await this.#sync.initData(data)
+        await this.#setNote(data)
         super.show()
     }
 
     async showInline(data) {
-        await this.#sync.initData(data)
+        await this.#setNote(data)
         this.container.style.display = 'block'
         this.sync()
     }
 
     async showDefaultNoteInline(data) {
-        await this.#sync.initEmptyData(data)
+        await this.#setNote({ ...data, note: { ...NOTE_DEFAULTS } })
         this.container.style.display = 'block'
         this.sync()
     }
@@ -163,10 +148,7 @@ export default class NoteEditor extends BasePanel {
         } else {
             super.hide()
         }
-        this.#knobs.forEach((k) => k.destroy())
-        this.#knobs = []
-        this.#sliders.forEach((s) => s.destroy())
-        this.#sliders = []
+        this.#sync.destroyControls()
         this.#note = null
         this.#track = null
     }

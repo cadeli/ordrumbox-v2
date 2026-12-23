@@ -18,7 +18,7 @@ let popup = null
 let currentSelect = null
 /** @type {HTMLOptionElement[]} */
 let optionRefs = []
-let activeIndex = -1
+let activeIdx = -1
 
 /** Install the global delegated handlers. Safe to call more than once. */
 export function initSelectDropdown() {
@@ -105,7 +105,7 @@ function onKeyDown(e) {
             case 'Enter':
             case ' ':
                 e.preventDefault()
-                if (activeIndex >= 0) commit(optionRefs[activeIndex])
+                if (activeIdx >= 0) commit(optionRefs[activeIdx])
                 return
             default:
                 return
@@ -197,7 +197,7 @@ function close() {
     popup = null
     currentSelect = null
     optionRefs = []
-    activeIndex = -1
+    activeIdx = -1
 }
 
 function commit(opt) {
@@ -216,7 +216,7 @@ function commit(opt) {
 }
 
 function moveActive(step) {
-    const next = nearestSelectable(activeIndex + step, step)
+    const next = nearestSelectable(activeIdx + step, step)
     if (next >= 0) setActive(next)
 }
 
@@ -228,7 +228,7 @@ function nearestSelectable(from, step) {
 }
 
 function setActive(index) {
-    activeIndex = index
+    activeIdx = index
     if (!popup) return
     const rows = popup.querySelectorAll(`.${OPTION_CLASS}`)
     rows.forEach((row, i) => row.classList.toggle('is-active', i === index))

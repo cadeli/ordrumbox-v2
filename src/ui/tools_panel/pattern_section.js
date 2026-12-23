@@ -36,8 +36,9 @@ export default class PatternSection {
         const pattern = appState.selectedPattern
         if (!pattern || !pattern.tracks) return
 
-        getTracksArray(pattern).forEach((track) => {
-            this.#panel.serviceRegistry.cmd?.compactTrack(track)
+        const { cmd } = this.#panel.serviceRegistry
+        cmd?.recordTransaction('Compact pattern', () => {
+            for (const track of getTracksArray(pattern)) cmd.compactTrack(track)
         })
 
         this.#panel.serviceRegistry.audioEngine?.invalidateCache()
@@ -50,10 +51,10 @@ export default class PatternSection {
     randomize() {
         const pattern = appState.selectedPattern
         if (!pattern) return
-        const tracks = getTracksArray(pattern)
-        for (const track of tracks) {
-            this.#panel.serviceRegistry.cmd?.randomizeTrack(track, pattern)
-        }
+        const { cmd } = this.#panel.serviceRegistry
+        cmd?.recordTransaction('Randomize pattern', () => {
+            for (const track of getTracksArray(pattern)) cmd.randomizeTrack(track, pattern)
+        })
         this.#panel.serviceRegistry.audioEngine?.invalidateCache()
         playbackEvents.batch(() => {
             playbackEvents.emit(EVENTS.NOTE_CHANGE)

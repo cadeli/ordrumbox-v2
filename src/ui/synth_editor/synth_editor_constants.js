@@ -1,6 +1,8 @@
 // src/ui/synth_editor/synth_editor_constants.js
 // Shared constants for the SynthEditor sub-modules.
 
+import { SYNTH_DEFAULTS } from '../../audio/synth_defaults.js'
+
 export const WAVE_ICONS = {
     sine: '<svg viewBox="0 0 24 14"><path d="M0 7 C3 7,3 1,6 1 C9 1,9 13,12 13 C15 13,15 1,18 1 C21 1,21 7,24 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
     triangle:
@@ -36,21 +38,14 @@ export const FM_ALGO_LABELS = {
     4: '2↔1',
 }
 
-export const SYNTH_GROUP_DEFAULTS = {
-    masterVolume: 0.8,
-    subGain: 0,
-    pitchPunch: 0,
-    vco1: { gain: 1, octave: 0, detune: 0, wave: 'sine' },
-    vco2: { gain: 0, octave: 0, detune: 0, wave: 'sine' },
-    vco3: { gain: 0, octave: 0, detune: 0, wave: 'sine' },
-    filter: { type: 'lowpass', freq: 400, Q: 1, drive: 0, slope: 12 },
-    filterEnv: { filterEnvelopeAmount: 0 },
-    fm: { amount: 0, algo: 0 },
-    lfo: { target: 'NOT', wave: 'sine', freq: 0, depth: 0, sync: 'off' },
-    lfo2: { target: 'NOT', wave: 'sine', freq: 0, depth: 0, sync: 'off' },
-    noise: { mix: 0, filterType: 'highpass', filterFreq: 1000, filterQ: 1 },
+/** The sound a new preset starts from: one open oscillator. */
+export const NEW_SYNTH_PRESET = {
+    ...SYNTH_DEFAULTS,
+    vco1: { ...SYNTH_DEFAULTS.vco1, gain: 1 },
+    filter: { ...SYNTH_DEFAULTS.filter, freq: 400, Q: 1 },
+    noise: { ...SYNTH_DEFAULTS.noise, filterType: 'highpass', filterQ: 1 },
     envelope: { attack: 0, decay: 0.12, sustain: 1, release: 0.05 },
-    modEnvelope: { attack: 0, decay: 0.12, sustain: 0, release: 0.1, target: 'off' },
+    modEnvelope: { ...SYNTH_DEFAULTS.modEnvelope, attack: 0, decay: 0.12 },
 }
 
 export const MOD_ENV_TARGETS = [
@@ -204,7 +199,7 @@ Object.freeze(WAVE_ICONS)
 Object.freeze(FILTER_ICONS)
 Object.freeze(FM_ALGO_ICONS)
 Object.freeze(FM_ALGO_LABELS)
-Object.freeze(SYNTH_GROUP_DEFAULTS)
+Object.freeze(NEW_SYNTH_PRESET)
 Object.freeze(SYNTH_GROUP_MERGE)
 Object.freeze(SYNTH_GROUP_LABELS)
 Object.freeze(LFO_TARGET_SCALE)

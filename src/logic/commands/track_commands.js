@@ -1,10 +1,12 @@
 import { clamp } from '../../core/numbers.js'
 import { getPanFromTrackName } from '../../core/drum_taxonomy.js'
-import { addLoopToTrackIfPossible, getTracksArray } from '../../core/tracks.js'
+import { addLoopToTrackIfPossible, getTracksArray, uniqueTrackName } from '../../core/tracks.js'
 import { NOT_FOUND } from '../../core/constants.js'
 import { clampStepsPerBeat, normalizeTrack, TRACK_VALUE_RANGES } from '../../model/track_schema.js'
 import { reportUserError } from '../../core/notify.js'
+import { appState } from '../../state/app_state.js'
 import { soundRegistry } from '../../state/sound_registry.js'
+import { captureKeys, isSameState, restoreKeys } from './state_snapshot.js'
 import RandomGenerator from '../generators/random_generator.js'
 
 const TRACK_STATE_KEYS = ['notes', 'loopAtStep']
@@ -26,27 +28,9 @@ export default class TrackCommands {
         this.#host = host
     }
 
-    /** @param {Track} track @param {string[]} keys @returns {Partial<Track>} */
-    #snapshotTrack(track, keys) {
-        const snap = {}
-        for (const key of keys) {
-            const value = track[key]
-            snap[key] = Array.isArray(value) ? value.map((n) => ({ ...n })) : value
-        }
-        return snap
-    }
-
-    /** @param {Track} track @param {Partial<Track>} snap @param {string[]} keys */
-    #restoreTrack(track, snap, keys) {
-        for (const key of keys) track[key] = snap[key]
-        this.#host.persist()
-    }
-
     /**
-     * Snapshot track keys, run mutate, record undo that restores the snapshot.
+     * Run mutate, save, and record an undo step that restores the given keys.
      * mutate may return false to skip recording (no-op).
-     * options.persist: call this.#host.persist() after mutate.
-     * options.coalesceKey: merge rapid same-key updates into one undo step.
      *
      * The changed keys (before → after) are recorded as meta.params/prev so
      * the undo/redo report toast can show exactly what this command touched.
@@ -55,40 +39,54 @@ export default class TrackCommands {
      * @param {string[]} keys
      * @param {string} desc
      * @param {() => false | void} mutate
-     * @param {{persist?: boolean, coalesceKey?: string}} [opts]
+     * @param {{coalesceKey?: string}} [opts] coalesceKey merges rapid same-key
+     *   updates into one undo step
      */
-    #withUndo(track, keys, desc, mutate, { persist = false, coalesceKey } = {}) {
-        const before = this.#snapshotTrack(track, keys)
-        const recordable = mutate() !== false
-        if (persist) this.#host.persist()
-        if (recordable) {
-            const after = this.#snapshotTrack(track, keys)
-            const params = { track: track.name }
-            const prev = {}
-            for (const key of keys) {
-                const b = before[key]
-                const a = after[key]
-                const changed = Array.isArray(b) || Array.isArray(a) ? JSON.stringify(b) !== JSON.stringify(a) : b !== a
-                if (changed) {
-                    params[key] = a
-                    prev[key] = b
-                }
-            }
-            this.#host.record({
-                desc,
-                coalesceKey,
-                params,
-                prev,
-                execute: () => this.#restoreTrack(track, after, keys),
-                undo: () => this.#restoreTrack(track, before, keys),
-            })
+    #withUndo(track, keys, desc, mutate, { coalesceKey } = {}) {
+        // a copy of the lists: the report must show the count of that moment
+        const report = () => keys.map((key) => (Array.isArray(track[key]) ? [...track[key]] : track[key]))
+        const save = () => {
+            this.#host.incrementPatternVersionByTrack(track)
+            this.#host.persist()
         }
-        return before
+
+        const before = captureKeys(track, keys)
+        const reportBefore = report()
+        if (mutate() === false) return
+        save()
+        const after = captureKeys(track, keys)
+        const reportAfter = report()
+
+        const params = { track: track.name }
+        const prev = {}
+        keys.forEach((key, i) => {
+            if (isSameState(before.get(key), after.get(key))) return
+            params[key] = reportAfter[i]
+            prev[key] = reportBefore[i]
+        })
+        const apply = (snapshots) => {
+            restoreKeys(track, snapshots)
+            save()
+        }
+        this.#host.record({
+            desc,
+            coalesceKey,
+            params,
+            prev,
+            execute: () => apply(after),
+            undo: () => apply(before),
+        })
     }
 
-    /** @param {Pattern} pattern @param {string} type @param {number} [stepsPerBeat] @returns {Track} */
+    /**
+     * @param {Pattern} pattern
+     * @param {string} type - the name wanted; numbered when the pattern already has it
+     * @param {number} [stepsPerBeat]
+     * @returns {Track}
+     */
     addTrack(pattern, type, stepsPerBeat = 4) {
         const track = this.createTrack(pattern.beatCount, type, stepsPerBeat)
+        track.name = uniqueTrackName(pattern.tracks, track.name)
         // Clamp here rather than at first note: an out-of-grid track must be
         // corrected before any stepPercent/beatStep is derived from it.
         if (clampStepsPerBeat(track)) {
@@ -123,20 +121,18 @@ export default class TrackCommands {
         const tracks = pattern.tracks
         if (trackIdx < 0 || trackIdx >= tracks.length) return
         const removed = tracks[trackIdx]
-        const removedNotes = removed.notes.map((n) => ({ ...n }))
         tracks.splice(trackIdx, 1)
         this.#host.persist()
         this.#host.record({
             desc: `Remove track ${removed.name}`,
-            params: { track: removed.name, index: trackIdx, notes: removedNotes.length },
+            params: { track: removed.name, index: trackIdx, notes: removed.notes.length },
             execute: () => {
-                const i = tracks.indexOf(removed)
-                tracks.splice(i >= 0 ? i : trackIdx, 1)
+                const i = pattern.tracks.indexOf(removed)
+                if (i >= 0) pattern.tracks.splice(i, 1)
                 this.#host.persist()
             },
             undo: () => {
-                tracks.splice(Math.min(trackIdx, tracks.length), 0, removed)
-                removed.notes = removedNotes
+                pattern.tracks.splice(Math.min(trackIdx, pattern.tracks.length), 0, removed)
                 this.#host.persist()
             },
         })
@@ -149,12 +145,7 @@ export default class TrackCommands {
             pattern.tracks = getTracksArray(pattern)
         }
         const tracks = pattern.tracks
-        const existingNames = new Set(tracks.map((t) => t?.name))
-        let name = `${sourceTrack.name ?? 'TRACK'} copy`
-        let n = 2
-        while (existingNames.has(name)) {
-            name = `${sourceTrack.name ?? 'TRACK'} copy ${n++}`
-        }
+        const name = uniqueTrackName(tracks, `${sourceTrack.name ?? 'TRACK'} copy`)
 
         const clone = structuredClone(sourceTrack)
         clone.name = name
@@ -167,14 +158,14 @@ export default class TrackCommands {
             desc: `Paste track ${name}`,
             params: { track: name, index: idx, from: sourceTrack.name },
             execute: () => {
-                if (!tracks.includes(clone)) {
-                    tracks.splice(Math.min(idx, tracks.length), 0, clone)
+                if (!pattern.tracks.includes(clone)) {
+                    pattern.tracks.splice(Math.min(idx, pattern.tracks.length), 0, clone)
                     this.#host.persist()
                 }
             },
             undo: () => {
-                const i = tracks.indexOf(clone)
-                if (i >= 0) tracks.splice(i, 1)
+                const i = pattern.tracks.indexOf(clone)
+                if (i >= 0) pattern.tracks.splice(i, 1)
                 this.#host.persist()
             },
         })
@@ -234,7 +225,6 @@ export default class TrackCommands {
                 if (track.loopAtStep > maxSteps) track.loopAtStep = maxSteps
             },
             {
-                persist: true,
                 coalesceKey: coalesce ? `track:${this.#host.coalesceId(track)}:stepsPerBeat` : undefined,
             },
         )
@@ -252,25 +242,23 @@ export default class TrackCommands {
     /** Moves the loop point BACK by one step, wrapping to the track end. */
     /** @param {Track} track */
     decrLoopPoint(track) {
-        this.#withUndo(
-            track,
-            ['loopAtStep'],
-            `Loop point back on ${track.name}`,
-            () => {
-                track.loopAtStep--
-                if (track.loopAtStep < 1) {
-                    track.loopAtStep = track.stepsPerBeat * track.beatCount
-                }
-            },
-            { persist: true },
-        )
+        this.#withUndo(track, ['loopAtStep'], `Loop point back on ${track.name}`, () => {
+            track.loopAtStep--
+            if (track.loopAtStep < 1) {
+                track.loopAtStep = track.stepsPerBeat * track.beatCount
+            }
+        })
     }
 
     /** @param {Pattern} pattern */
     cleanPattern(pattern) {
-        getTracksArray(pattern).forEach((track) => {
-            this.cleanTrack(track)
-        })
+        this.#host.recordTransaction(
+            `Clean pattern "${pattern.name}"`,
+            () => {
+                for (const track of getTracksArray(pattern)) this.cleanTrack(track)
+            },
+            { pattern: pattern.name },
+        )
     }
 
     /** @param {Track} track */
@@ -283,17 +271,11 @@ export default class TrackCommands {
 
     /** @param {Track} track */
     compactTrack(track) {
-        const before = this.#snapshotTrack(track, TRACK_STATE_KEYS)
-        const result = addLoopToTrackIfPossible(track)
-        if (result.changed) {
-            const after = this.#snapshotTrack(track, TRACK_STATE_KEYS)
-            this.#host.record({
-                desc: `Compact ${track.name}`,
-                params: { track: track.name },
-                execute: () => this.#restoreTrack(track, after, TRACK_STATE_KEYS),
-                undo: () => this.#restoreTrack(track, before, TRACK_STATE_KEYS),
-            })
-        }
+        let result
+        this.#withUndo(track, TRACK_STATE_KEYS, `Compact ${track.name}`, () => {
+            result = addLoopToTrackIfPossible(track)
+            return result.changed ? undefined : false
+        })
         return result
     }
 
@@ -306,30 +288,28 @@ export default class TrackCommands {
 
     /** @param {Track} track @param {string} sampleId */
     changeTrackSound(track, sampleId) {
-        this.#withUndo(
-            track,
-            ['sampleId', 'useAutoAssignSound', 'useSoftSynth'],
-            `Sound on ${track.name}`,
-            () => {
-                track.sampleId = sampleId
-                track.useAutoAssignSound = false
-                track.useSoftSynth = false
-            },
-            { persist: true },
-        )
+        this.#withUndo(track, ['sampleId', 'useAutoAssignSound', 'useSoftSynth'], `Sound on ${track.name}`, () => {
+            track.sampleId = sampleId
+            track.useAutoAssignSound = false
+            track.useSoftSynth = false
+        })
     }
 
-    /** @param {Track} track @param {string} newName */
+    /**
+     * @param {Track} track
+     * @param {string} newName - numbered when another track of the pattern has it
+     * @returns {string} the name given
+     */
     changeTrackName(track, newName) {
-        this.#withUndo(
-            track,
-            ['name'],
-            `Rename track → ${newName}`,
-            () => {
-                track.name = newName
-            },
-            { persist: true },
+        const siblings = appState.patterns.map(getTracksArray).find((tracks) => tracks.includes(track)) ?? []
+        const name = uniqueTrackName(
+            siblings.filter((other) => other !== track),
+            newName,
         )
+        this.#withUndo(track, ['name'], `Rename track → ${name}`, () => {
+            track.name = name
+        })
+        return name
     }
 
     /** @param {string} url @returns {string} */

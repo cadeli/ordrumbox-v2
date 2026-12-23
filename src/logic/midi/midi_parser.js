@@ -34,7 +34,7 @@ function parseMTrkEvents(bytes, dataOffset, length) {
     const events = []
     let pos = dataOffset
     let cursor = 0
-    const end = dataOffset + length
+    const end = Math.min(dataOffset + length, bytes.length)
     let runningStatus = 0
     while (pos < end) {
         const vlq = decodeVLQ(bytes, pos)
@@ -60,6 +60,11 @@ function parseMTrkEvents(bytes, dataOffset, length) {
             })
             pos += 1 + lv.bytesRead + lv.value
             runningStatus = 0
+        } else if (b0 === 0xf0 || b0 === 0xf7) {
+            // SysEx: a length then that many bytes, nothing an import can use
+            const lv = decodeVLQ(bytes, pos)
+            pos += lv.bytesRead + lv.value
+            runningStatus = 0
         } else {
             const hi = b0 & 0xf0
             const channel = b0 & 0x0f
@@ -83,12 +88,12 @@ function parseMTrkEvents(bytes, dataOffset, length) {
 }
 
 /**
- * MThD header. `tempo` (microseconds per quarter note) is NOT produced by the
- * parser: the 0x51 meta event is not read, so it stays absent.
+ * MThD header, plus the tempo read from the tracks.
  * @typedef {object} MidiHeader
  * @property {number} format
  * @property {number} trackCount
  * @property {number} division
+ * @property {number|null} tempo - microseconds per quarter note, null when the file sets none
  */
 
 /**
@@ -111,7 +116,8 @@ function parseMTrkEvents(bytes, dataOffset, length) {
  * @returns {{ header: MidiHeader, tracks: MidiEvent[][], trackNames: string[] }}
  */
 export function parseMidi(bytes) {
-    const header = { format: 0, trackCount: 0, division: 96 }
+    /** @type {MidiHeader} */
+    const header = { format: 0, trackCount: 0, division: 96, tempo: null }
     const tracks = []
 
     let i = 0
@@ -134,34 +140,42 @@ export function parseMidi(bytes) {
         return nameEvent ? String.fromCharCode(...nameEvent.data) : ''
     })
 
+    header.tempo = findTempo(tracks)
+
     return { header, tracks, trackNames }
 }
 
 /**
- * Collect all Note On events from instrument tracks.
- * For format 0: reads track 0 (all channels in one track).
- * For format 1: skips track 0 (tempo/meta only), reads tracks 1+.
- * For format 2: reads all tracks (each is independent).
- * @param {{ header: { format: number }, tracks: Array }} midi - Parsed MIDI object from parseMidi()
+ * The tempo in effect when the first note sounds; a file that sets one only
+ * later gets that one. A pattern has a single tempo, so later changes are dropped.
+ * @param {MidiEvent[][]} tracks
+ * @returns {number|null} microseconds per quarter note
+ */
+function findTempo(tracks) {
+    const events = tracks.flat()
+    const firstNoteTick = events
+        .filter((e) => e.type === 'midi' && e.status === 0x90 && e.velocity > 0)
+        .reduce((min, e) => Math.min(min, e.absTick), Infinity)
+    const tempos = events
+        .filter((e) => e.type === 'meta' && e.metaType === 0x51 && e.data.length === 3)
+        .map((e) => ({ absTick: e.absTick, tempo: (e.data[0] << 16) | (e.data[1] << 8) | e.data[2] }))
+        .filter((t) => t.tempo > 0)
+        .sort((a, b) => a.absTick - b.absTick)
+    return (tempos.filter((t) => t.absTick <= firstNoteTick).at(-1) ?? tempos[0])?.tempo ?? null
+}
+
+/**
+ * Collect all Note On events, of every track: the first track of a format 1 file
+ * usually holds the tempo alone, but some writers put notes in it.
+ * @param {{ tracks: MidiEvent[][] }} midi - Parsed MIDI object from parseMidi()
  * @returns {Array<{ absTick: number, channel: number, note: number, velocity: number, trackIdx: number }>}
  */
 export function findAllNotes(midi) {
-    const noteOns = []
-    const startTrack = midi.header.format === 1 ? 1 : 0
-    for (let ti = startTrack; ti < midi.tracks.length; ti++) {
-        for (const ev of midi.tracks[ti]) {
-            if (ev.type === 'midi' && ev.status === 0x90 && ev.velocity > 0) {
-                noteOns.push({
-                    absTick: ev.absTick,
-                    channel: ev.channel,
-                    note: ev.note,
-                    velocity: ev.velocity,
-                    trackIdx: ti,
-                })
-            }
-        }
-    }
-    return noteOns
+    return midi.tracks.flatMap((events, trackIdx) =>
+        events
+            .filter((ev) => ev.type === 'midi' && ev.status === 0x90 && ev.velocity > 0)
+            .map(({ absTick, channel, note, velocity }) => ({ absTick, channel, note, velocity, trackIdx })),
+    )
 }
 
 /**
@@ -185,8 +199,8 @@ export function isMidiSupported() {
  */
 export function extractProgramChanges(midi) {
     const channelProgram = new Map()
-    for (let ti = 1; ti < midi.tracks.length; ti++) {
-        for (const ev of midi.tracks[ti]) {
+    for (const events of midi.tracks) {
+        for (const ev of events) {
             if (ev.type === 'midi' && ev.status === 0xc0) {
                 channelProgram.set(ev.channel, ev.program)
             }

@@ -73,7 +73,7 @@ describe('GenerationSection — Groove/Engine vs the Auto switch', () => {
     it('does not row-gate the Groove/Engine props — they ride their panel', () => {
         const { container } = mountSection({ name: 'KICK', auto: true })
 
-        for (const key of ['prob_pitch', 'prob_retrig', 'auto_variant', 'auto_density']) {
+        for (const key of ['autoPitchChance', 'autoRetriggerChance', 'autoVariant', 'autoDensity']) {
             expect(hidden(row(container, key))).toBe(false)
         }
     })
@@ -92,18 +92,18 @@ describe('GenerationSection — Groove/Engine vs the Auto switch', () => {
     })
 
     it('keeps the hidden values on the track across an off/on cycle', () => {
-        const track = { name: 'KICK', auto: true, auto_variant: 'roll', auto_density: 0.75 }
+        const track = { name: 'KICK', auto: true, autoVariant: 'roll', autoDensity: 0.75 }
         const { section, container } = mountSection(track)
 
         track.auto = false
         section.sync(track)
-        expect(track.auto_variant).toBe('roll')
-        expect(track.auto_density).toBe(0.75)
+        expect(track.autoVariant).toBe('roll')
+        expect(track.autoDensity).toBe(0.75)
 
         track.auto = true
         section.sync(track)
-        expect(row(container, 'auto_variant').querySelector('select').value).toBe('roll')
-        expect(hidden(row(container, 'auto_variant'))).toBe(false)
+        expect(row(container, 'autoVariant').querySelector('select').value).toBe('roll')
+        expect(hidden(row(container, 'autoVariant'))).toBe(false)
     })
 })
 

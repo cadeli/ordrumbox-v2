@@ -1,7 +1,7 @@
 import { makeAppStateMock } from './helpers/app_state_mock.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { buildMidi, buildDrumMidi, buildEmptyMidi } from './helpers/midi_builder.js'
+import { buildMidi, buildMidiTrack, buildDrumMidi, buildEmptyMidi } from './helpers/midi_builder.js'
 
 const sharedState = makeAppStateMock()
 
@@ -11,8 +11,8 @@ const mockAddPattern = vi.fn((name) => {
     return pattern
 })
 
-const mockAddTrack = vi.fn((pattern, name) => {
-    const track = { name, notes: [], stepsPerBeat: 4 }
+const mockAddTrack = vi.fn((pattern, name, stepsPerBeat = 4) => {
+    const track = { name, notes: [], stepsPerBeat }
     pattern.tracks.push(track)
     return track
 })
@@ -49,7 +49,6 @@ vi.mock('../src/state/sound_registry.js', () => ({
     soundRegistry: {
         sounds: {},
         drumkitList: [],
-        drumkits: {},
     },
     __esModule: true,
 }))
@@ -186,25 +185,170 @@ describe('MidiImportService', () => {
         expect(serviceRegistry.audioEngine.invalidateCache).toHaveBeenCalled()
     })
 
-    it('defaults to 120 BPM (parser does not extract tempo)', async () => {
+    /** Import one KICK track holding `track` extras, and return the created pattern. */
+    async function importKick(track, options = {}) {
         const midiBytes = buildMidi({
-            format: 1,
-            division: 96,
-            tempo: 140,
-            tracks: [
-                {
-                    name: 'KICK',
-                    channel: 9,
-                    notes: [{ tick: 0, note: 36, velocity: 100 }],
-                },
-            ],
+            tracks: [{ name: 'KICK', channel: 9, notes: [{ tick: 0, note: 36, velocity: 100 }], ...track }],
+            ...options,
         })
-        const file = makeFile('tempo_test.mid', midiBytes)
-        const service = new MidiImportService({ registry: serviceRegistry })
-        await service.importFile(file)
+        await new MidiImportService({ registry: serviceRegistry }).importFile(makeFile('kick.mid', midiBytes))
+        return mockAddPattern.mock.results[0].value
+    }
 
-        const pattern = mockAddPattern.mock.results[0].value
-        expect(pattern.bpm).toBe(120)
+    it.each([0, 1])('takes the tempo of a format %i file', async (format) => {
+        expect((await importKick({}, { format, tempo: 140 })).bpm).toBe(140)
+    })
+
+    it('uses the tempo in effect at the first note, not a later change', async () => {
+        const at = (bpm) => Math.round(60_000_000 / bpm)
+        const pattern = await importKick({
+            tempos: [
+                { tick: 96, tempo: at(90) },
+                { tick: 288, tempo: at(170) },
+            ],
+            notes: [{ tick: 192, note: 36, velocity: 100 }],
+        })
+        expect(pattern.bpm).toBe(90)
+    })
+
+    it('keeps an extreme tempo inside the range the app plays', async () => {
+        expect((await importKick({}, { tempo: 900 })).bpm).toBe(300)
+    })
+
+    it('falls back to 120 BPM when the file sets no tempo', async () => {
+        const chunk = buildMidiTrack({ name: 'KICK', channel: 9, notes: [{ tick: 0, note: 36, velocity: 100 }] })
+        const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96]
+        const file = makeFile('no_tempo.mid', new Uint8Array([...header, ...chunk]))
+        await new MidiImportService({ registry: serviceRegistry }).importFile(file)
+        expect(mockAddPattern.mock.results[0].value.bpm).toBe(120)
+    })
+
+    it('reads the notes that follow a SysEx message', async () => {
+        const longSysEx = [0xf0, 0x81, 0x00, ...Array(127).fill(0x10), 0xf7]
+        const pattern = await importKick({
+            rawEvents: [
+                { tick: 0, bytes: [0xf0, 0x05, 0x7e, 0x7f, 0x09, 0x01, 0xf7] }, // GM reset
+                { tick: 96, bytes: longSysEx },
+                { tick: 192, bytes: [0xf7, 0x02, 0x01, 0x02] },
+            ],
+            notes: [0, 96, 192].map((tick) => ({ tick, note: 36, velocity: 100 })),
+        })
+        expect(pattern.tracks.map((t) => [t.name, t.notes.map((n) => [n.beat, n.beatStep])])).toEqual([
+            [
+                'KICK',
+                [
+                    [0, 0],
+                    [1, 0],
+                    [2, 0],
+                ],
+            ],
+        ])
+    })
+
+    describe('keeps every note', () => {
+        /** Import the file and list its notes as `track beat.step pitch`, one array per pattern. */
+        async function importNotes(midi) {
+            const service = new MidiImportService({ registry: serviceRegistry })
+            const result = await service.importFile(makeFile('file.mid', buildMidi(midi)))
+            const patterns = sharedState.patterns.map((p) =>
+                p.tracks.flatMap((t) => t.notes.map((n) => `${t.name} ${n.beat}.${n.beatStep} ${n.pitch}`)),
+            )
+            return { result, patterns }
+        }
+        const drums = (...notes) => ({
+            name: 'Drums',
+            channel: 9,
+            notes: notes.map(([tick, note, velocity = 100]) => ({ tick, note, velocity })),
+        })
+
+        it('plays both GM bass drums on KICK, and the pedal hi-hat on a hi-hat', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([0, 35], [96, 36], [192, 44])] })
+            expect(patterns).toEqual([['KICK 0.0 0', 'KICK 1.0 0', 'CHHK 2.0 0']])
+        })
+
+        it('gathers the keys of one instrument on one track', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([0, 38], [96, 40], [192, 38])] })
+            expect(patterns).toEqual([['SNARE 0.0 0', 'SNARE 1.0 0', 'SNARE 2.0 0']])
+        })
+
+        it('writes one note, the louder, when two keys strike the same sound together', async () => {
+            await importNotes({ tracks: [drums([0, 35, 50], [0, 36, 127])] })
+            expect(sharedState.patterns[0].tracks[0].notes.map((n) => n.velocity)).toEqual([1])
+        })
+
+        it('plays a drum key outside General MIDI on PERC', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([0, 36], [96, 85])] })
+            expect(patterns).toEqual([['KICK 0.0 0', 'PERC 1.0 0']])
+        })
+
+        it('gathers the channels that play the same melodic instrument', async () => {
+            const bass = (channel, tick, note) => ({
+                name: `Bass ${channel}`,
+                channel,
+                programChanges: [{ tick: 0, program: 33 }],
+                notes: [{ tick, note, velocity: 100 }],
+            })
+            const { patterns } = await importNotes({ tracks: [bass(0, 0, 48), bass(1, 96, 51)] })
+            expect(patterns).toEqual([['BASS 0.0 0', 'BASS 1.0 3']])
+        })
+
+        it('keeps the melody of a program that maps to a drum instrument', async () => {
+            const { patterns } = await importNotes({
+                tracks: [
+                    {
+                        name: 'Tubular Bells',
+                        channel: 0,
+                        programChanges: [{ tick: 0, program: 14 }],
+                        notes: [48, 60, 96].map((note, i) => ({ tick: i * 96, note, velocity: 100 })),
+                    },
+                ],
+            })
+            expect(patterns).toEqual([['COWBELL 0.0 0', 'COWBELL 1.0 12', 'COWBELL 2.0 48']])
+        })
+
+        it('reads the notes of the first track of a format 1 file', async () => {
+            const chunk = buildMidiTrack(drums([0, 36]))
+            const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 1, 0, 96]
+            const service = new MidiImportService({ registry: serviceRegistry })
+            const result = await service.importFile(makeFile('one.mid', new Uint8Array([...header, ...chunk])))
+            expect(result.trackCount).toBe(1)
+        })
+
+        it('reads the program changes of a format 0 file', async () => {
+            const { patterns } = await importNotes({
+                format: 0,
+                tracks: [
+                    {
+                        name: 'Bass',
+                        channel: 0,
+                        programChanges: [{ tick: 0, program: 33 }],
+                        notes: [{ tick: 0, note: 48, velocity: 100 }],
+                    },
+                ],
+            })
+            expect(patterns).toEqual([['BASS 0.0 0']])
+        })
+
+        it('rounds a late note to the next beat, or to the next pattern', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([94, 36], [32 * 96 - 2, 36])] })
+            expect(patterns).toEqual([['KICK 1.0 0'], ['KICK 0.0 0']])
+        })
+
+        it('keeps a last note that falls exactly on the start of a new pattern', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([0, 36], [32 * 96, 36])] })
+            expect(patterns).toEqual([['KICK 0.0 0'], ['KICK 0.0 0']])
+        })
+
+        it('uses a finer grid for a track with 32nd notes, and only for that one', async () => {
+            const { patterns } = await importNotes({ tracks: [drums([0, 42], [12, 42], [24, 42], [24, 36])] })
+            expect(patterns).toEqual([['CHH 0.0 0', 'CHH 0.1 0', 'CHH 0.2 0', 'KICK 0.1 0']])
+        })
+
+        it('says so when the file is longer than the patterns it can fill', async () => {
+            const { result } = await importNotes({ tracks: [drums([0, 36], [32 * 16 * 96, 36])] })
+            expect(result.patternCount).toBe(16)
+            expect(result.warning).toContain('1 note')
+        })
     })
 
     it('sets correct beatCount on created pattern', async () => {

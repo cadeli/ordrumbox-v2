@@ -27,7 +27,7 @@ async function loadStartupResources() {
             await services.resourcesLoader.loadDrumkitList(ResourcesLoader.DRUMKITS_URL)
         }
         if (Object.keys(soundRegistry.generatedSounds).length === 0) {
-            await services.resourcesLoader.loadGeneratedSounds(ResourcesLoader.GENERATED_SOUNDS_URL)
+            await services.resourcesLoader.loadGeneratedSounds()
         }
     } catch (e) {
         logger.error('Main', 'Failed to load startup resources', e)
@@ -41,7 +41,7 @@ function restoreInitialView() {
     services.resourcesLoader.restoreSession()
 
     const dkIdx = Math.min(appState.selectedDrumkitIdx, soundRegistry.drumkitList.length - 1)
-    const patIdx = Math.min(appState.selectedPatternIdx, appState.patterns.length - 1)
+    const patternIdx = Math.min(appState.selectedPatternIdx, appState.patterns.length - 1)
 
     playbackEvents.batch(() => {
         emitStructureChanged([], playbackEvents)
@@ -49,7 +49,7 @@ function restoreInitialView() {
     })
 
     services.cmd.setSelectedDrumkitIdx(dkIdx)
-    services.cmd.setSelectedPatternIdx(patIdx)
+    services.cmd.setSelectedPatternIdx(patternIdx)
 
     const savedView = appState.currentView
     const resolvedView = savedView === 'output' ? 'master' : savedView

@@ -3,6 +3,10 @@ const NETWORK_TIMEOUT_MS = 3000
 // scripts/sw_build.mjs rewrites this to true when stamping a release build. While it is
 // false the dev server serves this file, so responses must stay fresh (never stale).
 const RELEASE_BUILD = false
+// scripts/sw_build.mjs lists the scripts, styles and fonts of the release here. The page
+// loads them before the worker controls it, so without this list the first visit would
+// leave nothing to start from offline.
+const BUNDLE_FILES = []
 const PRE_CACHE_ASSETS = [
     './',
     './index.html',
@@ -12,7 +16,9 @@ const PRE_CACHE_ASSETS = [
     './assets/data/kits.json',
     './assets/data/library.json',
     './assets/data/scales.json',
+    './assets/data/settings.json',
     './assets/data/synth_presets.json',
+    ...BUNDLE_FILES,
 ]
 
 self.addEventListener('install', (event) => {

@@ -62,7 +62,7 @@ export default class VoiceFactory {
         const sound = this.sounds[track.sampleId]
         const soundBuffer = sound?.buffer
         if (!soundBuffer) {
-            logger.warn(`VoiceFactory: No soundBuffer for track ${track.name}`)
+            logger.warn('VoiceFactory', `No soundBuffer for track ${track.name}`)
             return null
         }
         return new SampleVoice(this.audioCtx, strip, soundBuffer, this.nodePool, sound)

@@ -51,7 +51,10 @@ export default class KnobBar {
                         // Looked up live: the track's sample can change while
                         // the knob persists.
                         const sound = this.#editor.soundRegistry.sounds[this.#editor.track?.sampleId]
-                        if (sound) sound.decay = v
+                        if (sound) {
+                            sound.decay = v
+                            this.#editor.serviceRegistry.drumkitService?.saveSound(this.#editor.track.sampleId)
+                        }
                     } else {
                         // Continuous knob: coalesce the drag into ONE undo step.
                         this.#editor.serviceRegistry.cmd?.updateTrack(
@@ -95,11 +98,16 @@ export default class KnobBar {
      */
     applyLfo(lfoValues, track) {
         for (const p of KNOB_PROPS) {
-            if (p.lfoKey && track[p.lfoKey]) {
-                const knob = this.getKnob(p.key)
-                if (knob) knob.setValue(lfoValues[p.key] ?? 0)
-            }
+            if (!p.lfoKey) continue
+            const knob = this.getKnob(p.key)
+            if (track[p.lfoKey]) knob?.showModulated(lfoValues[p.key] ?? 0)
+            else knob?.clearModulated()
         }
+    }
+
+    /** Put the track's own values back once the LFOs stop moving the knobs. */
+    clearLfo() {
+        for (const knob of this.#knobs) knob.clearModulated()
     }
 
     destroy() {

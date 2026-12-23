@@ -3,7 +3,7 @@ import { soundRegistry as soundRegistrySingleton } from '../../state/sound_regis
 import InstrumentsManager, { instrumentsManager } from './instruments_manager/index.js'
 import { pickRandom, pickRandomKey } from '../../core/random.js'
 import { detectTrackType } from '../../core/drum_taxonomy.js'
-import { getTracksArray } from '../../core/tracks.js'
+import { baseTrackName, getTracksArray } from '../../core/tracks.js'
 import { NOT_FOUND } from '../../core/constants.js'
 import { logger } from '../../core/logger.js'
 
@@ -15,7 +15,10 @@ const TAG = 'AutoAssign'
  * @param {unknown} name
  * @returns {string} trimmed, upper-cased name — how sound keys are compared
  */
-const normalizeName = (name) => String(name ?? '').trim().toUpperCase()
+const normalizeName = (name) =>
+    String(name ?? '')
+        .trim()
+        .toUpperCase()
 
 export default class AutoAssign {
     static TAG = TAG
@@ -160,6 +163,8 @@ export default class AutoAssign {
     #resolveInstrumentId(trackName) {
         const validInstrumentIds = InstrumentsManager.DATA?.instruments?.map((i) => i.id) ?? []
         if (validInstrumentIds.includes(trackName)) return trackName
+        const baseName = baseTrackName(trackName)
+        if (validInstrumentIds.includes(baseName)) return baseName
         const foundId = instrumentsManager.findInstrumentFromFileName(trackName)?.id
         return foundId && validInstrumentIds.includes(foundId) ? foundId : trackName
     }

@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
+const exportMock = vi.fn(() => new Blob(['midi']))
 const downloadMock = vi.fn()
 vi.mock('../src/logic/midi/midi_exporter.js', () => ({
     default: class {
-        download = downloadMock
+        exportBlob = exportMock
     },
+}))
+vi.mock('../src/ui/components/download.js', () => ({
+    downloadBlob: (...args) => downloadMock(...args),
+    downloadJson: vi.fn(),
 }))
 
 import { appState } from '../src/state/app_state.js'
@@ -59,12 +64,15 @@ describe('ExportSection MIDI branches', () => {
 
         appState.patterns = [{ name: 'Groove', tracks: [] }]
         appState.selectedPatternIdx = 0
+        exportMock.mockClear()
         downloadMock.mockClear()
 
         await toolsPanel.exportMidi()
 
         expect(downloadMock).toHaveBeenCalledTimes(1)
-        const [pattern, filename, options] = downloadMock.mock.calls[0]
+        const [pattern, options] = exportMock.mock.calls[0]
+        const [blob, filename] = downloadMock.mock.calls[0]
+        expect(blob).toBe(exportMock.mock.results[0].value)
         expect(pattern.name).toBe('Groove')
         expect(filename).toBe('ordrumbox-Groove.mid')
         expect(options).toEqual({ loops: 3 })
@@ -74,6 +82,7 @@ describe('ExportSection MIDI branches', () => {
         const toolsPanel = makeToolsPanel()
         appState.patterns = [{ tracks: [] }]
         appState.selectedPatternIdx = 0
+        exportMock.mockClear()
         downloadMock.mockClear()
 
         await toolsPanel.exportMidi()
@@ -81,13 +90,13 @@ describe('ExportSection MIDI branches', () => {
         expect(downloadMock.mock.calls[0][1]).toBe('ordrumbox-pattern.mid')
     })
 
-    it('shows an error toast when download throws', async () => {
+    it('shows an error toast when the export throws', async () => {
         // Expected failure path: silence the deliberate logger.error output.
         const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
         const toolsPanel = makeToolsPanel()
         appState.patterns = [{ name: 'Bad', tracks: [] }]
         appState.selectedPatternIdx = 0
-        downloadMock.mockImplementationOnce(() => {
+        exportMock.mockImplementationOnce(() => {
             throw new Error('encode fail')
         })
 

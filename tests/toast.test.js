@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { showToast } from '../src/core/notify.js'
+import '../src/ui/toast.js'
 
 describe('showToast', () => {
     beforeEach(() => {

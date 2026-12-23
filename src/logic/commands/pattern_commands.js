@@ -42,6 +42,12 @@ export default class PatternCommands {
         return ensurePatternId(pattern, this.#takenIds())
     }
 
+    /** Keeps the selection on an existing pattern after the list got shorter. */
+    #clampSelection() {
+        const lastIdx = Math.max(0, appState.patterns.length - 1)
+        appState.selectedPatternIdx = Math.min(appState.selectedPatternIdx, lastIdx)
+    }
+
     /** @param {string} name @returns {Pattern} */
     addPattern(name) {
         const pattern = this.createPattern(name)
@@ -60,6 +66,7 @@ export default class PatternCommands {
             undo: () => {
                 const i = appState.patterns.indexOf(pattern)
                 if (i >= 0) appState.patterns.splice(i, 1)
+                this.#clampSelection()
                 this.#host.persist()
             },
         })
@@ -71,19 +78,15 @@ export default class PatternCommands {
         if (appState.patterns.length <= 1) return false
         const removedPattern = appState.patterns[idx]
         appState.patterns.splice(idx, 1)
-        if (appState.selectedPatternIdx >= appState.patterns.length) {
-            appState.selectedPatternIdx = appState.patterns.length - 1
-        }
+        this.#clampSelection()
         this.#host.persist()
         this.#host.record({
             desc: `Remove pattern "${removedPattern.name}"`,
             params: { pattern: removedPattern.name, index: idx },
             execute: () => {
                 const i = appState.patterns.indexOf(removedPattern)
-                appState.patterns.splice(i >= 0 ? i : idx, 1)
-                if (appState.selectedPatternIdx >= appState.patterns.length) {
-                    appState.selectedPatternIdx = Math.max(0, appState.patterns.length - 1)
-                }
+                if (i >= 0) appState.patterns.splice(i, 1)
+                this.#clampSelection()
                 this.#host.persist()
             },
             undo: () => {

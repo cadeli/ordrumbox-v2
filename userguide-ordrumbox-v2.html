@@ -240,11 +240,11 @@
                     <tr>
                         <td><strong>Patt | Song</strong></td>
                         <td>
-                            The play mode: what Play and <kbd>Space</kbd> play. <strong>Patt</strong> loops the
-                            selected pattern, <strong>Song</strong> runs the whole song. The mode chosen is lit, and
-                            only this switch changes it: opening another view leaves it as it is. A click also shows the
-                            Song Panel, or the grid in its place. Going back to Patt while a song plays selects the
-                            pattern it was playing.
+                            The play mode: what Play and <kbd>Space</kbd> play. <strong>Patt</strong> loops the selected
+                            pattern, <strong>Song</strong> runs the whole song. The mode chosen is lit, and only this
+                            switch changes it: opening another view leaves it as it is. A click also shows the Song
+                            Panel, or the grid in its place. Going back to Patt while a song plays selects the pattern
+                            it was playing.
                         </td>
                     </tr>
                     <tr>
@@ -510,7 +510,9 @@
                         <td>Right-click track row</td>
                         <td>
                             Track menu: Rename track, Copy track, Paste tracks, Duplicate track, Delete track,
-                            Randomize, Clear notes
+                            Randomize, Clear notes. A name another track of the pattern already has gets a number (<em
+                                >KICK 2</em
+                            >): each track keeps its own volume, pan and effects
                         </td>
                     </tr>
                 </tbody>
@@ -1270,7 +1272,7 @@
                     Base note = the instrument's GM key, otherwise C3 (48); melodic samples with a root note use it as
                     base. Pitch = track pitch + note pitch (+ pitch LFO)
                 </li>
-                <li>Velocity (0&ndash;127) is the note velocity &times; 127; a velocity LFO replaces it</li>
+                <li>Velocity (0&ndash;127) is the note velocity &times; 127; a velocity LFO scales it</li>
                 <li>Every note is written as a fixed 16th-note (24 MIDI ticks) note on/off pair</li>
                 <li>Not exported: pan, filter LFOs and other parameters without a MIDI equivalent</li>
                 <li><strong>Loops</strong> repeats the pattern in the file (each loop offset by the pattern length)</li>
@@ -1294,8 +1296,21 @@
             <h3>Import Tab</h3>
             <p>
                 <strong>Import MIDI</strong> opens a file picker for <code>.mid</code> / <code>.midi</code> files and
-                imports the file into new patterns. A long file is split into patterns of 32 beats, up to 16 patterns.
+                imports the file into new patterns, at the tempo of the file (120 BPM when it sets none; tempo changes
+                after the first note are ignored). A long file is split into patterns of 32 beats, up to 16 patterns; a
+                message tells how many notes come after that.
             </p>
+            <ul>
+                <li>
+                    Each instrument gets one track: drum keys and channels that map to the same instrument (both GM
+                    snares, two bass channels) are gathered on it
+                </li>
+                <li>
+                    Notes are placed on the nearest step, with 4 steps per beat, or 8 on the tracks that need it (32nd
+                    notes); the same sound twice on one step is written once, at the higher velocity
+                </li>
+                <li>A drum key without an instrument of its own plays on <code>PERC</code></li>
+            </ul>
             <p>
                 JSON patterns are imported with <strong>↑</strong> in the pattern header; folders of samples with
                 <strong>Import Directory</strong> in the Drumkit Manager.
@@ -1318,7 +1333,10 @@
                 <tbody>
                     <tr>
                         <td><strong>Output</strong></td>
-                        <td>MIDI output device</td>
+                        <td>
+                            MIDI output device. It receives the notes of the pattern or song being played and the
+                            previewed notes, on the same channels and keys as the MIDI export, plus the MIDI clock
+                        </td>
                     </tr>
                     <tr>
                         <td><strong>Enable MIDI</strong></td>
@@ -1351,13 +1369,13 @@
                     </tr>
                     <tr>
                         <td><strong>Clear Patterns / Drumkits / Samples</strong></td>
-                        <td>Empties that part of the cache</td>
+                        <td>Empties that part of the cache, your own work included, after a confirmation</td>
                     </tr>
                     <tr>
                         <td><strong>Factory Reset</strong></td>
                         <td>
-                            <strong>Clears all cached data at once, without confirmation.</strong> Export anything you
-                            want to keep first.
+                            <strong>Deletes all your data at once, saved songs included</strong>, after a confirmation.
+                            Export anything you want to keep first.
                         </td>
                     </tr>
                 </tbody>
@@ -1606,7 +1624,7 @@
                         <td><strong>pitchPunch</strong></td>
                         <td>0–1</td>
                         <td>0</td>
-                        <td>Amount of the pitch punch at the start of the note</td>
+                        <td>Pitch drop at the start of the note, in 60 ms: 1 starts it 24 semitones higher</td>
                     </tr>
                 </tbody>
             </table>
@@ -2194,7 +2212,9 @@
             <h2 id="11-drumkit-manager">11. Drumkit Manager</h2>
             <p>
                 The Drumkit Manager lets you inspect and edit the samples of a drumkit. Open it by clicking the
-                <strong>Drumkit</strong> label in the toolbar, or with the <strong>Kit</strong> view button.
+                <strong>Drumkit</strong> label in the toolbar, or with the <strong>Kit</strong> view button. Your
+                changes are saved in the browser; <strong>Clear Drumkits</strong> and
+                <strong>Clear Samples</strong> (Tools, Cache tab) bring the original kits back at the next start.
             </p>
             <h3>Header Actions</h3>
             <table>

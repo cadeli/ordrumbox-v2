@@ -42,8 +42,8 @@ export default class Analyzer {
         }
 
         const channels = []
-        for (let channelIndex = 0; channelIndex < audioBuffer.numberOfChannels; channelIndex++) {
-            channels.push(audioBuffer.getChannelData(channelIndex))
+        for (let channelIdx = 0; channelIdx < audioBuffer.numberOfChannels; channelIdx++) {
+            channels.push(audioBuffer.getChannelData(channelIdx))
         }
 
         const monoData = this.mixToMono(channels)
@@ -163,9 +163,9 @@ export default class Analyzer {
         const channels = Array.from({ length: numberOfChannels }, () => new Float32Array(frameCount))
 
         let pointer = dataOffset
-        for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
-            for (let channelIndex = 0; channelIndex < numberOfChannels; channelIndex++) {
-                channels[channelIndex][frameIndex] = this.readSample(view, pointer, format, bitsPerSample)
+        for (let frameIdx = 0; frameIdx < frameCount; frameIdx++) {
+            for (let channelIdx = 0; channelIdx < numberOfChannels; channelIdx++) {
+                channels[channelIdx][frameIdx] = this.readSample(view, pointer, format, bitsPerSample)
                 pointer += bytesPerSample
             }
         }
@@ -189,16 +189,16 @@ export default class Analyzer {
         const length = Math.min(...channels.map((channel) => channel.length))
         const mono = new Float32Array(length)
 
-        for (let channelIndex = 0; channelIndex < channels.length; channelIndex++) {
-            const channel = channels[channelIndex]
-            for (let sampleIndex = 0; sampleIndex < length; sampleIndex++) {
-                mono[sampleIndex] += channel[sampleIndex]
+        for (let channelIdx = 0; channelIdx < channels.length; channelIdx++) {
+            const channel = channels[channelIdx]
+            for (let sampleIdx = 0; sampleIdx < length; sampleIdx++) {
+                mono[sampleIdx] += channel[sampleIdx]
             }
         }
 
         const scale = 1 / channels.length
-        for (let sampleIndex = 0; sampleIndex < length; sampleIndex++) {
-            mono[sampleIndex] *= scale
+        for (let sampleIdx = 0; sampleIdx < length; sampleIdx++) {
+            mono[sampleIdx] *= scale
         }
 
         return mono
@@ -208,9 +208,9 @@ export default class Analyzer {
         const points = clamp(envelopePoints, 1, samples.length)
         const envelope = []
 
-        for (let pointIndex = 0; pointIndex < points; pointIndex++) {
-            const start = Math.floor((pointIndex * samples.length) / points)
-            const end = Math.min(samples.length, Math.floor(((pointIndex + 1) * samples.length) / points))
+        for (let pointIdx = 0; pointIdx < points; pointIdx++) {
+            const start = Math.floor((pointIdx * samples.length) / points)
+            const end = Math.min(samples.length, Math.floor(((pointIdx + 1) * samples.length) / points))
             let peak = 0
 
             for (let index = start; index < end; index++) {
@@ -423,9 +423,9 @@ export default class Analyzer {
             let real = 0
             let imag = 0
 
-            for (let sampleIndex = 0; sampleIndex < size; sampleIndex++) {
-                const phase = (2 * Math.PI * bin * sampleIndex) / size
-                const sample = realInput[sampleIndex]
+            for (let sampleIdx = 0; sampleIdx < size; sampleIdx++) {
+                const phase = (2 * Math.PI * bin * sampleIdx) / size
+                const sample = realInput[sampleIdx]
                 real += sample * Math.cos(phase)
                 imag -= sample * Math.sin(phase)
             }

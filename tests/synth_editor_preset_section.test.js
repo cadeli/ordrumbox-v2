@@ -166,6 +166,29 @@ describe('PresetSection', () => {
             expect(soundRegistry.generatedSounds['BASS1_copy']).toBeDefined()
         })
 
+        it('duplicating the same preset again keeps the first copy', () => {
+            soundRegistry.generatedSounds = { BASS1: makeGeneratedSound() }
+            const { editor } = setupEditor(makeTrack())
+            editor.model.loadPreset('BASS1')
+            editor.presets.duplicatePreset()
+            soundRegistry.generatedSounds['BASS1_copy'].filter.freq = 1234
+            editor.model.loadPreset('BASS1')
+            editor.presets.duplicatePreset()
+            expect(editor.model.editKey).toBe('BASS1_copy_2')
+            expect(soundRegistry.generatedSounds['BASS1_copy'].filter.freq).toBe(1234)
+        })
+
+        it('an edit made just before duplicating stays on the original too', () => {
+            soundRegistry.generatedSounds = { BASS1: makeGeneratedSound() }
+            const { editor } = setupEditor(makeTrack())
+            editor.model.loadPreset('BASS1')
+            editor.model.draft.filter.freq = 500
+            editor.model.commit(true)
+            editor.presets.duplicatePreset()
+            expect(soundRegistry.generatedSounds.BASS1.filter.freq).toBe(500)
+            expect(soundRegistry.generatedSounds['BASS1_copy'].filter.freq).toBe(500)
+        })
+
         it('does nothing when no preset is loaded', () => {
             soundRegistry.generatedSounds = { BASS1: makeGeneratedSound() }
             const { editor } = setupEditor(makeTrack())
@@ -324,28 +347,6 @@ describe('PresetSection', () => {
             soundRegistry.generatedSounds = {}
             const { editor } = setupEditor(makeTrack())
             expect(() => editor.presets.navigatePreset(1)).not.toThrow()
-        })
-    })
-
-    describe('randomizePreset', () => {
-        it('modifies draft values', () => {
-            soundRegistry.generatedSounds = { BASS1: makeGeneratedSound() }
-            serviceRegistry.audioEngine = { setGeneratedSounds: vi.fn() }
-            const { editor } = setupEditor(makeTrack())
-            editor.showPanel()
-            editor.model.loadPreset('BASS1')
-
-            const draftBefore = JSON.stringify(editor.model.draft)
-            editor.presets.randomizePreset()
-            const draftAfter = JSON.stringify(editor.model.draft)
-
-            expect(draftAfter).not.toBe(draftBefore)
-        })
-
-        it('does nothing when no draft is loaded', () => {
-            const { editor } = setupEditor(makeTrack())
-            editor.model.draft = null
-            expect(() => editor.presets.randomizePreset()).not.toThrow()
         })
     })
 

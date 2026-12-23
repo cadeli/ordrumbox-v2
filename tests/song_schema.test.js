@@ -304,7 +304,6 @@ describe('normalizeSong', () => {
         expect(normalizeSong([], ids).ok).toBe(false)
         expect(normalizeSong('x', ids).ok).toBe(false)
     })
-
 })
 
 describe('normalizeSongs', () => {

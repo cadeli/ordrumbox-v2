@@ -1,17 +1,14 @@
-// src/ui/tools_panel/import_section.js — Tools "Import" tab (MIDI file import).
+// src/ui/tools_panel/midi_import_section.js — Tools "Import" tab (MIDI file import).
 
 import { showToast } from '../../core/notify.js'
 import { logger } from '../../core/logger.js'
-import MidiImportService from '../../logic/services/midi_import_service.js'
 
-export default class ImportSection {
+export default class MidiImportSection {
     #panel
-    #midiImportService
 
     /** @param {import('../tools_panel.js').default} panel */
     constructor(panel) {
         this.#panel = panel
-        this.#midiImportService = new MidiImportService({ registry: this.#panel.serviceRegistry })
     }
 
     html() {
@@ -38,7 +35,7 @@ export default class ImportSection {
         if (!file) return
 
         try {
-            const result = await this.#midiImportService.importFile(file)
+            const result = await this.#panel.serviceRegistry.midiImportService.importFile(file)
             if (result?.warning) {
                 showToast(result.warning, 'warning')
             } else if (result?.message) {
@@ -48,6 +45,6 @@ export default class ImportSection {
             logger.error('ToolsPanel', 'MIDI Import failed', err)
             showToast('MIDI Import failed: ' + err.message, 'error')
         }
-        /** @type {HTMLInputElement} */ (e.target).value = ''
+        ;/** @type {HTMLInputElement} */ (e.target).value = ''
     }
 }

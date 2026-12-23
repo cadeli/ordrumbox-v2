@@ -9,15 +9,8 @@
  * so all features are faithfully reflected: track loops, every/Phase,
  * retrigger, arpeggio, and euclidean fill.
  *
- * LFO modulation
- * ──────────────
- *   For each note, the track's velocityLfo and pitchLfo are evaluated at the
- *   note's engine tick. Both now follow what the app plays: pitchLfo is ADDED in
- *   semitones to the note + track pitch, and velocityLfo SCALES the note velocity
- *   (live it scales the strip gain — MIDI has no track gain, so scaling the note
- *   is the closest faithful export). filterFreq/filterQ LFOs have no MIDI
- *   equivalent and are ignored. panLfo is also ignored (MIDI Note On has no
- *   per-note pan).
+ * Channels, keys, velocities and track LFOs come from midi_mapping.js, shared with
+ * the live MIDI output. Filter LFOs and panLfo have no MIDI equivalent.
  *
  * Timing bridge
  * ─────────────
@@ -30,10 +23,8 @@ import InstrumentsManager from '../services/instruments_manager/index.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { recomputeFlatNotes, computeTickCountForPattern } from '../../patterns/pattern_engine.js'
 import { TICK } from '../../core/constants.js'
-import { computeLfoValue } from '../../audio/math.js'
-import { clamp } from '../../core/numbers.js'
 import { hasAnySolo, shouldTrackPlay } from '../../core/tracks.js'
-import { downloadBlob } from '../../core/download.js'
+import { assignChannels, flatNoteToMidi } from './midi_mapping.js'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -41,10 +32,7 @@ import { downloadBlob } from '../../core/download.js'
 export const PPQN = 96
 const TICKS_PER_BEAT = PPQN // 96 MIDI ticks per beat (quarter note)
 const MIDI_RATIO = TICKS_PER_BEAT / TICK // 3 midi ticks per engine tick
-const DRUM_CHANNEL = 9 // 0-indexed = MIDI channel 10
 const NOTE_DURATION = 24 // ticks (1/16th at PPQN=96)
-const DEFAULT_MIDI_NOTE = 36 // Bass Drum 1 fallback
-export const C3_MIDI_NOTE = 48 // orDrumbox pitch 0 = C3
 
 // ─── Low-level binary helpers ─────────────────────────────────────────────────
 
@@ -96,50 +84,6 @@ function buildTempoTrack(bpm) {
             Array.from('orDrumbox Pattern', (c) => c.charCodeAt(0)),
         ),
     ])
-}
-
-// ─── Instrument resolution ────────────────────────────────────────────────────
-
-function assignChannels(instrumentsManager, trackNames, soundRegistry = null) {
-    const channelMap = new Map()
-    let nextMelodicChannel = 0
-
-    for (const name of trackNames) {
-        const trimmed = name?.trim().toUpperCase() ?? ''
-        const instrument = instrumentsManager.findByName(trimmed)
-
-        if (instrument && instrument.midi && instrument.midi.length > 0) {
-            const mapping = instrument.midi[0]
-            const isDrum = instrument.drum === true
-            const channel = isDrum ? DRUM_CHANNEL : nextMelodicChannel++
-            const rawKey = mapping.key != null ? parseInt(mapping.key, 10) : NaN
-            const rawProg = mapping.program != null ? parseInt(mapping.program, 10) : NaN
-            const program = Number.isFinite(rawProg) ? rawProg : null
-
-            let midiNote = Number.isFinite(rawKey) ? rawKey : C3_MIDI_NOTE
-
-            if (soundRegistry && !isDrum) {
-                const sampleRootMidi = resolveRootMidiFromSounds(name, soundRegistry)
-                if (sampleRootMidi != null) midiNote = sampleRootMidi
-            }
-
-            channelMap.set(name, { midiNote, channel, isDrum, program })
-            continue
-        }
-
-        channelMap.set(name, { midiNote: DEFAULT_MIDI_NOTE, channel: DRUM_CHANNEL, isDrum: true, program: null })
-    }
-    return channelMap
-}
-
-function resolveRootMidiFromSounds(trackName, soundRegistry) {
-    const upper = trackName?.trim().toUpperCase() ?? ''
-    for (const sound of Object.values(soundRegistry.sounds ?? {})) {
-        if (sound.rootMidi != null && upper.includes(sound.key?.toUpperCase() ?? '')) {
-            return sound.rootMidi
-        }
-    }
-    return null
 }
 
 // ─── Engine-driven instrument track builder ───────────────────────────────────
@@ -218,16 +162,11 @@ export default class MidiExporter {
 
         const anySolo = hasAnySolo(tracks)
         const unmutedNames = tracks.filter((t) => shouldTrackPlay(t, anySolo)).map((t) => t.name)
-        const channelMap = assignChannels(this.instrumentsManager, unmutedNames, soundRegistry)
+        const channelMap = assignChannels(this.instrumentsManager, unmutedNames, soundRegistry.sounds)
 
         for (const track of tracks) {
             if (!shouldTrackPlay(track, anySolo)) continue
-            const resolved = channelMap.get(track.name) ?? {
-                midiNote: DEFAULT_MIDI_NOTE,
-                channel: DRUM_CHANNEL,
-                isDrum: true,
-                program: null,
-            }
+            const resolved = channelMap.get(track.name)
             trackData.set(track.name, {
                 midiNote: resolved.midiNote,
                 channel: resolved.channel,
@@ -245,35 +184,9 @@ export default class MidiExporter {
                 const absMidiTick = engineTick * MIDI_RATIO + loopMidiOffset
 
                 for (const fn of flatNotes) {
-                    const name = fn.track.name
-                    if (!trackData.has(name)) continue
-                    const td = trackData.get(name)
-
-                    let velocity = fn.note.velocity ?? 0.8
-                    if (fn.track.velocityLfo) {
-                        // Live, velocityLfo scales the STRIP GAIN (step_lfo.js), i.e.
-                        // it is a track-level level LFO. MIDI has no track gain, so
-                        // the faithful approximation is to scale each note velocity
-                        // by it. It used to REPLACE the velocity, which threw the
-                        // note's own value away and made the export louder or
-                        // quieter than what the app plays.
-                        const lfoVal = computeLfoValue(fn.track.velocityLfo, engineTick, tickCountForPattern)
-                        velocity = clamp(velocity * lfoVal, 0, 1)
-                    }
-
-                    // Live, pitchLfo is ADDITIVE in semitones on top of the note
-                    // pitch (sample_voice.js multiplies the playback rate by it), so
-                    // it used to be wrong here: the exporter REPLACED the note's own
-                    // pitch with the LFO value, and an exported pattern came out at
-                    // a different pitch than the app played.
-                    let pitchOffset = (fn.note.pitch ?? 0) + (fn.track.pitch ?? 0)
-                    if (fn.track.pitchLfo) {
-                        pitchOffset += computeLfoValue(fn.track.pitchLfo, engineTick, tickCountForPattern)
-                    }
-
-                    const noteKey = clamp(td.midiNote + pitchOffset, 0, 127)
-                    const midiVel = Math.round(velocity * 127)
-                    td.events.push({ absMidiTick, noteKey, velocity: midiVel })
+                    const td = trackData.get(fn.track.name)
+                    if (!td) continue
+                    td.events.push({ absMidiTick, ...flatNoteToMidi(fn, td.midiNote, engineTick) })
                 }
             }
         }
@@ -291,9 +204,9 @@ export default class MidiExporter {
         return new Uint8Array(allBytes)
     }
 
-    download(pattern, filename, options = {}) {
+    /** Same as export(), as a file content. */
+    exportBlob(pattern, options = {}) {
         const bytes = this.export(pattern, options)
-        const blob = new Blob([/** @type {BlobPart} */ (bytes)], { type: 'audio/midi' })
-        downloadBlob(blob, filename ?? `${pattern.name ?? 'pattern'}.mid`)
+        return new Blob([/** @type {BlobPart} */ (bytes)], { type: 'audio/midi' })
     }
 }

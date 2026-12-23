@@ -2,11 +2,7 @@ import { getPanFromTrackName } from '../core/drum_taxonomy.js'
 import { getTracksArray } from '../core/tracks.js'
 import { toFiniteNumber } from '../core/numbers.js'
 import { normalizeTrack } from '../model/track_schema.js'
-import {
-    compactArrayToNote,
-    isCompactFormat,
-    normalizeNote,
-} from '../core/note_schema.js'
+import { compactArrayToNote, isCompactFormat, normalizeNote } from '../core/note_schema.js'
 import { ensurePatternId } from '../core/ids.js'
 import { normalizeSongs } from '../model/song_schema.js'
 

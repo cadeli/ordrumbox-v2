@@ -23,7 +23,7 @@ const ALLOWED_STATIC = {
     patterns: ['patterns', 'core', 'model', 'state'],
     cache: ['cache', 'core'],
     loader: ['loader', 'cache', 'core', 'patterns', 'state'],
-    audio: ['audio', 'core', 'model', 'state', 'patterns', 'loader', 'logic'],
+    audio: ['audio', 'core', 'model', 'state', 'patterns'],
     logic: ['logic', 'core', 'model', 'state', 'patterns', 'audio', 'cache', 'loader'],
     ui: ['ui', 'core', 'model', 'state', 'patterns', 'audio', 'logic', 'cache', 'loader'],
     bootstrap: ['bootstrap', '(root)', 'core', 'loader', 'logic', 'patterns', 'state', 'ui'],
@@ -141,6 +141,16 @@ describe('module graph', () => {
     it('ui modules are never imported from outside ui/bootstrap/root', () => {
         const violations = staticEdges
             .filter((edge) => layerOf(edge.to) === 'ui' && !['ui', 'bootstrap', '(root)'].includes(layerOf(edge.from)))
+            .map(describeEdge)
+        expect(violations).toEqual([])
+    })
+
+    it('only the bootstrap imports the service container, even dynamically', () => {
+        const violations = [...staticEdges, ...dynamicEdges]
+            .filter(
+                (edge) =>
+                    edge.to.endsWith('service_loader.js') && !['bootstrap', '(root)'].includes(layerOf(edge.from)),
+            )
             .map(describeEdge)
         expect(violations).toEqual([])
     })

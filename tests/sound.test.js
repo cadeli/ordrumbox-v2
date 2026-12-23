@@ -414,27 +414,27 @@ describe('Sound', () => {
 
     // ── updateStripFromTrack caching ──────────────────────────────────
 
-    it('updateStripFromTrack skips second call with the same paramRevision (cache hit)', () => {
+    it('updateStripFromTrack skips the second call when no parameter changed', () => {
         const strip = makeStrip()
-        const track = { name: 'KICK', paramRevision: 1, filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
+        const track = { name: 'KICK', filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
         sound.updateStripFromTrack(strip, track, 1.0)
         const firstCallCount = strip.updateFilter.mock.calls.length
         sound.updateStripFromTrack(strip, track, 1.0)
         expect(strip.updateFilter.mock.calls.length).toBe(firstCallCount)
     })
 
-    it('updateStripFromTrack re-applies when paramRevision changes', () => {
+    it('updateStripFromTrack re-applies when a parameter changes', () => {
         const strip = makeStrip()
-        const track = { name: 'KICK', paramRevision: 1, filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
+        const track = { name: 'KICK', filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
         sound.updateStripFromTrack(strip, track, 1.0)
-        track.paramRevision = 2
+        track.filterFreq = 0.6
         sound.updateStripFromTrack(strip, track, 1.0)
         expect(strip.updateFilter).toHaveBeenCalledTimes(2)
     })
 
     it('invalidateStripCache forces re-apply on next call', () => {
         const strip = makeStrip()
-        const track = { name: 'KICK', paramRevision: 1, filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
+        const track = { name: 'KICK', filterType: 'lowpass', filterFreq: 0.5, filterQ: 0.7 }
         sound.updateStripFromTrack(strip, track, 1.0)
         const firstCallCount = strip.updateFilter.mock.calls.length
         sound.invalidateStripCache('KICK')

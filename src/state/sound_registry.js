@@ -10,7 +10,7 @@ import { MASTER_BUS_DEFAULTS, SESSION_DEFAULTS } from '../core/constants.js'
  *   in the whole repo: it used to be written as `kit_name` while the UI read
  *   `kitName`, so the kit column of the sound section was empty for every real
  *   entry)
- * @property {string} [display_name]
+ * @property {string} [displayName]
  * @property {AudioBuffer} [buffer]
  * @property {number} [index] import order, set when added
  * @property {boolean} [isLoad] sample imported from a file
@@ -29,7 +29,6 @@ class SoundRegistry {
         scales: {},
         generatedSounds: {},
         drumkitList: [],
-        drumkits: {},
         leds: {},
         settings: {
             loaded: false,
@@ -55,7 +54,6 @@ class SoundRegistry {
         this.scales = {}
         this.generatedSounds = {}
         this.drumkitList = []
-        this.drumkits = {}
         this.leds = {}
         this.settings = structuredClone(SoundRegistry.DEFAULTS.settings)
     }

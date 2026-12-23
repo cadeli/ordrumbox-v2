@@ -264,141 +264,44 @@ describe('IDB Cache', () => {
         expect(cache.formatDate(ts)).toBe('2025-06-15 14:30')
     })
 
-    // ── Version validation ──────────────────────────────────────────
+    // ── User data never expires ─────────────────────────────────────
 
-    it('getCachedPatterns returns null when stored version differs', async () => {
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const tx = db.transaction('patterns', 'readwrite')
-        tx.objectStore('patterns').put(
-            { data: { old: true }, savedAt: Date.now(), size: 10, version: '0.0.1', store: 'patterns' },
-            'song_data',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
+    it('keeps what the user stored, whatever its age and the app version that wrote it', async () => {
+        const { idbPut } = await import('../src/core/idb.js')
+        const { ASSETS_REVISION } = await import('../src/core/constants.js')
+        const entry = (data) => ({ data, savedAt: 0, version: '0.0.1', assetsRevision: ASSETS_REVISION })
+        await idbPut('patterns', 'song_data', entry('patterns'))
+        await idbPut('drumkits', 'drumkits_data', entry('kits'))
+        await idbPut('samples', 'my_kick.wav', entry('sample'))
+        await idbPut('generated_sounds', 'generated_sounds_data', entry('presets'))
 
-        const result = await cache.getCachedPatterns()
-        expect(result).toBeNull()
-    })
-
-    it('getCachedDrumkits returns null when stored version differs', async () => {
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const tx = db.transaction('drumkits', 'readwrite')
-        tx.objectStore('drumkits').put(
-            { data: { old: true }, savedAt: Date.now(), size: 10, version: '0.0.1', store: 'drumkits' },
-            'drumkits_data',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
-
-        const result = await cache.getCachedDrumkits()
-        expect(result).toBeNull()
+        expect(await cache.getCachedPatterns()).toBe('patterns')
+        expect(await cache.getCachedDrumkits()).toBe('kits')
+        expect(await cache.getCachedSample('my_kick.wav')).toBe('sample')
+        // presets of another version are read apart, to be merged with the shipped ones
+        expect(await cache.getCachedGeneratedSounds()).toBeNull()
+        expect(await cache.getCachedGeneratedSounds({ anyVersion: true })).toBe('presets')
     })
 
     it('drops kits and shipped samples of an older assets revision, never imported ones', async () => {
         const { APP_VERSION, ASSETS_REVISION } = await import('../src/core/constants.js')
         const { idbPut } = await import('../src/core/idb.js')
-        const entry = (data) => ({ data, savedAt: Date.now(), version: APP_VERSION, assetsRevision: ASSETS_REVISION - 1 })
+        const entry = (data) => ({
+            data,
+            savedAt: Date.now(),
+            version: APP_VERSION,
+            assetsRevision: ASSETS_REVISION - 1,
+        })
         await idbPut('drumkits', 'drumkits_data', entry([{ name: 'mine' }]))
         await idbPut('samples', 'electro/kick.wav', entry('shipped'))
         await idbPut('samples', 'my_kick.wav', entry('imported'))
+        await idbPut('samples', 'electro/snare.wav', { ...entry('replaced'), isUserSample: true })
 
         expect(await cache.getCachedDrumkits()).toBeNull()
         expect(await cache.getCachedDrumkits({ anyRevision: true })).toEqual([{ name: 'mine' }])
         expect(await cache.getCachedSample('electro/kick.wav')).toBeNull()
         expect(await cache.getCachedSample('my_kick.wav')).toBe('imported')
-    })
-
-    it('getCachedSample returns null when stored version differs', async () => {
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const tx = db.transaction('samples', 'readwrite')
-        tx.objectStore('samples').put(
-            { data: new ArrayBuffer(64), savedAt: Date.now(), size: 64, version: '0.0.1', store: 'samples' },
-            'stale.wav',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
-
-        const result = await cache.getCachedSample('stale.wav')
-        expect(result).toBeNull()
-    })
-
-    // ── TTL expiry ──────────────────────────────────────────────────
-
-    it('getCachedPatterns returns null when TTL expired (8 days old)', async () => {
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const eightDaysAgo = Date.now() - 8 * 24 * 60 * 60 * 1000
-        const tx = db.transaction('patterns', 'readwrite')
-        tx.objectStore('patterns').put(
-            { data: { expired: true }, savedAt: eightDaysAgo, size: 10, version: '2.0.0', store: 'patterns' },
-            'song_data',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
-
-        const result = await cache.getCachedPatterns()
-        expect(result).toBeNull()
-    })
-
-    it('getCachedSample accepts entries within TTL (15 days old, 30-day TTL)', async () => {
-        const buf = new ArrayBuffer(256)
-        await cache.cacheSample('recent.wav', buf)
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const fifteenDaysAgo = Date.now() - 15 * 24 * 60 * 60 * 1000
-        const tx = db.transaction('samples', 'readwrite')
-        tx.objectStore('samples').put(
-            { data: buf, savedAt: fifteenDaysAgo, size: 256, version: '2.0.1', store: 'samples' },
-            'fresh.wav',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
-
-        const result = await cache.getCachedSample('fresh.wav')
-        expect(result).toBe(buf)
-    })
-
-    it('getCachedSample returns null when TTL expired (31 days old)', async () => {
-        const db = await new Promise((resolve) => {
-            const req = globalThis.indexedDB.open('ordrumbox')
-            req.onsuccess = () => resolve(req.result)
-        })
-        const thirtyOneDaysAgo = Date.now() - 31 * 24 * 60 * 60 * 1000
-        const tx = db.transaction('samples', 'readwrite')
-        tx.objectStore('samples').put(
-            { data: new ArrayBuffer(64), savedAt: thirtyOneDaysAgo, size: 64, version: '2.0.1', store: 'samples' },
-            'old.wav',
-        )
-        await new Promise((r) => {
-            tx.oncomplete = r
-        })
-        db.close()
-
-        const result = await cache.getCachedSample('old.wav')
-        expect(result).toBeNull()
+        expect(await cache.getCachedSample('electro/snare.wav')).toBe('replaced')
     })
 
     it('wrapWithMeta includes version field', async () => {

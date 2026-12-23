@@ -17,7 +17,6 @@ export default class PatternGridDrag {
     #trackIdx = -1
 
     /** @param {import('../pattern_panel.js').default} editor */
-    /** @param {import('../pattern_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
         this.#drag = new NoteDrag({
@@ -29,9 +28,7 @@ export default class PatternGridDrag {
     /** Starts a gesture when the press landed on a filled cell. @param {MouseEvent} e */
     onMouseDown(e) {
         if (e.button !== 0) return
-        const cellEl = /** @type {HTMLElement} */ (
-            /** @type {Element|null} */ (e.target)?.closest?.('.pp-cell.filled')
-        )
+        const cellEl = /** @type {HTMLElement} */ (/** @type {Element|null} */ (e.target)?.closest?.('.pp-cell.filled'))
         if (!cellEl) return
         const trackIdx = parseInt(cellEl.dataset.track, 10)
         const beat = parseInt(cellEl.dataset.beat, 10)
@@ -43,9 +40,7 @@ export default class PatternGridDrag {
         if (!stepNotes?.length) return
 
         // One slice per voice: the slice under the pointer is the note edited.
-        const sliceEl = /** @type {HTMLElement} */ (
-            /** @type {Element|null} */ (e.target)?.closest?.('.pp-note-slice')
-        )
+        const sliceEl = /** @type {HTMLElement} */ (/** @type {Element|null} */ (e.target)?.closest?.('.pp-note-slice'))
         const voiceIdx = sliceEl ? parseInt(sliceEl.dataset.voiceIdx, 10) : 0
         const note = stepNotes[Math.min(voiceIdx, stepNotes.length - 1)]
 
@@ -72,9 +67,7 @@ export default class PatternGridDrag {
     /** A drag produces no click, so the selection it needs is made here. */
     #selectNote(note) {
         const track = this.#editor.resolveTrack(this.#trackIdx)
-        this.#editor.selectedNote = note
-        this.#editor.gridTrackIdx = this.#trackIdx
-        this.#editor.selectedByPointer = true
+        this.#editor.gridSelection.selectNote(this.#trackIdx, note, { isPicked: true })
         this.#editor.applySelection()
         emitNotePicked({
             bus: this.#editor.playbackEvents,

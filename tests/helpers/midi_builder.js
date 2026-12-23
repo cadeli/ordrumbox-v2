@@ -125,6 +125,8 @@ export function buildMTrk(eventBytes) {
  *   Program change events at specific ticks.
  * @property {{ tick: number, tempo: number }[]} [tempos=[]]
  *   Tempo change events at specific ticks (tempo in microseconds per quarter).
+ * @property {{ tick: number, bytes: number[] }[]} [rawEvents=[]]
+ *   Raw event bytes at specific ticks (SysEx…), written before the notes of the same tick.
  */
 
 /**
@@ -135,7 +137,7 @@ export function buildMTrk(eventBytes) {
  * @returns {number[]}
  */
 export function buildMidiTrack(track, ppqn = 96) {
-    const { name = '', channel = 9, notes = [], programChanges = [], tempos = [] } = track
+    const { name = '', channel = 9, notes = [], programChanges = [], tempos = [], rawEvents = [] } = track
 
     // Collect all events with their absolute ticks and raw body bytes (no delta prefix)
     const events = []
@@ -146,6 +148,10 @@ export function buildMidiTrack(track, ppqn = 96) {
     // Tempo changes
     for (const t of tempos) {
         events.push({ tick: t.tick, body: metaTempo(t.tempo) })
+    }
+
+    for (const raw of rawEvents) {
+        events.push({ tick: raw.tick, body: raw.bytes })
     }
 
     // Program changes

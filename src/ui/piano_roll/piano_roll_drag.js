@@ -13,7 +13,6 @@ export default class PianoRollDrag {
     #drag
 
     /** @param {import('../piano_roll_panel.js').default} editor */
-    /** @param {import('../piano_roll_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
         this.#drag = new NoteDrag({
@@ -25,9 +24,7 @@ export default class PianoRollDrag {
     /** Starts a gesture when the press landed on a note. @param {MouseEvent} e */
     onMouseDown(e) {
         if (e.button !== 0) return
-        const noteEl = /** @type {HTMLElement} */ (
-            /** @type {Element|null} */ (e.target)?.closest?.('.pp-pr-note')
-        )
+        const noteEl = /** @type {HTMLElement} */ (/** @type {Element|null} */ (e.target)?.closest?.('.pp-pr-note'))
         if (!noteEl) return
         const track = this.#editor.track
         const notes = track?.notes
@@ -52,8 +49,7 @@ export default class PianoRollDrag {
     /** A drag produces no click, so the selection it needs is made here. */
     #selectNote(note) {
         const track = this.#editor.track
-        this.#editor.selectedNote = note
-        this.#editor.followCursorToSelectedNote()
+        this.#editor.selection.selectNoteAndCell(note, track)
         this.#editor.applySelection()
         emitNotePicked({ bus: playbackEvents, track, trackIdx: this.#editor.selectedTrackIdx, note })
     }
@@ -72,7 +68,7 @@ export default class PianoRollDrag {
         // emitNotesChanged repaints the notes, replacing every note element: the
         // gauge must resolve its anchor after that, not before.
         if (changed) emitNotesChanged(track)
-        this.#editor.followCursorToSelectedNote()
+        this.#editor.selection.followNote(track)
         this.#editor.gauge.show({ note, trackPitch: track?.pitch ?? 0, label: axis, dir })
     }
 }

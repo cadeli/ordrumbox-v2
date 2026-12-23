@@ -1,5 +1,4 @@
 import BaseGenerator from './base_generator.js'
-import ResourcesLoader from '../../loader/resources_loader.js'
 import { logger } from '../../core/logger.js'
 import { pickRandom } from '../../core/random.js'
 import { clamp } from '../../core/numbers.js'
@@ -10,7 +9,6 @@ import { clamp } from '../../core/numbers.js'
  * @typedef {import('../../model/track_schema.js').Track} Track
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
-
 
 export default class BassGenerator extends BaseGenerator {
     static BASS_GENERATION_CONFIGS = Object.freeze({
@@ -135,22 +133,22 @@ export default class BassGenerator extends BaseGenerator {
             loopBeats: 4,
             phraseSets: [
                 [
-                    { beat: 0, step: 0, source: 'root', retriggerCount: 2, rate: 86 },
+                    { beat: 0, step: 0, source: 'root', retriggerCount: 2, rate: 8 },
                     { beat: 0, step: 2, source: 'fifth' },
                     { beat: 1, step: 0, source: 'root' },
-                    { beat: 1, step: 3, source: 'octave', retriggerCount: 3, rate: 86 },
-                    { beat: 2, step: 0, source: 'root', retriggerCount: 2, rate: 86 },
+                    { beat: 1, step: 3, source: 'octave', retriggerCount: 3, rate: 8 },
+                    { beat: 2, step: 0, source: 'root', retriggerCount: 2, rate: 8 },
                     { beat: 2, step: 2, source: 'fifth' },
                     { beat: 3, step: 0, source: 'root' },
                     { beat: 3, step: 2, source: 'approach' },
                 ],
                 [
                     // offbeat pulse, no downbeat anchor
-                    { beat: 0, step: 2, source: 'root', retriggerCount: 2, rate: 86 },
+                    { beat: 0, step: 2, source: 'root', retriggerCount: 2, rate: 8 },
                     { beat: 1, step: 2, source: 'seventh', chance: 0.5 },
                     { beat: 1, step: 3, source: 'root' },
                     { beat: 2, step: 1, source: 'fifth', alternateSource: 'third', alternateChance: 0.4 },
-                    { beat: 2, step: 3, source: 'root', retriggerCount: 4, rate: 86 },
+                    { beat: 2, step: 3, source: 'root', retriggerCount: 4, rate: 8 },
                     { beat: 3, step: 2, source: 'approach' },
                 ],
             ],
@@ -188,7 +186,7 @@ export default class BassGenerator extends BaseGenerator {
         },
         acid: {
             mode: 'phrases',
-            scaleName: 'minor',
+            scaleName: 'natural minor',
             rootNote: -12,
             loopBeats: 4,
             phrases: [
@@ -226,7 +224,7 @@ export default class BassGenerator extends BaseGenerator {
                     accent: true,
                     arp: { intervals: [0, 7, 12], mode: 'up' },
                     retriggerCount: 3,
-                    rate: 86,
+                    rate: 8,
                 },
             ],
             velocity: {
@@ -255,7 +253,7 @@ export default class BassGenerator extends BaseGenerator {
     loadScales = async () => {
         if (this.isScalesLoading || !this.#registry?.resourcesLoader) return
         this.isScalesLoading = true
-        await this.#registry.resourcesLoader.loadScales(ResourcesLoader.SCALES_URL)
+        await this.#registry.resourcesLoader.loadScales()
         this.finishScalesLoad()
     }
 
@@ -418,7 +416,7 @@ export default class BassGenerator extends BaseGenerator {
         for (let beat = 0; beat < (bassTrack.beatCount ?? 1); beat++) {
             const rootPitch = rootPattern[beat % rootPattern.length] + rootNote
             let step = 0
-            let noteIndex = 0
+            let noteIdx = 0
 
             while (step < stepsPerBeat) {
                 const absoluteStep = beat * stepsPerBeat + step
@@ -427,7 +425,7 @@ export default class BassGenerator extends BaseGenerator {
                 const isDownbeat = step === 0
                 const rests = !isDownbeat && Math.random() < restChance
                 if (!rests && Math.random() < density) {
-                    const degree = contourSequence[noteIndex % contourSequence.length] ?? 0
+                    const degree = contourSequence[noteIdx % contourSequence.length] ?? 0
                     const pitch = rootPitch + degree
                     this.addNote(
                         bassTrack,
@@ -437,7 +435,7 @@ export default class BassGenerator extends BaseGenerator {
                         this.computeVelocity(config.velocity, {
                             step,
                             accent: isDownbeat,
-                            isVariation: noteIndex % contourSequence.length !== 0,
+                            isVariation: noteIdx % contourSequence.length !== 0,
                             // The fade runs across the beat and snaps back on
                             // the downbeat, which is the push-pull that keeps
                             // an arpeggio from sitting flat on the grid.
@@ -446,7 +444,7 @@ export default class BassGenerator extends BaseGenerator {
                     )
                 }
 
-                noteIndex += 1
+                noteIdx += 1
                 step += this.getStepAdvance(averageSpacing, spacingJitter)
             }
         }

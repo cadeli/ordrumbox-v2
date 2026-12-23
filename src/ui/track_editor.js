@@ -48,8 +48,6 @@ export default class TrackEditor extends BasePanel {
     #track
     #selectedTrackIdx
     #selectedPropKey
-    #selectedLfoTarget
-    #prevFilterType
     #controls
     #noteEditor
     #neContainer
@@ -89,12 +87,10 @@ export default class TrackEditor extends BasePanel {
         this.#soundRegistry = deps.soundRegistry ?? soundRegistry
         this.#playbackEvents = deps.playbackEvents ?? playbackEvents
 
-        // ── Shared state (read/write through the public API below) ─
+        // ── Shared state (read through the public API below) ─
         this.#track = null
         this.#selectedTrackIdx = -1
         this.#selectedPropKey = null
-        this.#selectedLfoTarget = null
-        this.#prevFilterType = undefined
         this.#controls = new Map()
         this.#noteEditor = null
 
@@ -145,9 +141,6 @@ export default class TrackEditor extends BasePanel {
     get track() {
         return this.#track
     }
-    set track(v) {
-        this.#track = v
-    }
 
     /**
      * Index of the track being edited: a mirror of appState.selectedTrackIdx, but
@@ -157,31 +150,25 @@ export default class TrackEditor extends BasePanel {
     get selectedTrackIdx() {
         return this.#selectedTrackIdx
     }
-    /** @param {number} v */
-    set selectedTrackIdx(v) {
-        this.#selectedTrackIdx = v
+
+    /**
+     * Edit another track, shown at the next sync().
+     * @param {import('../model/track_schema.js').Track} track
+     * @param {number} trackIdx
+     */
+    setTrack(track, trackIdx) {
+        this.#track = track
+        this.#selectedTrackIdx = trackIdx
     }
 
     get selectedPropKey() {
         return this.#selectedPropKey
     }
-    /** @param {string|null} v */
-    set selectedPropKey(v) {
-        this.#selectedPropKey = v
-    }
 
-    get selectedLfoTarget() {
-        return this.#selectedLfoTarget
-    }
-    set selectedLfoTarget(v) {
-        this.#selectedLfoTarget = v
-    }
-
-    get prevFilterType() {
-        return this.#prevFilterType
-    }
-    set prevFilterType(v) {
-        this.#prevFilterType = v
+    /** Highlight the row of a parameter. @param {string} propKey */
+    selectProp(propKey) {
+        this.#selectedPropKey = propKey
+        this.sync()
     }
 
     get fxTab() {

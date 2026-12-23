@@ -33,9 +33,6 @@ describe('Commander history API', () => {
             const pattern = cmd.addPattern('Base')
             const kick = cmd.addTrack(pattern, 'KICK', 4)
             history.clear()
-            // Undo/redo of a transaction swaps pattern objects (cloned
-            // snapshots, same as an import does) — always re-read via appState.
-            const kickNow = () => appState.patterns[0].tracks.find((t) => t.name === 'KICK')
 
             cmd.recordTransaction('Import stuff', () => {
                 cmd.addPattern('Imported_1')
@@ -46,38 +43,41 @@ describe('Commander history API', () => {
 
             expect(history.pastLength).toBe(1)
             expect(appState.patterns).toHaveLength(2)
-            expect(kickNow().notes).toHaveLength(2)
+            expect(kick.notes).toHaveLength(2)
 
             // Single undo restores the exact pre-transaction state
             expect(history.undo()).toBe(true)
             expect(appState.patterns).toHaveLength(1)
-            expect(kickNow().notes).toHaveLength(0)
+            expect(kick.notes).toHaveLength(0)
             expect(history.canUndo).toBe(false)
 
             // Single redo re-applies everything
             expect(history.redo()).toBe(true)
             expect(appState.patterns).toHaveLength(2)
-            expect(kickNow().notes).toHaveLength(2)
-            expect(kickNow().velocity).toBe(0.7)
+            expect(kick.notes).toHaveLength(2)
+            expect(kick.velocity).toBe(0.7)
         })
 
         it('undo/redo roundtrips with deep equality', () => {
             const pattern = cmd.addPattern('Base')
             cmd.addTrack(pattern, 'KICK', 4)
-            const pre = JSON.stringify(appState.patterns)
+            // the revision is a change counter: an undo moves it forward too
+            const content = () =>
+                JSON.stringify(appState.patterns, (key, value) => (key === '_revision' ? undefined : value))
+            const pre = content()
 
             cmd.recordTransaction('Import MIDI file', () => {
                 const imported = cmd.addPattern('MIDI Pat')
                 cmd.addTrack(imported, 'DRUMS', 4)
             })
-            const post = JSON.stringify(appState.patterns)
+            const post = content()
             expect(post).not.toBe(pre)
 
             history.undo()
-            expect(JSON.stringify(appState.patterns)).toBe(pre)
+            expect(content()).toBe(pre)
 
             history.redo()
-            expect(JSON.stringify(appState.patterns)).toBe(post)
+            expect(content()).toBe(post)
         })
 
         it('records nothing when the transaction changes nothing', () => {
@@ -140,6 +140,42 @@ describe('Commander history API', () => {
             expect(appState.patterns).toHaveLength(2)
             history.undo()
             expect(appState.patterns).toHaveLength(1)
+        })
+
+        it('records one entry for async bodies, overlapping ones included', async () => {
+            const pattern = cmd.addPattern('Base')
+            const kick = cmd.addTrack(pattern, 'KICK', 4)
+            history.clear()
+            const addLater = (beat) =>
+                cmd.recordTransaction('Load', async () => {
+                    cmd.addNote(kick, beat, 0)
+                    await Promise.resolve()
+                    cmd.addNote(kick, beat, 1)
+                })
+            await Promise.all([addLater(0), addLater(1)])
+
+            expect(kick.notes).toHaveLength(4)
+            expect(history.pastLength).toBe(1)
+            history.undo()
+            expect(kick.notes).toHaveLength(0)
+        })
+
+        it('restores the arrangements and the selected one', () => {
+            const pattern = cmd.addPattern('Base')
+            cmd.addSong({ name: 'Mine' })
+            cmd.addSongClip({ pattern: pattern.id, startMeasure: 0, measureCount: 1 })
+            const { songs } = appState
+            history.clear()
+
+            cmd.recordTransaction('Load song', () => {
+                appState.songs = [{ id: 'other', name: 'Other', clips: [] }]
+                appState.selectedSongIdx = 0
+            })
+            history.undo()
+            expect(appState.songs).toBe(songs)
+            expect(appState.songs[0].clips).toHaveLength(1)
+            history.redo()
+            expect(appState.songs.map((song) => song.name)).toEqual(['Other'])
         })
 
         it('returns the transaction result', () => {

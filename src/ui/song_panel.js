@@ -7,10 +7,9 @@ import ArrangementSection from './song_panel/arrangement_section.js'
 import ContextMenu from './components/context_menu.js'
 
 import ListSection from './song_panel/list_section.js'
-import ActionsSection from './song_panel/actions_section.js'
+import SongActionsSection from './song_panel/song_actions_section.js'
 
 export default class SongPanel extends BasePanel {
-    #songName = 'Untitled'
     #listEl
     #listMenu = new ContextMenu()
     #songNameEl
@@ -32,10 +31,7 @@ export default class SongPanel extends BasePanel {
     }
 
     get songName() {
-        return this.#songName
-    }
-    set songName(v) {
-        this.#songName = v
+        return appState.songInfos?.name || 'Untitled'
     }
     get listEl() {
         return this.#listEl
@@ -120,7 +116,7 @@ export default class SongPanel extends BasePanel {
         )
 
         this.#list = new ListSection(this, this.#listEl)
-        this.#actions = new ActionsSection(this)
+        this.#actions = new SongActionsSection(this)
 
         this.listen(this.#listEl, 'contextmenu', (/** @type {MouseEvent} */ e) => this.#actions.onListContextMenu(e))
 
@@ -164,8 +160,7 @@ export default class SongPanel extends BasePanel {
     }
 
     sync() {
-        if (appState.songInfos?.name) this.#songName = appState.songInfos.name
-        this.#songNameEl.textContent = this.#songName
+        this.#songNameEl.textContent = this.songName
         this.#songDateEl.textContent = appState.songInfos?.date ?? ''
         const desc = appState.songInfos?.description ?? ''
         if (this.#songDescEl.textContent.trim() !== desc) {

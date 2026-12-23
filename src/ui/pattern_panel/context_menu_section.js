@@ -5,7 +5,6 @@ import ContextMenu from '../components/context_menu.js'
 import { notesAtStep } from '../../core/notes.js'
 import { getTracksArray } from '../../core/tracks.js'
 import { showToast } from '../../core/notify.js'
-import { EVENTS } from '../../core/events.js'
 import { beatLabel, notesLabel } from '../components/labels.js'
 import { emitNotesChanged } from '../../state/event_bus.js'
 
@@ -13,7 +12,6 @@ export default class ContextMenuSection {
     #editor
     #contextMenu
 
-    /** @param {import('../pattern_panel.js').default} editor */
     /** @param {import('../pattern_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
@@ -47,6 +45,15 @@ export default class ContextMenuSection {
         this.#showContextMenu(trackIdx, e.clientX, e.clientY)
     }
 
+    #hasCopiedNotes() {
+        const { content } = this.#editor.clipboardSection
+        return content?.type === 'step' && content.notes.length > 0
+    }
+
+    #hasCopiedTrack() {
+        return this.#editor.clipboardSection.content?.type === 'track'
+    }
+
     /** @param {number} trackIdx @param {number} beat @param {number} beatStep @param {number} x @param {number} y */
     #showCellContextMenu(trackIdx, beat, beatStep, x, y) {
         this.#contextMenu.hide()
@@ -56,7 +63,7 @@ export default class ContextMenuSection {
         const track = tracks[trackIdx]
         if (!track) return
 
-        const canPasteNotes = this.#editor.clipboard?.type === 'step' && (this.#editor.clipboard.notes?.length ?? 0) > 0
+        const canPasteNotes = this.#hasCopiedNotes()
         const stepNotes = notesAtStep(track, beat, beatStep)
         const header = `${track.name ?? 'Track'} @ ${beat + 1}.${beatStep + 1}`
         const actions = [
@@ -85,7 +92,7 @@ export default class ContextMenuSection {
         const track = tracks[trackIdx]
         if (!track) return
 
-        const canPasteTrack = this.#editor.clipboard?.type === 'track'
+        const canPasteTrack = this.#hasCopiedTrack()
         const actions = [
             { label: 'Rename track', run: () => this.#menuRenameTrack(track) },
             { label: 'Copy track', run: () => this.#menuCopyTrack(tracks, trackIdx) },
@@ -109,25 +116,25 @@ export default class ContextMenuSection {
         const newName = input.trim()
         // An empty or unchanged name would only pollute the undo stack
         if (newName === '' || newName === track.name) return
-        this.#editor.serviceRegistry.cmd.changeTrackName(track, newName)
+        const appliedName = this.#editor.serviceRegistry.cmd.changeTrackName(track, newName)
         this.#editor.emitStructureChange()
-        showToast(`Renamed track to "${newName}"`, 'success')
+        showToast(`Renamed track to "${appliedName}"`, 'success')
     }
 
     /** @param {import('../../model/track_schema.js').Track[]} tracks @param {number} trackIdx */
     #menuCopyTrack(tracks, trackIdx) {
-        this.#editor.gridTrackIdx = trackIdx
-        this.#editor.focusRowIdx = trackIdx
+        this.#editor.gridSelection.selectTrack(trackIdx)
+        this.#editor.gridSelection.focusRow(trackIdx)
         this.#editor.clipboardSection.copyTrack(tracks)
     }
 
     /** @param {import('../../model/pattern_schema.js').Pattern} pattern @param {import('../../model/track_schema.js').Track[]} tracks @param {number} trackIdx */
     #menuPasteTrack(pattern, tracks, trackIdx) {
-        if (!this.#editor.clipboard || this.#editor.clipboard.type !== 'track') {
+        if (!this.#hasCopiedTrack()) {
             showToast('Clipboard does not contain a track', 'info')
             return
         }
-        this.#editor.focusRowIdx = trackIdx
+        this.#editor.gridSelection.focusRow(trackIdx)
         this.#editor.clipboardSection.pasteTrack(pattern, tracks)
     }
 
@@ -148,10 +155,7 @@ export default class ContextMenuSection {
             return
         }
         this.#editor.serviceRegistry.cmd.removeTrack(pattern, trackIdx)
-        this.#editor.gridTrackIdx = -1
-        this.#editor.rangeAnchor = null
-        if (this.#editor.focusRowIdx === trackIdx) this.#editor.focusRowIdx = -1
-        else if (this.#editor.focusRowIdx > trackIdx) this.#editor.focusRowIdx--
+        this.#editor.gridSelection.removeRow(trackIdx)
         this.#editor.emitStructureChange()
         showToast('Track deleted', 'success')
     }
@@ -176,44 +180,18 @@ export default class ContextMenuSection {
 
     /** @param {import('../../model/track_schema.js').Track[]} tracks @param {number} trackIdx @param {number} beat @param {number} beatStep */
     #menuCopyNotes(tracks, trackIdx, beat, beatStep) {
-        const track = tracks[trackIdx]
-        if (!track) return
-        const notes = notesAtStep(track, beat, beatStep).map((n) => ({ ...n }))
-        this.#editor.clipboard = { type: 'step', notes }
-        this.#editor.focusRowIdx = trackIdx
-        this.#editor.cursorBeat = beat
-        this.#editor.cursorBeatStep = beatStep
-        const at = beatLabel(beat, beatStep)
-        showToast(
-            notes.length > 0
-                ? `Copied ${notesLabel(notes.length)} — ${track.name} @ ${at}`
-                : `Copied empty step — ${track.name} @ ${at}`,
-            'success',
-        )
+        this.#editor.gridSelection.moveCursorTo(trackIdx, beat, beatStep)
+        this.#editor.clipboardSection.copyStep(tracks)
     }
 
     /** @param {import('../../model/pattern_schema.js').Pattern} pattern @param {import('../../model/track_schema.js').Track[]} tracks @param {number} trackIdx @param {number} beat @param {number} beatStep */
     #menuPasteNotes(pattern, tracks, trackIdx, beat, beatStep) {
-        if (
-            !this.#editor.clipboard ||
-            this.#editor.clipboard.type !== 'step' ||
-            (this.#editor.clipboard.notes?.length ?? 0) === 0
-        ) {
+        if (!this.#hasCopiedNotes()) {
             showToast('Clipboard has no notes', 'info')
             return
         }
-        const track = tracks[trackIdx]
-        if (!track) return
-        const notes = this.#editor.clipboard.notes
-        this.#editor.serviceRegistry.cmd.pasteStepNotes(track, beat, beatStep, notes)
-        this.#editor.focusRowIdx = trackIdx
-        this.#editor.cursorBeat = beat
-        this.#editor.cursorBeatStep = beatStep
-        this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
-        this.#editor.applySelection()
-        this.#editor.playbackEvents.emit(EVENTS.PATTERN_CHANGE, [track])
-        const at = beatLabel(beat, beatStep)
-        showToast(`Pasted ${notesLabel(notes.length)} — ${track.name} @ ${at}`, 'success')
+        this.#editor.gridSelection.moveCursorTo(trackIdx, beat, beatStep)
+        this.#editor.clipboardSection.pasteClipboard(pattern, tracks)
     }
 
     /** @param {import('../../model/pattern_schema.js').Pattern} pattern @param {import('../../model/track_schema.js').Track[]} tracks @param {number} trackIdx @param {number} beat @param {number} beatStep */
@@ -225,16 +203,13 @@ export default class ContextMenuSection {
             showToast('No note to delete', 'info')
             return
         }
-        for (const note of [...notes]) {
-            this.#editor.serviceRegistry.cmd.deleteNote(track, note)
-        }
-        this.#editor.focusRowIdx = trackIdx
-        this.#editor.cursorBeat = beat
-        this.#editor.cursorBeatStep = beatStep
-        if (this.#editor.selectedNote && notes.includes(this.#editor.selectedNote)) {
-            this.#editor.selectedNote = null
-            this.#editor.gridTrackIdx = -1
-        }
+        const { cmd } = this.#editor.serviceRegistry
+        cmd.recordTransaction(`Delete step on ${track.name}`, () => {
+            for (const note of [...notes]) cmd.deleteNote(track, note)
+        })
+        const selection = this.#editor.gridSelection
+        selection.moveCursorTo(trackIdx, beat, beatStep)
+        if (selection.note && notes.includes(selection.note)) selection.deselect()
         this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
         this.#editor.applySelection()
         emitNotesChanged(track, this.#editor.playbackEvents)
@@ -246,14 +221,11 @@ export default class ContextMenuSection {
     #menuAddRndNote(pattern, tracks, trackIdx, beat, beatStep) {
         const track = tracks[trackIdx]
         if (!track) return
-        const range = Math.max(1, track.pitch_range ?? 12)
+        const range = Math.max(1, track.pitchRange ?? 12)
         const pitch = Math.floor(Math.random() * (range * 2 + 1)) - range
         const note = this.#editor.serviceRegistry.cmd.addNote(track, beat, beatStep, pitch)
-        this.#editor.focusRowIdx = trackIdx
-        this.#editor.cursorBeat = beat
-        this.#editor.cursorBeatStep = beatStep
-        this.#editor.selectedNote = note ?? null
-        this.#editor.gridTrackIdx = trackIdx
+        this.#editor.gridSelection.moveCursorTo(trackIdx, beat, beatStep)
+        this.#editor.gridSelection.selectNote(trackIdx, note, { isPicked: true })
         this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
         this.#editor.applySelection()
         emitNotesChanged(track, this.#editor.playbackEvents)

@@ -2,6 +2,7 @@
 
 import { appState } from '../../state/app_state.js'
 import { showToast } from '../../core/notify.js'
+import { downloadBlob } from '../components/download.js'
 import { OrSlider } from '../components/or_slider.js'
 import { logger, valueOrFallback } from '../../core/logger.js'
 import MidiExporter from '../../logic/midi/midi_exporter.js'
@@ -80,10 +81,9 @@ export default class ExportSection {
             }
             const exporter = new MidiExporter()
             const loops = Math.round(this.#wavLoopsSlider.getValue())
-            exporter.download(
-                pattern,
+            downloadBlob(
+                exporter.exportBlob(pattern, { loops }),
                 `ordrumbox-${valueOrFallback(pattern.name, 'pattern', 'ToolsPanel', 'midi name fallback')}.mid`,
-                { loops },
             )
         } catch (e) {
             logger.error('ToolsPanel', 'MIDI Export failed', e)
@@ -114,12 +114,9 @@ export default class ExportSection {
         this.#songBtn.textContent = 'Exporting...'
 
         try {
-            if (!this.#panel.serviceRegistry.wavExporter) {
-                const { default: WavExporter } = await import('../../audio/export/wav_exporter.js')
-                this.#panel.serviceRegistry.wavExporter = new WavExporter()
-            }
-            const blob = await this.#panel.serviceRegistry.wavExporter.exportSongToWav(song)
-            this.#panel.serviceRegistry.wavExporter.downloadWav(
+            const wavExporter = await this.#panel.serviceRegistry.getWavExporter()
+            const blob = await wavExporter.exportSongToWav(song, { patterns: appState.patterns })
+            downloadBlob(
                 blob,
                 `ordrumbox-${valueOrFallback(song.name, 'song', 'ToolsPanel', 'song wav name fallback')}.wav`,
             )
@@ -145,14 +142,11 @@ export default class ExportSection {
         this.#wavBtn.textContent = 'Exporting...'
 
         try {
-            if (!this.#panel.serviceRegistry.wavExporter) {
-                const { default: WavExporter } = await import('../../audio/export/wav_exporter.js')
-                this.#panel.serviceRegistry.wavExporter = new WavExporter()
-            }
+            const wavExporter = await this.#panel.serviceRegistry.getWavExporter()
 
             const loops = Math.round(this.#wavLoopsSlider.getValue())
-            const blob = await this.#panel.serviceRegistry.wavExporter.exportPatternToWav(pattern, loops)
-            this.#panel.serviceRegistry.wavExporter.downloadWav(
+            const blob = await wavExporter.exportPatternToWav(pattern, loops)
+            downloadBlob(
                 blob,
                 `ordrumbox-${valueOrFallback(pattern.name, 'pattern', 'ToolsPanel', 'wav name fallback')}.wav`,
             )

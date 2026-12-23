@@ -95,7 +95,9 @@ export function normalizeSignatureValue(value) {
         return Object.keys(value)
             .sort()
             .reduce((normalized, key) => {
-                /** @type {Record<string, unknown>} */ (normalized)[key] = normalizeSignatureValue(/** @type {Record<string, unknown>} */ (value)[key])
+                ;/** @type {Record<string, unknown>} */ (normalized)[key] = normalizeSignatureValue(
+                    /** @type {Record<string, unknown>} */ (value)[key],
+                )
                 return normalized
             }, /** @type {Record<string, unknown>} */ ({}))
     }

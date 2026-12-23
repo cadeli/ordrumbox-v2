@@ -3,7 +3,6 @@
  * used across multiple UI components.
  */
 
-import { downloadBlob } from '../../core/download.js'
 import { clamp } from '../../core/numbers.js'
 import { NOTE_NAMES } from '../../core/note_names.js'
 
@@ -52,9 +51,9 @@ export function escapeHtml(value) {
 export function pitchToNoteName(pitch, trackPitch = 0) {
     const baseMidi = 60
     const midiNote = baseMidi + trackPitch + pitch
-    const noteIndex = ((midiNote % 12) + 12) % 12
+    const noteIdx = ((midiNote % 12) + 12) % 12
     const octave = Math.floor(midiNote / 12) - 1
-    return `${NOTE_NAMES[noteIndex]}${octave}`
+    return `${NOTE_NAMES[noteIdx]}${octave}`
 }
 
 /**
@@ -148,7 +147,9 @@ export function bindTabToggles(container, onChange) {
                 .forEach((/** @type {HTMLElement} */ b) => b.classList.toggle('active', b.dataset.neTab === id))
             container
                 .querySelectorAll('.ne-tab-panel')
-                .forEach((/** @type {HTMLElement} */ p) => p.classList.toggle('ne-tab-panel-hidden', p.dataset.tabPanel !== id))
+                .forEach((/** @type {HTMLElement} */ p) =>
+                    p.classList.toggle('ne-tab-panel-hidden', p.dataset.tabPanel !== id),
+                )
             onChange?.(id)
         })
     })
@@ -177,16 +178,6 @@ export function setViewMode(mode) {
     setViewBtn('edit', mode === 'edit' || mode === 'mobileTrack')
     setViewBtn('proll', mode === 'proll')
     setViewBtn('song', mode === 'song')
-}
-
-/**
- * Downloads data as a JSON file.
- * @param {unknown} data
- * @param {string} filename
- */
-export function downloadJson(data, filename) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    downloadBlob(blob, filename)
 }
 
 /**

@@ -209,3 +209,22 @@ test.describe('Song WAV export', () => {
         expect(frames / dv.getUint32(24, true)).toBeCloseTo(4.8, 1)
     })
 })
+
+test('the export renders a track whose generation is on', async ({ page }) => {
+    await bootApp(page)
+    const { notesBefore, notesAfter, size } = await page.evaluate(async () => {
+        const { appState, serviceRegistry } = window.__e2e
+        const pattern = appState.selectedPattern
+        const track = serviceRegistry.cmd.addTrack(pattern, 'KICK')
+        const notesBefore = track.notes.length
+        // both are drawn at random otherwise, and some genres have no kick
+        Object.assign(track, { auto: true, autoVariant: 'basic', autoDensity: 1 })
+        const exporter = await serviceRegistry.getWavExporter()
+        const blob = await exporter.exportPatternToWav(pattern, 1)
+        return { notesBefore, notesAfter: track.notes.length, size: blob.size }
+    })
+
+    expect(notesBefore).toBe(0)
+    expect(notesAfter).toBeGreaterThan(0)
+    expect(size).toBeGreaterThan(44)
+})

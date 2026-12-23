@@ -196,5 +196,3 @@ describe('importPatternFromJson carries unknown fields through', () => {
         expect({}.polluted).toBeUndefined()
     })
 })
-
-

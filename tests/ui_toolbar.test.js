@@ -221,8 +221,7 @@ describe('Toolbar destroy()', () => {
     })
 
     it('unbinds the undo/redo document shortcut', () => {
-        const fire = () =>
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+        const fire = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
 
         fire()
         expect(serviceRegistry.history.undo).toHaveBeenCalledTimes(1)

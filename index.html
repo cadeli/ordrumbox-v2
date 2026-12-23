@@ -263,6 +263,15 @@
                     margin-left: 4px;
                     animation: ws-blink 1s steps(2, start) infinite;
                 }
+                .ws-error {
+                    margin: 0;
+                    max-width: 36em;
+                    font-size: 14px;
+                    font-weight: 600;
+                    line-height: 1.45;
+                    text-align: center;
+                    color: #ff9a9a;
+                }
                 @keyframes ws-blink {
                     to {
                         visibility: hidden;
@@ -365,6 +374,8 @@
 
                     <p class="ws-tagline">software drum machine</p>
 
+                    <p id="waiting-screen-error" class="ws-error" role="alert" hidden></p>
+
                     <button id="waiting-screen-start-btn">Start orDrumbox V2</button>
 
                     <div class="ws-meta">
@@ -377,24 +388,40 @@
         <script type="module">
             const screenEl = document.getElementById('waiting-screen')
             const startBtn = document.getElementById('waiting-screen-start-btn')
+            const errorEl = document.getElementById('waiting-screen-error')
             let isStarted = false
+            let hasFailed = false
 
             async function startApp() {
                 if (isStarted) return
                 isStarted = true
-                if (screenEl) screenEl.style.display = 'none'
+                if (startBtn) startBtn.textContent = 'Loading…'
                 try {
                     const mainModule = await import('./src/main.js')
-                    if (typeof mainModule.init === 'function') mainModule.init()
+                    // Only now: until the app is there, this screen is all there is to see
+                    if (screenEl) screenEl.style.display = 'none'
+                    mainModule.init()
                 } catch (error) {
+                    showStartError()
                     const { logger } = await import('./src/core/logger.js')
                     logger.error('WaitingScreen', 'Failed to load main application:', error)
                 }
             }
 
+            /** The app may be missing altogether, so nothing here may depend on it. */
+            function showStartError() {
+                hasFailed = true
+                if (screenEl) screenEl.style.display = ''
+                if (errorEl) {
+                    errorEl.textContent = 'orDrumbox could not start. Check your connection, then reload the page.'
+                    errorEl.hidden = false
+                }
+                if (startBtn) startBtn.textContent = 'Reload'
+            }
+
             if (startBtn) {
                 startBtn.classList.add('ready')
-                startBtn.addEventListener('click', () => startApp())
+                startBtn.addEventListener('click', () => (hasFailed ? location.reload() : startApp()))
             }
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' && !isStarted) startApp()

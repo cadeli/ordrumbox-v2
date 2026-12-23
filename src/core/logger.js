@@ -6,7 +6,8 @@ const suppressedTags = new Set()
 const tagLevels = new Map()
 
 /** @param {number} lvl */
-const levelName = (lvl) => Object.keys(LEVELS).find((k) => /** @type {Record<string, number>} */ (LEVELS)[k] === lvl) ?? '?'
+const levelName = (lvl) =>
+    Object.keys(LEVELS).find((k) => /** @type {Record<string, number>} */ (LEVELS)[k] === lvl) ?? '?'
 
 /**
  * Normalizes a level given either as a LEVELS value or as its name
@@ -17,14 +18,21 @@ const levelName = (lvl) => Object.keys(LEVELS).find((k) => /** @type {Record<str
 function toLevel(lvl) {
     if (typeof lvl === 'number') return lvl
     const name = String(lvl).trim().toUpperCase()
-    return Object.prototype.hasOwnProperty.call(LEVELS, name) ? /** @type {Record<string, number>} */ (LEVELS)[name] : null
+    return Object.prototype.hasOwnProperty.call(LEVELS, name)
+        ? /** @type {Record<string, number>} */ (LEVELS)[name]
+        : null
 }
 
 /** @param {string|number} lvl @param {string} tag @param {...any} args */
 function log(lvl, tag, ...args) {
     if (!isEnabled || /** @type {number} */ (lvl) < (tagLevels.get(tag) ?? currentLevel)) return
     if (suppressedTags.has(tag)) return
-    const method = /** @type {number} */ (lvl) <= LEVELS.INFO ? 'log' : /** @type {number} */ (lvl) === LEVELS.WARN ? 'warn' : 'error'
+    const method =
+        /** @type {number} */ (lvl) <= LEVELS.INFO
+            ? 'log'
+            : /** @type {number} */ (lvl) === LEVELS.WARN
+              ? 'warn'
+              : 'error'
     console[/** @type {'log'|'warn'|'error'} */ (method)](`[${levelName(/** @type {number} */ (lvl))}:${tag}]`, ...args)
 }
 

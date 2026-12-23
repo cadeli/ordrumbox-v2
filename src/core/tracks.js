@@ -16,6 +16,34 @@ export function getTracksArray(pattern) {
 }
 
 /**
+ * The name to give a track so that no other one of the pattern has it: `name` itself
+ * when it is free, "name 2", "name 3"… otherwise. Mixer strips, MIDI channels and MIDI
+ * file tracks are keyed by track name, so homonyms would share their sound settings.
+ *
+ * @param {{name?: string}[]} otherTracks
+ * @param {string} name
+ * @returns {string}
+ */
+export function uniqueTrackName(otherTracks, name) {
+    const taken = new Set(otherTracks.map((t) => t?.name))
+    if (!taken.has(name)) return name
+    let n = 2
+    while (taken.has(`${name} ${n}`)) n++
+    return `${name} ${n}`
+}
+
+/**
+ * The name a numbered track or a copy was made from: "SNARE" for "SNARE 2", "SNARE copy"
+ * and "SNARE copy 2". It still tells the instrument.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function baseTrackName(name) {
+    return name.replace(/\s+\d+$/, '').replace(/\s+copy$/i, '')
+}
+
+/**
  * Keep only the melodic tracks (BASS, PIANO, ORGAN) that have notes.
  * Returns a NEW array; `tracks` is left untouched.
  *

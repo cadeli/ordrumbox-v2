@@ -57,23 +57,22 @@ import { valueOrFallback } from '../core/logger.js'
  *                                             position of a compact notes[][]. Present only
  *                                             while notes are stored compactly.
  * @property {number}  probability          - Base probability of every note on the track (0-1). Default: 1
- * @property {number}  prob_pitch            - Per-note chance the PITCH is randomized (0-100). Default: 50
- * @property {number}  prob_velocity         - Per-note chance the VELOCITY is randomized (0-100). Default: 50
- * @property {number}  prob_silence          - Per-note chance of a silent rest (0-100). Default: 50
- * @property {number}  prob_fill             - Per-note chance of a fill instead of the note (0-100). Default: 50
- * @property {number}  prob_ghost            - Per-note chance of a ghost note (0-100). Default: 50
- * @property {number}  prob_retrig           - Per-note chance of retriggers (0-100). Default: 50
- * @property {number}  prob_euclid           - Per-note chance of the euclidean variant (0-100). Default: 50
- * @property {number}  prob_note             - Per-note chance the note's play probability is randomized (0-100). Default: 50
- * @property {number}  prob_note_depth       - Stretch of that draw (0-100): 100 reaches down to 0.2, 0 leaves the note alone. Default: 100
- * @property {number}  prob_arp              - Per-note chance of an arpeggio (0-100). Default: 50
- * @property {number}  pitch_range           - Semitone span of pitch randomization (1-24). Default: 12
- * @property {boolean} pitch_scale_lock      - Restrict pitch randomization to the scale. Default: false
- * @property {string}  auto_variant          - Per-loop variation id applied by auto mode ("" = none). Default: ""
- * @property {number|null} [auto_variation]  - Generator-picked budget for the position/velocity/pitch layer (auto mode only; written by auto_generator, not part of the defaults)
- * @property {number|null} [auto_variation2] - Generator-picked budget for the per-note layer (same contract as auto_variation)
- * @property {number|null} [paramRevision] - Optional bump counter for strip-param caching (read by sound.js; nothing writes it today, hence the fingerprint fallback)
- * @property {number}  auto_density          - Per-loop density offset (-1-1), -1 = auto. Default: -1
+ * @property {number}  autoPitchChance            - Per-note chance the PITCH is randomized (0-100). Default: 50
+ * @property {number}  autoVelocityChance         - Per-note chance the VELOCITY is randomized (0-100). Default: 50
+ * @property {number}  autoSilenceChance          - Per-note chance of a silent rest (0-100). Default: 50
+ * @property {number}  autoFillChance             - Per-note chance of a fill instead of the note (0-100). Default: 50
+ * @property {number}  autoGhostChance            - Per-note chance of a ghost note (0-100). Default: 50
+ * @property {number}  autoRetriggerChance           - Per-note chance of retriggers (0-100). Default: 50
+ * @property {number}  autoEuclideanChance           - Per-note chance of the euclidean variant (0-100). Default: 50
+ * @property {number}  autoNoteProbabilityChance             - Per-note chance the note's play probability is randomized (0-100). Default: 50
+ * @property {number}  autoNoteProbabilityRange       - Stretch of that draw (0-100): 100 reaches down to 0.2, 0 leaves the note alone. Default: 100
+ * @property {number}  autoArpChance              - Per-note chance of an arpeggio (0-100). Default: 50
+ * @property {number}  pitchRange           - Semitone span of pitch randomization (1-24). Default: 12
+ * @property {boolean} pitchScaleLock      - Restrict pitch randomization to the scale. Default: false
+ * @property {string}  autoVariant          - Per-loop variation id applied by auto mode ("" = none). Default: ""
+ * @property {number|null} [autoHitVariation]  - Generator-picked budget for the position/velocity/pitch layer (auto mode only; written by auto_generator, not part of the defaults)
+ * @property {number|null} [autoNoteVariation] - Generator-picked budget for the per-note layer (same contract as autoHitVariation)
+ * @property {number}  autoDensity          - Per-loop density offset (-1-1), -1 = auto. Default: -1
  * @property {boolean} [_toolbarAuto]        - Legacy auto flag kept for patterns saved by
  *                                             older versions (read as `auto || _toolbarAuto`).
  */
@@ -105,20 +104,20 @@ export const TRACK_DEFAULTS = {
     variation: 0,
     variation2: 0,
     probability: 1,
-    prob_pitch: 50,
-    prob_velocity: 50,
-    prob_silence: 50,
-    prob_fill: 50,
-    prob_ghost: 50,
-    prob_retrig: 50,
-    prob_euclid: 50,
-    prob_note: 50,
-    prob_note_depth: 100,
-    prob_arp: 50,
-    pitch_range: 12,
-    pitch_scale_lock: false,
-    auto_variant: '',
-    auto_density: -1,
+    autoPitchChance: 50,
+    autoVelocityChance: 50,
+    autoSilenceChance: 50,
+    autoFillChance: 50,
+    autoGhostChance: 50,
+    autoRetriggerChance: 50,
+    autoEuclideanChance: 50,
+    autoNoteProbabilityChance: 50,
+    autoNoteProbabilityRange: 100,
+    autoArpChance: 50,
+    pitchRange: 12,
+    pitchScaleLock: false,
+    autoVariant: '',
+    autoDensity: -1,
     filterType: 'allpass',
     filterFreqLfo: null,
     filterFreq: 20,
@@ -178,18 +177,18 @@ export const TRACK_VALUE_RANGES = {
     saturationAmount: { min: 0, max: 1 },
     variation: { min: 0, max: 100 },
     variation2: { min: 0, max: 100 },
-    prob_pitch: { min: 0, max: 100 },
-    prob_velocity: { min: 0, max: 100 },
-    prob_silence: { min: 0, max: 100 },
-    prob_fill: { min: 0, max: 100 },
-    prob_ghost: { min: 0, max: 100 },
-    prob_retrig: { min: 0, max: 100 },
-    prob_euclid: { min: 0, max: 100 },
-    prob_note: { min: 0, max: 100 },
-    prob_note_depth: { min: 0, max: 100 },
-    prob_arp: { min: 0, max: 100 },
-    pitch_range: { min: 1, max: 24 },
-    auto_density: { min: -1, max: 1 },
+    autoPitchChance: { min: 0, max: 100 },
+    autoVelocityChance: { min: 0, max: 100 },
+    autoSilenceChance: { min: 0, max: 100 },
+    autoFillChance: { min: 0, max: 100 },
+    autoGhostChance: { min: 0, max: 100 },
+    autoRetriggerChance: { min: 0, max: 100 },
+    autoEuclideanChance: { min: 0, max: 100 },
+    autoNoteProbabilityChance: { min: 0, max: 100 },
+    autoNoteProbabilityRange: { min: 0, max: 100 },
+    autoArpChance: { min: 0, max: 100 },
+    pitchRange: { min: 1, max: 24 },
+    autoDensity: { min: -1, max: 1 },
 }
 
 /**

@@ -90,25 +90,25 @@ The runtime key `fxSelected` (the FX slot shown in the UI) is never written to a
 
 ### Auto-generation properties
 
-| File key                    | Runtime key        | Type      | Default | Range / values                                   | Description                                      |
-| --------------------------- | ------------------ | --------- | ------- | ------------------------------------------------ | ------------------------------------------------ |
-| `autoMode`                  | `auto`             | `boolean` | `false` | —                                                | Regenerate the track at each loop                |
-| `autoPitchChance`           | `prob_pitch`       | `number`  | `50`    | 0–100                                            | Chance that the pitch is randomized              |
-| `autoVelocityChance`        | `prob_velocity`    | `number`  | `50`    | 0–100                                            | Chance that the velocity is randomized           |
-| `autoSilenceChance`         | `prob_silence`     | `number`  | `50`    | 0–100                                            | Chance of a rest                                 |
-| `autoFillChance`            | `prob_fill`        | `number`  | `50`    | 0–100                                            | Chance of a fill                                 |
-| `autoGhostChance`           | `prob_ghost`       | `number`  | `50`    | 0–100                                            | Chance of a ghost note                           |
-| `autoRetriggerChance`       | `prob_retrig`      | `number`  | `50`    | 0–100                                            | Chance of retriggers                             |
-| `autoEuclideanChance`       | `prob_euclid`      | `number`  | `50`    | 0–100                                            | Chance of a euclidean variant                    |
-| `autoArpChance`             | `prob_arp`         | `number`  | `50`    | 0–100                                            | Chance of an arpeggio                            |
-| `autoNoteProbabilityChance` | `prob_note`        | `number`  | `50`    | 0–100                                            | Chance that the note probability is randomized   |
-| `autoNoteProbabilityRange`  | `prob_note_depth`  | `number`  | `100`   | 0–100                                            | How far that draw goes (100 reaches down to 0.2) |
-| `pitchRange`                | `pitch_range`      | `integer` | `12`    | 1–24                                             | Span of the pitch randomization, in semitones    |
-| `pitchScaleLock`            | `pitch_scale_lock` | `boolean` | `false` | —                                                | Keep randomized pitches in the scale             |
-| `autoVariant`               | `auto_variant`     | `string`  | `""`    | `""`, `basic`, `fill`, `roll`, `sparse`, `dense` | Variation applied at each loop                   |
-| `autoDensity`               | `auto_density`     | `number`  | `-1`    | -1–1                                             | Density offset per loop, -1 = automatic          |
-| `autoHitVariation`          | `auto_variation`   | `number`  | —       | —                                                | Written by the generator                         |
-| `autoNoteVariation`         | `auto_variation2`  | `number`  | —       | —                                                | Written by the generator                         |
+| File key                    | Runtime key | Type      | Default | Range / values                                   | Description                                      |
+| --------------------------- | ----------- | --------- | ------- | ------------------------------------------------ | ------------------------------------------------ |
+| `autoMode`                  | `auto`      | `boolean` | `false` | —                                                | Regenerate the track at each loop                |
+| `autoPitchChance`           | same        | `number`  | `50`    | 0–100                                            | Chance that the pitch is randomized              |
+| `autoVelocityChance`        | same        | `number`  | `50`    | 0–100                                            | Chance that the velocity is randomized           |
+| `autoSilenceChance`         | same        | `number`  | `50`    | 0–100                                            | Chance of a rest                                 |
+| `autoFillChance`            | same        | `number`  | `50`    | 0–100                                            | Chance of a fill                                 |
+| `autoGhostChance`           | same        | `number`  | `50`    | 0–100                                            | Chance of a ghost note                           |
+| `autoRetriggerChance`       | same        | `number`  | `50`    | 0–100                                            | Chance of retriggers                             |
+| `autoEuclideanChance`       | same        | `number`  | `50`    | 0–100                                            | Chance of a euclidean variant                    |
+| `autoArpChance`             | same        | `number`  | `50`    | 0–100                                            | Chance of an arpeggio                            |
+| `autoNoteProbabilityChance` | same        | `number`  | `50`    | 0–100                                            | Chance that the note probability is randomized   |
+| `autoNoteProbabilityRange`  | same        | `number`  | `100`   | 0–100                                            | How far that draw goes (100 reaches down to 0.2) |
+| `pitchRange`                | same        | `integer` | `12`    | 1–24                                             | Span of the pitch randomization, in semitones    |
+| `pitchScaleLock`            | same        | `boolean` | `false` | —                                                | Keep randomized pitches in the scale             |
+| `autoVariant`               | same        | `string`  | `""`    | `""`, `basic`, `fill`, `roll`, `sparse`, `dense` | Variation applied at each loop                   |
+| `autoDensity`               | same        | `number`  | `-1`    | -1–1                                             | Density offset per loop, -1 = automatic          |
+| `autoHitVariation`          | same        | `number`  | —       | —                                                | Written by the generator                         |
+| `autoNoteVariation`         | same        | `number`  | —       | —                                                | Written by the generator                         |
 
 ---
 

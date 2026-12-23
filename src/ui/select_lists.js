@@ -34,12 +34,7 @@ function fillSelect(select, items, selectedIndex, labelFor) {
  * @param {HTMLSelectElement} select
  */
 export function rebuildPatternSelect(select) {
-    fillSelect(
-        select,
-        appState.patterns,
-        appState.selectedPatternIdx,
-        (pat, i) => pat.name ?? `Pattern ${i}`
-    )
+    fillSelect(select, appState.patterns, appState.selectedPatternIdx, (pat, i) => pat.name ?? `Pattern ${i}`)
 }
 
 /**
@@ -47,12 +42,7 @@ export function rebuildPatternSelect(select) {
  * @param {HTMLSelectElement} select
  */
 export function rebuildDrumkitSelect(select) {
-    fillSelect(
-        select,
-        soundRegistry.drumkitList,
-        appState.selectedDrumkitIdx,
-        (kit, i) => kit.name ?? `Kit ${i}`
-    )
+    fillSelect(select, soundRegistry.drumkitList, appState.selectedDrumkitIdx, (kit, i) => kit.name ?? `Kit ${i}`)
 }
 
 /**

@@ -3,6 +3,7 @@ import WorkletLoader from '../worklets/worklet_loader.js'
 import SYNTH_VOICE_SOURCE from '../worklets/processors/synth_voice_source.js'
 import { computeOscFrequency, computeNoteRatio, computeAccent, syncToHz } from '../math.js'
 import { WAVE_TO_INT, FILTER_TO_INT } from '../fx_values.js'
+import { SYNTH_DEFAULTS } from '../synth_defaults.js'
 import { clamp, toFiniteNumber } from '../../core/numbers.js'
 import { RELEASE_TIME, NOTE_VELO_BALANCE } from '../../core/constants.js'
 
@@ -11,7 +12,6 @@ import { logger } from '../../core/logger.js'
 // Register the synth-voice processor (idempotent)
 WorkletLoader.register('synth-voice', SYNTH_VOICE_SOURCE)
 
-const DEFAULT_ENVELOPE = { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 }
 const LFO_TARGET_TO_INT = {
     NOT: 0,
     FLT: 1,
@@ -108,10 +108,18 @@ export default class WorkletSynthVoice extends BaseVoice {
      * @param {Record<string, any>} generatedSound synth preset - free-form JSON with no model yet
      * @param {string|null} [soundKey]
      * @param {import('../node_pool.js').default|null} [nodePool]
- * @param {import('./synth_voice_pool.js').default|null} [synthNodePool]
- * @param {(() => number)|null} [getBpm]
- */
-constructor(audioCtx, strip, generatedSound, soundKey = null, nodePool = null, synthNodePool = null, getBpm = null) {
+     * @param {import('./synth_voice_pool.js').default|null} [synthNodePool]
+     * @param {(() => number)|null} [getBpm]
+     */
+    constructor(
+        audioCtx,
+        strip,
+        generatedSound,
+        soundKey = null,
+        nodePool = null,
+        synthNodePool = null,
+        getBpm = null,
+    ) {
         super(audioCtx, strip, nodePool)
         this.generatedSound = generatedSound
         this.soundKey = soundKey
@@ -192,8 +200,8 @@ constructor(audioCtx, strip, generatedSound, soundKey = null, nodePool = null, s
             // The processor self-terminates via `return false` when envSegment
             // reaches idle, so no JS-side cleanup is needed for offline.
             if (this.#synthNodePool) {
-                const env = gs.envelope ?? DEFAULT_ENVELOPE
-                const release = Math.max(0.008, toFiniteNumber(env.release, 0.1))
+                const env = gs.envelope ?? SYNTH_DEFAULTS.envelope
+                const release = Math.max(0.008, toFiniteNumber(env.release, SYNTH_DEFAULTS.envelope.release))
                 const cleanupDelay = Math.max(0, autoReleaseTime - this.audioCtx.currentTime) + release + RELEASE_TIME
                 this.#autoReleaseTimer = setTimeout(() => {
                     if (!this.stopped) {
@@ -233,8 +241,8 @@ constructor(audioCtx, strip, generatedSound, soundKey = null, nodePool = null, s
             }
 
             const gs = this.generatedSound
-            const env = gs.envelope ?? DEFAULT_ENVELOPE
-            const release = Math.max(0.008, toFiniteNumber(env.release, 0.1))
+            const env = gs.envelope ?? SYNTH_DEFAULTS.envelope
+            const release = Math.max(0.008, toFiniteNumber(env.release, SYNTH_DEFAULTS.envelope.release))
             if (this.#synthNodePool) {
                 const cleanupDelay = Math.max(0, time - this.audioCtx.currentTime) + release + RELEASE_TIME
                 if (typeof setTimeout === 'function') {
@@ -289,13 +297,13 @@ constructor(audioCtx, strip, generatedSound, soundKey = null, nodePool = null, s
         if (!this.workletNode) return
         this.#lastPan = pan
         try {
-            const env = gs.envelope ?? DEFAULT_ENVELOPE
+            const env = gs.envelope ?? SYNTH_DEFAULTS.envelope
             const noiseCfg = gs.noise ?? {}
             const filterCfg = gs.filter ?? {}
 
             // Match native peakGain = noteVelo * masterVolume * accentMultiplier
             const { accentMultiplier } = computeAccent(this.noteVelo)
-            const masterVolume = toFiniteNumber(gs.masterVolume, 0.8)
+            const masterVolume = toFiniteNumber(gs.masterVolume, SYNTH_DEFAULTS.masterVolume)
             this.masterVolume = masterVolume
             const peak = this.noteVelo * masterVolume * accentMultiplier * NOTE_VELO_BALANCE //ATT compensation volume synth vs sample
 
@@ -303,49 +311,74 @@ constructor(audioCtx, strip, generatedSound, soundKey = null, nodePool = null, s
                 osc1Freq: gs.vco1 ? computeOscFrequency(this.noteRatio, gs.vco1.octave, 0) : 0,
                 osc2Freq: gs.vco2 ? computeOscFrequency(this.noteRatio, gs.vco2.octave, 0) : 0,
                 osc3Freq: gs.vco3 ? computeOscFrequency(this.noteRatio, gs.vco3.octave, 0) : 0,
-                osc1Gain: toFiniteNumber(gs.vco1?.gain, 0),
-                osc2Gain: toFiniteNumber(gs.vco2?.gain, 0),
-                osc3Gain: toFiniteNumber(gs.vco3?.gain, 0),
-                osc1Detune: toFiniteNumber(gs.vco1?.detune, 0),
-                osc2Detune: toFiniteNumber(gs.vco2?.detune, 0),
-                osc3Detune: toFiniteNumber(gs.vco3?.detune, 0),
-                osc1Wave: mapEnum(WAVE_TO_INT, gs.vco1?.wave, 'wave'),
-                osc2Wave: mapEnum(WAVE_TO_INT, gs.vco2?.wave, 'wave'),
-                osc3Wave: mapEnum(WAVE_TO_INT, gs.vco3?.wave, 'wave'),
-                noiseMix: toFiniteNumber(noiseCfg.mix, 0),
-                noiseFilterType: mapEnum(FILTER_TO_INT, noiseCfg.filterType, 'noiseFilterType'),
-                noiseFilterFreq: toFiniteNumber(noiseCfg.filterFreq, 1000),
-                noiseFilterQ: toFiniteNumber(noiseCfg.filterQ, 0.7),
-                filterType: mapEnum(FILTER_TO_INT, filterCfg.type, 'filterType'),
-                filterFreq: toFiniteNumber(filterCfg.freq, 1000),
-                filterQ: toFiniteNumber(filterCfg.Q, 0.7),
-                filterSlope: toFiniteNumber(filterCfg.slope, 12),
-                drive: toFiniteNumber(filterCfg.drive, 0),
-                pitchPunch: toFiniteNumber(gs.pitchPunch, 0),
-                subGain: toFiniteNumber(gs.subGain, 0),
-                attack: clamp(toFiniteNumber(env.attack, 0.01), 0.001, 0.5),
-                decay: Math.min(1.0, toFiniteNumber(env.decay, 0.1)),
-                sustain: toFiniteNumber(env.sustain, 0.7),
-                release: clamp(toFiniteNumber(env.release, 0.1), 0.008, 0.5),
+                osc1Gain: toFiniteNumber(gs.vco1?.gain, SYNTH_DEFAULTS.vco1.gain),
+                osc2Gain: toFiniteNumber(gs.vco2?.gain, SYNTH_DEFAULTS.vco2.gain),
+                osc3Gain: toFiniteNumber(gs.vco3?.gain, SYNTH_DEFAULTS.vco3.gain),
+                osc1Detune: toFiniteNumber(gs.vco1?.detune, SYNTH_DEFAULTS.vco1.detune),
+                osc2Detune: toFiniteNumber(gs.vco2?.detune, SYNTH_DEFAULTS.vco2.detune),
+                osc3Detune: toFiniteNumber(gs.vco3?.detune, SYNTH_DEFAULTS.vco3.detune),
+                osc1Wave: mapEnum(WAVE_TO_INT, gs.vco1?.wave ?? SYNTH_DEFAULTS.vco1.wave, 'wave'),
+                osc2Wave: mapEnum(WAVE_TO_INT, gs.vco2?.wave ?? SYNTH_DEFAULTS.vco2.wave, 'wave'),
+                osc3Wave: mapEnum(WAVE_TO_INT, gs.vco3?.wave ?? SYNTH_DEFAULTS.vco3.wave, 'wave'),
+                noiseMix: toFiniteNumber(noiseCfg.mix, SYNTH_DEFAULTS.noise.mix),
+                noiseFilterType: mapEnum(
+                    FILTER_TO_INT,
+                    noiseCfg.filterType ?? SYNTH_DEFAULTS.noise.filterType,
+                    'noiseFilterType',
+                ),
+                noiseFilterFreq: toFiniteNumber(noiseCfg.filterFreq, SYNTH_DEFAULTS.noise.filterFreq),
+                noiseFilterQ: toFiniteNumber(noiseCfg.filterQ, SYNTH_DEFAULTS.noise.filterQ),
+                filterType: mapEnum(FILTER_TO_INT, filterCfg.type ?? SYNTH_DEFAULTS.filter.type, 'filterType'),
+                filterFreq: toFiniteNumber(filterCfg.freq, SYNTH_DEFAULTS.filter.freq),
+                filterQ: toFiniteNumber(filterCfg.Q, SYNTH_DEFAULTS.filter.Q),
+                filterSlope: toFiniteNumber(filterCfg.slope, SYNTH_DEFAULTS.filter.slope),
+                drive: toFiniteNumber(filterCfg.drive, SYNTH_DEFAULTS.filter.drive),
+                pitchPunch: toFiniteNumber(gs.pitchPunch, SYNTH_DEFAULTS.pitchPunch),
+                subGain: toFiniteNumber(gs.subGain, SYNTH_DEFAULTS.subGain),
+                attack: clamp(toFiniteNumber(env.attack, SYNTH_DEFAULTS.envelope.attack), 0.001, 0.5),
+                decay: Math.min(1.0, toFiniteNumber(env.decay, SYNTH_DEFAULTS.envelope.decay)),
+                sustain: toFiniteNumber(env.sustain, SYNTH_DEFAULTS.envelope.sustain),
+                release: clamp(toFiniteNumber(env.release, SYNTH_DEFAULTS.envelope.release), 0.008, 0.5),
                 master: 1.0,
                 pan: toFiniteNumber(pan, 0),
                 velocity: peak, // param slot 22 is named "velocity" but carries the peak amplitude
-                lfo1Target: mapEnum(LFO_TARGET_TO_INT, gs.lfo?.target, 'lfoTarget'),
-                lfo1Wave: mapEnum(WAVE_TO_INT, gs.lfo?.wave, 'wave'),
-                lfo1Freq: syncToHz(gs.lfo?.sync, this.getBpm()) ?? toFiniteNumber(gs.lfo?.freq, 0),
-                lfo1Depth: toFiniteNumber(gs.lfo?.depth, 0),
-                lfo2Target: mapEnum(LFO_TARGET_TO_INT, gs.lfo2?.target, 'lfoTarget'),
-                lfo2Wave: mapEnum(WAVE_TO_INT, gs.lfo2?.wave, 'wave'),
-                lfo2Freq: syncToHz(gs.lfo2?.sync, this.getBpm()) ?? toFiniteNumber(gs.lfo2?.freq, 0),
-                lfo2Depth: toFiniteNumber(gs.lfo2?.depth, 0),
-                filterEnvAmt: clamp(toFiniteNumber((gs.filterEnv ?? gs.filter)?.filterEnvelopeAmount, 0), 0, 1),
-                fmAmount: clamp(toFiniteNumber(gs.fm?.amount, 0), 0, 1),
-                fmAlgo: clamp(Math.round(toFiniteNumber(gs.fm?.algo, 0)), 0, 4),
-                modEnvAttack: clamp(toFiniteNumber(gs.modEnvelope?.attack, 0.01), 0.001, 0.5),
-                modEnvDecay: Math.min(1.0, toFiniteNumber(gs.modEnvelope?.decay, 0.1)),
-                modEnvSustain: toFiniteNumber(gs.modEnvelope?.sustain, 0),
-                modEnvRelease: clamp(toFiniteNumber(gs.modEnvelope?.release, 0.1), 0.008, 0.5),
-                modEnvTarget: mapEnum(MOD_ENV_TARGET_TO_INT, gs.modEnvelope?.target, 'modEnvTarget'),
+                lfo1Target: mapEnum(LFO_TARGET_TO_INT, gs.lfo?.target ?? SYNTH_DEFAULTS.lfo.target, 'lfoTarget'),
+                lfo1Wave: mapEnum(WAVE_TO_INT, gs.lfo?.wave ?? SYNTH_DEFAULTS.lfo.wave, 'wave'),
+                lfo1Freq:
+                    syncToHz(gs.lfo?.sync, this.getBpm()) ?? toFiniteNumber(gs.lfo?.freq, SYNTH_DEFAULTS.lfo.freq),
+                lfo1Depth: toFiniteNumber(gs.lfo?.depth, SYNTH_DEFAULTS.lfo.depth),
+                lfo2Target: mapEnum(LFO_TARGET_TO_INT, gs.lfo2?.target ?? SYNTH_DEFAULTS.lfo2.target, 'lfoTarget'),
+                lfo2Wave: mapEnum(WAVE_TO_INT, gs.lfo2?.wave ?? SYNTH_DEFAULTS.lfo2.wave, 'wave'),
+                lfo2Freq:
+                    syncToHz(gs.lfo2?.sync, this.getBpm()) ?? toFiniteNumber(gs.lfo2?.freq, SYNTH_DEFAULTS.lfo2.freq),
+                lfo2Depth: toFiniteNumber(gs.lfo2?.depth, SYNTH_DEFAULTS.lfo2.depth),
+                filterEnvAmt: clamp(
+                    toFiniteNumber(
+                        (gs.filterEnv ?? gs.filter)?.filterEnvelopeAmount,
+                        SYNTH_DEFAULTS.filterEnv.filterEnvelopeAmount,
+                    ),
+                    0,
+                    1,
+                ),
+                fmAmount: clamp(toFiniteNumber(gs.fm?.amount, SYNTH_DEFAULTS.fm.amount), 0, 1),
+                fmAlgo: clamp(Math.round(toFiniteNumber(gs.fm?.algo, SYNTH_DEFAULTS.fm.algo)), 0, 4),
+                modEnvAttack: clamp(
+                    toFiniteNumber(gs.modEnvelope?.attack, SYNTH_DEFAULTS.modEnvelope.attack),
+                    0.001,
+                    0.5,
+                ),
+                modEnvDecay: Math.min(1.0, toFiniteNumber(gs.modEnvelope?.decay, SYNTH_DEFAULTS.modEnvelope.decay)),
+                modEnvSustain: toFiniteNumber(gs.modEnvelope?.sustain, SYNTH_DEFAULTS.modEnvelope.sustain),
+                modEnvRelease: clamp(
+                    toFiniteNumber(gs.modEnvelope?.release, SYNTH_DEFAULTS.modEnvelope.release),
+                    0.008,
+                    0.5,
+                ),
+                modEnvTarget: mapEnum(
+                    MOD_ENV_TARGET_TO_INT,
+                    gs.modEnvelope?.target ?? SYNTH_DEFAULTS.modEnvelope.target,
+                    'modEnvTarget',
+                ),
                 modEnvDepth: gs.modEnvelope?.target && gs.modEnvelope.target !== 'off' ? 1 : 0,
                 bypassNoise: !!gs.bypassNoise,
                 bypassFilter: !!gs.bypassFilter,

@@ -3,7 +3,6 @@ import NodePool from './node_pool.js'
 import SynthVoicePool from './voices/synth_voice_pool.js'
 import { applyTrackToStrip } from './strip_sync.js'
 
-import ResourcesLoader from '../loader/resources_loader.js'
 import { logger } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
 import { TICK } from '../core/constants.js'
@@ -28,7 +27,16 @@ export default class Sound {
     #stripParamCache
 
     /** @param {BaseAudioContext} audioCtx @param {Mixer} mixer @param {Record<string, SoundEntry>} sounds @param {Record<string, object>} generatedSounds @param {boolean} [isOffline] @param {any} [transport] @param {any} [resourcesLoader] @param {(() => number)|null} [getBpm] */
-    constructor(audioCtx, mixer, sounds, generatedSounds, isOffline = false, transport = null, resourcesLoader = null, getBpm = null) {
+    constructor(
+        audioCtx,
+        mixer,
+        sounds,
+        generatedSounds,
+        isOffline = false,
+        transport = null,
+        resourcesLoader = null,
+        getBpm = null,
+    ) {
         this.audioCtx = audioCtx
         this.mixer = mixer
         this.sounds = sounds
@@ -69,7 +77,7 @@ export default class Sound {
         this.generatedSoundsLoadFailed = false
 
         // Track-level strip parameter cache to avoid redundant Web Audio API calls.
-        // Key: track.name, Value: { paramRevision, fingerprint, velocity, pan, ... }
+        // Key: track.name, Value: a fingerprint of the parameters applied to the strip
         this.#stripParamCache = new Map()
     }
 
@@ -233,7 +241,7 @@ export default class Sound {
         if (this.generatedSoundsLoading || this.generatedSoundsLoadFailed) return
         this.generatedSoundsLoading = true
         try {
-            await this.resourcesLoader?.loadGeneratedSounds(ResourcesLoader.GENERATED_SOUNDS_URL)
+            await this.resourcesLoader?.loadGeneratedSounds()
             this.generatedSoundsLoading = false
             if (Object.keys(this.generatedSounds).length === 0) {
                 this.generatedSoundsLoadFailed = true
@@ -260,29 +268,15 @@ export default class Sound {
 
     /**
      * Update the Web Audio strip only when track parameters have actually changed.
-     * Uses the track's paramRevision counter if available, otherwise compares a
-     * shallow fingerprint of the relevant parameters. (It is a counter like the
-     * pattern's _revision, but on a DIFFERENT object, so it does not share its
-     * name: nothing about it is a version.)
+     * Compares a fingerprint of the relevant parameters.
      */
     updateStripFromTrack = (strip, track, time) => {
         if (!strip || !track) return
 
         const name = track.name
-        const paramRevision = track.paramRevision ?? null
-
-        // Fast path: if the track has a revision counter and it hasn't moved, skip
-        if (paramRevision !== null) {
-            const cached = this.#stripParamCache.get(name)
-            if (cached && cached.paramRevision === paramRevision) return
-            this.#stripParamCache.set(name, { paramRevision })
-        } else {
-            // Fallback fingerprint for tracks without paramRevision
-            const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.velocity}|${track.pan}`
-            const cached = this.#stripParamCache.get(name)
-            if (cached && cached.fp === fp) return
-            this.#stripParamCache.set(name, { fp })
-        }
+        const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.velocity}|${track.pan}`
+        if (this.#stripParamCache.get(name) === fp) return
+        this.#stripParamCache.set(name, fp)
 
         applyTrackToStrip(strip, track, time)
     }

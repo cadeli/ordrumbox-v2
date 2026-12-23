@@ -187,7 +187,9 @@ test.describe('Song arrangement context menus', () => {
         await openSongView(page)
         const before = await clips(page)
         // the demo arrangement's intro: four measures long, on measure 1 (index 0)
-        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
+        await page
+            .locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]')
+            .click({ button: 'right' })
         await expect(page.locator('.cm-menu')).toBeVisible()
         await page.locator('.cm-menu-item', { hasText: 'Next' }).click()
 
@@ -199,7 +201,9 @@ test.describe('Song arrangement context menus', () => {
     test('on a clip: Delete removes just that clip', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]').click({ button: 'right' })
+        await page
+            .locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]')
+            .click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Delete' }).click()
 
         await expect.poll(() => clips(page)).toBe(before - 1)
@@ -320,7 +324,9 @@ test.describe('Song arrangement context menus', () => {
 
     test('clicking a filled cell offers the clip menu, not Add here', async ({ page }) => {
         await openSongView(page)
-        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
+        await page
+            .locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]')
+            .click({ button: 'right' })
         await expect(page.locator('.cm-menu-item', { hasText: 'Add here' })).toHaveCount(0)
         await expect(page.locator('.cm-menu-item', { hasText: 'Delete' })).toBeVisible()
     })
@@ -328,7 +334,9 @@ test.describe('Song arrangement context menus', () => {
     test('Escape closes the menu without changing anything', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]').click({ button: 'right' })
+        await page
+            .locator('.sa-clip[data-pattern="funk-song-intro"][data-start-measure="0"]')
+            .click({ button: 'right' })
         await expect(page.locator('.cm-menu')).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(page.locator('.cm-menu')).toHaveCount(0)
@@ -338,7 +346,9 @@ test.describe('Song arrangement context menus', () => {
     test('arrangement edits are undoable', async ({ page }) => {
         await openSongView(page)
         const before = await clips(page)
-        await page.locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]').click({ button: 'right' })
+        await page
+            .locator('.sa-clip[data-pattern="funk-song-break"][data-start-measure="36"]')
+            .click({ button: 'right' })
         await page.locator('.cm-menu-item', { hasText: 'Delete' }).click()
         await expect.poll(() => clips(page)).toBe(before - 1)
 

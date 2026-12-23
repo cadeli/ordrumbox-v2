@@ -1,4 +1,4 @@
-// src/ui/pattern_panel/sync_section.js
+// src/ui/pattern_panel/pattern_sync_section.js
 // Sync pipeline of the pattern grid: rAF scheduling, dirty flags, layout
 // caches, the cell map and the (re)render path — in-place track-row updates
 // or a full rebuild through GridSection.
@@ -10,7 +10,7 @@ import { EVENTS } from '../../core/events.js'
 
 const TRIGGER_FLASH_MS = 120
 
-export default class SyncSection {
+export default class PatternSyncSection {
     #editor
     #syncRafId
     #syncPending
@@ -62,13 +62,17 @@ export default class SyncSection {
         editor.sub(editor.playbackEvents, EVENTS.PATTERN_STRUCTURE_CHANGE, () => this.#onStructureChange())
         editor.sub(editor.playbackEvents, EVENTS.PATTERN_META_CHANGE, () => this.#onStructureChange())
         editor.sub(editor.playbackEvents, EVENTS.DRUMKIT_CHANGE, () => this.#onStructureChange())
+        editor.sub(editor.playbackEvents, EVENTS.MASTER_VOLUME_CHANGE, (volume) => {
+            const slider = /** @type {HTMLInputElement|null} */ (editor.tracksEl?.querySelector('.pp-master-volume'))
+            if (slider) slider.value = String(volume)
+        })
         editor.sub(editor.playbackEvents, EVENTS.LOOP_POINT_CHANGE, (data) => {
             if (data && typeof data.trackIdx === 'number' && typeof data.loopAtStep === 'number') {
                 editor.refreshLoopRow(data.trackIdx)
             }
         })
         editor.sub(editor.playbackEvents, EVENTS.SELECTED_PATTERN_CHANGE, () => {
-            editor.rangeAnchor = null
+            editor.gridSelection.endRange()
             const pattern = editor.appState.selectedPattern
             const maxPage = maxPageFor(pattern)
             if (editor.appState.currentPage > maxPage) {
@@ -125,17 +129,8 @@ export default class SyncSection {
     /** @param {{trackIdx: number}|null} data */
     #onTrackSelect(data) {
         const editor = this.#editor
-        if (data) {
-            if (editor.gridTrackIdx !== data.trackIdx) {
-                editor.selectedNote = null
-                editor.selectedByPointer = false
-            }
-            editor.gridTrackIdx = data.trackIdx
-        } else {
-            editor.gridTrackIdx = -1
-            editor.selectedNote = null
-            editor.selectedByPointer = false
-        }
+        if (data) editor.gridSelection.followTrack(data.trackIdx)
+        else editor.gridSelection.deselect()
         editor.applySelection()
     }
 
@@ -200,7 +195,15 @@ export default class SyncSection {
         }
         const { startBeat, endBeatPage } = pageBeatWindow(editor.appState.currentPage)
 
-        editor.grid.updateTrackCells(trackIdx, track, pattern, startBeat, endBeatPage, this.#trackDataCache, this.#cellMap)
+        editor.grid.updateTrackCells(
+            trackIdx,
+            track,
+            pattern,
+            startBeat,
+            endBeatPage,
+            this.#trackDataCache,
+            this.#cellMap,
+        )
     }
 
     /** @param {Partial<import('../../model/pattern_schema.js').Pattern>} pattern @param {import('../../model/track_schema.js').Track[]} tracks */
@@ -282,10 +285,7 @@ export default class SyncSection {
             const prevHeight = container.offsetHeight
             editor.headerEl.innerHTML = editor.header.render(pattern, editor.appState.currentPage)
             editor.tracksEl.innerHTML = `<div class="pp-toolbar-row">
-                    <div class="pp-master-track" id="pp-master-btn">
-                        <span class="pp-track-name">Master</span>
-                        <input type="range" class="pp-master-volume" min="0" max="2" step="0.01" value="1" title="Master Gain">
-                    </div>
+                    ${editor.grid.renderMasterRow()}
                     <div class="pp-toolbar-actions">
                         <div class="pp-add-track" id="pp-add-track">+ new track</div>
                     </div>

@@ -3,22 +3,33 @@ import Sound from './sound.js'
 import { resolveSelectedPatternIdxGetter } from './selected_pattern_idx.js'
 import FlatNote from '../model/flat_note.js'
 import NoteParams from '../patterns/note_params.js'
-import { getAutoGeneratorService } from '../state/service_loader.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { logger, valueOrFallback } from '../core/logger.js'
-import { isMelodicTrack } from '../core/drum_taxonomy.js'
 import { getTracksArray, hasAnySolo, shouldTrackPlay } from '../core/tracks.js'
 import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
-import { resolveSongSources, songTempo, tickToSongMeasures } from '../logic/song_playback.js'
+import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/song_playback.js'
+
+/**
+ * Rewrites a track in auto mode before it plays; logic/ provides it.
+ * @typedef {object} TrackGenerator
+ * @property {(loop: number, pattern: object, track: object) => any} changeTrack
+ */
+
+/**
+ * Where the notes that sound are also sent. The MIDI output implements it; the
+ * audio layer knows nothing of MIDI.
+ * @typedef {object} MidiSink
+ * @property {(flatNote: import('../model/flat_note.js').default, pattern: {tracks?: object|object[]}, atTime: number) => void} sendNote
+ * @property {() => void} invalidateCache - the tracks or the sounds changed
+ * @property {() => void} stop - silence every note
+ */
 
 export default class Player {
     static TAG = 'Player'
 
     #lastFlatNotesMap = null
     #lastFlatNotesLoop = -1
-    /** Pattern the cached map was computed from — see getCurrentFlatNotesMap. */
-    #lastFlatNotesPattern = null
     #trackIdxMap = null
     #trackIdxMapRef = null
     #trackIdxMapCount = -1
@@ -33,7 +44,6 @@ export default class Player {
     invalidateCache() {
         this.#lastFlatNotesMap = null
         this.#lastFlatNotesLoop = -1
-        this.#lastFlatNotesPattern = null
         this.#trackIdxMap = null
         this.#trackIdxMapRef = null
         this.#trackIdxMapCount = -1
@@ -51,18 +61,18 @@ export default class Player {
      *   patterns?: import('../model/pattern_schema.js').Pattern[],
      *   getSelectedPatternIdx?: () => number,
      *   computeFlatNotes?: (pattern: import('../model/pattern_schema.js').Pattern, loop: number) => Map<number, import('../model/flat_note.js').default[]>|void,
-     *   getAutoGenerator?: () => Promise<import('../state/service_loader.js').AutoGeneratorService>,
+     *   getAutoGenerator?: () => Promise<TrackGenerator>,
      *   getFlatNotes?: (loop: number) => Map<number, import('../model/flat_note.js').default[]>,
      *   getFlatNotesForPattern?: (pattern: import('../model/pattern_schema.js').Pattern, loop: number) => Map<number, import('../model/flat_note.js').default[]>,
      *   getPlaybackMode?: () => string,
      *   getSong?: () => import('../model/song_schema.js').Song|null,
      *   TICK?: number,
-     *   secondsPerTick?: number,
-  *   isOffline?: boolean,
-  *   transport?: any,
-  *   resourcesLoader?: any,
-  *   getBpm?: (() => number)|null,
-  * }} config
+     *   isOffline?: boolean,
+     *   transport?: any,
+     *   resourcesLoader?: any,
+     *   getBpm?: (() => number)|null,
+     *   midiOut?: MidiSink|null,
+     * }} config
      */
     constructor(config) {
         this.audioCtx = config.audioCtx
@@ -78,9 +88,20 @@ export default class Player {
         this.getPlaybackMode = config.getPlaybackMode ?? (() => PLAYBACK_MODE.PATTERN)
         this.getSong = config.getSong ?? (() => null)
         this.TICK = config.TICK
-        this.secondsPerTick = config.secondsPerTick
+        // read at every note: the tempo can change while a pattern plays
+        this.getBpm = config.getBpm ?? (() => config.transport?.bpm ?? 120)
         this.isOffline = !!config.isOffline
-        this.sound = new Sound(config.audioCtx, config.mixer, this.sounds, this.generatedSounds, this.isOffline, config.transport, config.resourcesLoader, config.getBpm)
+        this.midiOut = config.midiOut ?? null
+        this.sound = new Sound(
+            config.audioCtx,
+            config.mixer,
+            this.sounds,
+            this.generatedSounds,
+            this.isOffline,
+            config.transport,
+            config.resourcesLoader,
+            config.getBpm,
+        )
         this.loop = 0
         this.lastDisplayBeats = 0
     }
@@ -91,43 +112,19 @@ export default class Player {
         const tracks = selectedPattern.tracks
         const trackKeys = Object.keys(tracks)
 
-        if (selectedPattern.autoGen) {
-            const autoGen = await getAutoGeneratorService()
-            const element = autoGen.structureGen.getElement(loop)
-            const isSectionStart = element.loopInElement === 0
-            const isSectionEnd = element.isLastLoopBeforeChange
-
-            if (isSectionStart || isSectionEnd) {
-                const tag = isSectionEnd ? 'break' : 'generate'
-                logger.info(
-                    'Player',
-                    `[AutoGen] loop ${loop} — section: ${element.name} (${element.loopInElement + 1}/${element.elementLoops}) — ${tag} — genre: ${selectedPattern._autoGenGenre}`,
+        const promises = []
+        for (let i = 0; i < trackKeys.length; i++) {
+            const track = tracks[trackKeys[i]]
+            if (track.auto === true) {
+                promises.push(
+                    (async () => {
+                        const autoGen = await this.getAutoGenerator()
+                        return autoGen.changeTrack(loop, selectedPattern, track)
+                    })(),
                 )
             }
-
-            const isHarmonicBoundary = isSectionStart || isSectionEnd
-            const promises = []
-            for (let i = 0; i < trackKeys.length; i++) {
-                const track = tracks[trackKeys[i]]
-                if (!isHarmonicBoundary && !isMelodicTrack(track)) continue
-                promises.push(autoGen.changeTrack(loop, selectedPattern, track))
-            }
-            await Promise.all(promises)
-        } else {
-            const promises = []
-            for (let i = 0; i < trackKeys.length; i++) {
-                const track = tracks[trackKeys[i]]
-                if (track.auto === true) {
-                    promises.push(
-                        (async () => {
-                            const autoGen = await this.getAutoGenerator()
-                            return autoGen.changeTrack(loop, selectedPattern, track)
-                        })(),
-                    )
-                }
-            }
-            await Promise.all(promises)
         }
+        await Promise.all(promises)
 
         this.computeFlatNotes(selectedPattern, loop)
     }
@@ -193,7 +190,6 @@ export default class Player {
                 flatNotesMap = this.getFlatNotes(this.loop)
                 this.#lastFlatNotesLoop = this.loop
                 this.#lastFlatNotesMap = flatNotesMap
-                this.#lastFlatNotesPattern = selectedPattern
             }
 
             if (loopStep === tickCountForPattern - 1) {
@@ -205,7 +201,7 @@ export default class Player {
             const notesToPlay = flatNotesMap.get(loopStep)
             if (!notesToPlay) return
 
-            const secondsPerTick = this.secondsPerTick
+            const secondsPerTick = this.#secondsPerTick()
             const sound = this.sound
 
             // Cache trackIdxMap: rebuild when the tracks container changes OR
@@ -229,6 +225,7 @@ export default class Player {
                 if (shouldTrackPlay(flatNote.track, anySolo)) {
                     NoteParams.applyNoteParams(flatNote, secondsPerTick)
                     promises.push(sound.play(flatNote, atTime + flatNote.swingTime))
+                    this.midiOut?.sendNote(flatNote, selectedPattern, atTime + flatNote.swingTime)
                     playbackEvents.emit(EVENTS.NOTE_TRIGGER, {
                         trackIdx: trackIdxMap.get(flatNote.track) ?? -1,
                         beat: flatNote.note.beat,
@@ -240,6 +237,11 @@ export default class Player {
         } catch (e) {
             logger.error('Player', e)
         }
+    }
+
+    /** Duration of one sequencer tick at the current tempo. @returns {number} */
+    #secondsPerTick() {
+        return 60 / (this.getBpm() * this.TICK)
     }
 
     /**
@@ -254,7 +256,7 @@ export default class Player {
         this.#songMeasure = this.#songMeasureOf(tick)
         if (sources.length === 0) return
 
-        const secondsPerTick = this.secondsPerTick
+        const secondsPerTick = this.#secondsPerTick()
         const sound = this.sound
         const visiblePattern = this.patterns[this.getSelectedPatternIdx()]
         const promises = []
@@ -262,7 +264,7 @@ export default class Player {
         for (const source of sources) {
             const { pattern, localStep, loop, patternTicks } = source
 
-            // autoGen / per-track `auto` regenerate content at a cycle boundary.
+            // Tracks in `auto` regenerate their content at a cycle boundary.
             // Keyed on the source's own loop, not the transport's.
             if (localStep === 0) {
                 await this.#handleLoopStart(pattern, loop)
@@ -288,6 +290,7 @@ export default class Player {
                 if (!shouldTrackPlay(flatNote.track, anySolo)) continue
                 NoteParams.applyNoteParams(flatNote, secondsPerTick)
                 promises.push(sound.play(flatNote, atTime + flatNote.swingTime))
+                this.midiOut?.sendNote(flatNote, pattern, atTime + flatNote.swingTime)
                 if (isVisible) {
                     playbackEvents.emit(EVENTS.NOTE_TRIGGER, {
                         trackIdx: trackIdxMap.get(flatNote.track) ?? -1,
@@ -316,22 +319,6 @@ export default class Player {
         return this.#trackIdxMap
     }
 
-    /**
-     * The flat-notes map of the pattern that is selected NOW, or null.
-     *
-     * It used to return whatever the last playNotes() call had computed, so after
-     * a pattern switch that skipped invalidateCache() (or landed between two
-     * ticks) midi_out read the PREVIOUS pattern's notes while claiming they were
-     * current. Same for a loop that has moved on.
-     *
-     * @returns {Map<number, object[]>|null}
-     */
-    getCurrentFlatNotesMap = () => {
-        if (this.#lastFlatNotesPattern !== this.patterns[this.getSelectedPatternIdx()]) return null
-        if (this.#lastFlatNotesLoop !== this.loop) return null
-        return this.#lastFlatNotesMap
-    }
-
     simpleBeep = async (trackIdx, note = null) => {
         if (this.audioCtx == null) return
         const pat = this.patterns[this.getSelectedPatternIdx()]
@@ -348,7 +335,8 @@ export default class Player {
             beat: note?.beat ?? 0,
             velocity: note?.velocity ?? track.velocity ?? 0.8,
             pan: note?.pan ?? track.pan ?? 0,
-            pitch: note?.pitch ?? track.pitch ?? 0,
+            // applyNoteParams adds the track's own pitch
+            pitch: note?.pitch ?? 0,
             arp: note?.arp ?? null,
             every: note?.every ?? 1,
             pos: 0,
@@ -360,7 +348,8 @@ export default class Player {
             euclideanRotation: note?.euclideanRotation ?? 0,
         }
         const flatNote = new FlatNote(0, track, previewNote)
-        NoteParams.applyNoteParams(flatNote, this.secondsPerTick ?? 60 / (120 * 32))
+        NoteParams.applyNoteParams(flatNote, this.#secondsPerTick())
+        this.midiOut?.sendNote(flatNote, pat, this.audioCtx.currentTime)
         await this.sound.play(flatNote, this.audioCtx.currentTime)
         logger.info(
             'Player',

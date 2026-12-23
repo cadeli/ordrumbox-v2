@@ -43,7 +43,6 @@ function makePlayer(pattern, getFlatNotes) {
         getAutoGenerator: vi.fn(() => Promise.resolve({ changeTrack: vi.fn() })),
         getFlatNotes,
         TICK: 32,
-        secondsPerTick: 0.25,
         isOffline: false,
     })
 }
@@ -64,38 +63,6 @@ describe('Player cache invalidation', () => {
         errorSpy.mockRestore()
     })
 
-    // "Current" has to mean current: midi_out trusts this getter, and it used to
-    // hand back the previous pattern's notes after a switch that skipped
-    // invalidateCache() (which happens between two ticks of the same loop).
-    it('getCurrentFlatNotesMap returns null once the selected pattern changed', async () => {
-        const track = makeTrack('KICK')
-        const patternA = makePattern([track])
-        const patternB = makePattern([track])
-        const flatNote = { track, note: { beat: 0, beatStep: 1 }, swingTime: 0 }
-        let selectedIdx = 0
-        const player = new Player({
-            audioCtx: { currentTime: 0 },
-            mixer: {},
-            sounds: {},
-            generatedSounds: {},
-            patterns: [patternA, patternB],
-            getSelectedPatternIdx: () => selectedIdx,
-            computeFlatNotes: vi.fn(),
-            getAutoGenerator: vi.fn(() => Promise.resolve({ changeTrack: vi.fn() })),
-            getFlatNotes: () => new Map([[1, [flatNote]]]),
-            TICK: 32,
-            secondsPerTick: 0.25,
-            isOffline: false,
-        })
-
-        await player.playNotes(1, 0)
-        expect(player.getCurrentFlatNotesMap()).not.toBe(null)
-
-        // switched without invalidateCache(): the cached map is pattern A's
-        selectedIdx = 1
-        expect(player.getCurrentFlatNotesMap()).toBe(null)
-    })
-
     it('recomputes flatNotes once per loop and again after invalidateCache', async () => {
         const track = makeTrack('KICK')
         const pattern = makePattern([track])
@@ -114,11 +81,9 @@ describe('Player cache invalidation', () => {
         await player.playNotes(1, 0)
         await player.playNotes(3, 0)
         expect(calls).toBe(1)
-        expect(player.getCurrentFlatNotesMap()).not.toBe(null)
 
         // Old bug: this wrote a dead property and left the private cache warm
         player.invalidateCache()
-        expect(player.getCurrentFlatNotesMap()).toBe(null)
 
         await player.playNotes(1, 0)
         expect(calls).toBe(2)
@@ -223,7 +188,6 @@ describe('Engine cache wiring', () => {
             patterns,
             getAutoGenerator: vi.fn(() => Promise.resolve({ changeTrack: vi.fn() })),
             TICK: 32,
-            secondsPerTick: 0.25,
             isOffline: true,
         })
     }

@@ -175,9 +175,9 @@ class StripProcessor extends AudioWorkletProcessor {
 
             let dryL, dryR;
             if (fMode < 0.5)      { dryL = v2L; dryR = v2R; }
-            else if (fMode < 1.5) { dryL = v3L - v1L * k; dryR = v3R - v1R * k; }
+            else if (fMode < 1.5) { dryL = inL[i] - v1L * k - v2L; dryR = inR[i] - v1R * k - v2R; }
             else if (fMode < 2.5) { dryL = v1L; dryR = v1R; }
-            else                { dryL = v3L - v1L * k + v2L; dryR = v3R - v1R * k + v2R; }
+            else                { dryL = inL[i] - v1L * k; dryR = inR[i] - v1R * k; } // notch = highpass + lowpass
 
             // --- 2. Saturation (skip when mix=0) ---
             const satL = hasSat ? this.#shape(dryL, satDrive, satType, satMix, satOut) : dryL;

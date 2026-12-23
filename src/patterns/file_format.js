@@ -11,6 +11,8 @@
  * object passes through unchanged. Writing is just as safe on a file object.
  */
 
+import { FORMER_SAMPLE_KEYS, FORMER_TRACK_KEYS } from '../core/former_keys.js'
+
 /** File key → runtime key. */
 const TRACK_KEYS = {
     autoAssign: 'useAutoAssignSound',
@@ -24,20 +26,6 @@ const TRACK_KEYS = {
     useSynth: 'useSoftSynth',
     hitVariation: 'variation',
     noteVariation: 'variation2',
-    autoPitchChance: 'prob_pitch',
-    autoVelocityChance: 'prob_velocity',
-    autoSilenceChance: 'prob_silence',
-    autoFillChance: 'prob_fill',
-    autoGhostChance: 'prob_ghost',
-    autoRetriggerChance: 'prob_retrig',
-    autoEuclideanChance: 'prob_euclid',
-    autoNoteProbabilityChance: 'prob_note',
-    autoNoteProbabilityRange: 'prob_note_depth',
-    autoArpChance: 'prob_arp',
-    pitchRange: 'pitch_range',
-    pitchScaleLock: 'pitch_scale_lock',
-    autoVariant: 'auto_variant',
-    autoDensity: 'auto_density',
     filterCutoffLfo: 'filterFreqLfo',
     filterCutoff: 'filterFreq',
     reverbMix: 'reverbAmount',
@@ -46,8 +34,6 @@ const TRACK_KEYS = {
     saturationMix: 'saturationAmount',
     saturationOn: 'sat',
     synthPreset: 'synthSoundKey',
-    autoHitVariation: 'auto_variation',
-    autoNoteVariation: 'auto_variation2',
 }
 
 const NOTE_KEYS = {
@@ -74,7 +60,7 @@ const LIBRARY_KEYS = { info: 'infos', selectedPattern: 'selectedPatternIdx', sel
 
 const KIT_KEYS = { info: 'infos', samples: 'instruments' }
 
-const SAMPLE_KEYS = { path: 'url', displayName: 'display_name', transpose: 'tune' }
+const SAMPLE_KEYS = { path: 'url', transpose: 'tune' }
 
 /** Runtime or web-app keys that no file holds. */
 const PATTERN_DROPPED_KEYS = ['application', 'url', '_revision']
@@ -85,6 +71,9 @@ const inverted = (keys) => Object.fromEntries(Object.entries(keys).map(([file, r
 const READ = { track: TRACK_KEYS, note: NOTE_KEYS, arp: ARP_KEYS, pattern: PATTERN_KEYS, song: SONG_KEYS }
 Object.assign(READ, { clip: CLIP_KEYS, library: LIBRARY_KEYS, kit: KIT_KEYS, sample: SAMPLE_KEYS })
 const WRITE = Object.fromEntries(Object.entries(READ).map(([name, keys]) => [name, inverted(keys)]))
+// read only: a song or kit exported before these keys were renamed
+READ.track = { ...TRACK_KEYS, ...FORMER_TRACK_KEYS }
+READ.sample = { ...SAMPLE_KEYS, ...FORMER_SAMPLE_KEYS }
 
 /** The same object with `keys` renamed, in place in the key order; the target key wins if both are there. */
 function renamed(object, keys) {
@@ -130,7 +119,8 @@ function convertPattern(pattern, tables) {
 function convertSong(song, tables) {
     if (!isObject(song)) return song
     const out = renamed(song, tables.song)
-    if (Array.isArray(out.clips)) out.clips = out.clips.map((clip) => (isObject(clip) ? renamed(clip, tables.clip) : clip))
+    if (Array.isArray(out.clips))
+        out.clips = out.clips.map((clip) => (isObject(clip) ? renamed(clip, tables.clip) : clip))
     return out
 }
 
@@ -170,7 +160,8 @@ export function patternFromFile(raw) {
 export function patternToFile(pattern) {
     if (!isObject(pattern)) return pattern
     const out = convertPattern(without(pattern, PATTERN_DROPPED_KEYS), WRITE)
-    if (out.tracks) out.tracks = out.tracks.map((track) => (isObject(track) ? without(track, TRACK_DROPPED_KEYS) : track))
+    if (out.tracks)
+        out.tracks = out.tracks.map((track) => (isObject(track) ? without(track, TRACK_DROPPED_KEYS) : track))
     if (out.tags === null) delete out.tags
     else if (out.tags) out.tags = tagsForFile(out.tags)
     return out

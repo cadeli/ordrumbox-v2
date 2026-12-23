@@ -1,14 +1,28 @@
 import { appState } from '../../state/app_state.js'
 import { playbackEvents } from '../../state/event_bus.js'
-import { getAutoAssignService } from '../../state/service_loader.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { instrumentsManager } from './instruments_manager/index.js'
 import { kitFromFile, kitToFile } from '../../patterns/file_format.js'
 import { analyzeSample, clearAnalysisCache } from '../../audio/sample_analyzer.js'
+import { bufferToWav } from '../../audio/export/wav_encoder.js'
+import { cacheSample } from '../../cache/idb_cache.js'
 import { logger } from '../../core/logger.js'
+import { reportUserError } from '../../core/notify.js'
 import { EVENTS } from '../../core/events.js'
 
 const TAG = 'DrumkitService'
+
+/** What a kit stores about one of its sounds. @param {import('../../state/sound_registry.js').SoundEntry} sound */
+const kitEntryOf = (sound) => ({
+    url: sound.url,
+    displayName: sound.displayName,
+    key: sound.key,
+    rootMidi: sound.rootMidi ?? null,
+    peakDb: sound.peakDb ?? null,
+    decay: sound.decay ?? null,
+    gainDb: sound.gainDb ?? 0,
+    tune: sound.tune ?? 0,
+})
 
 export class DrumkitService {
     #registry
@@ -20,6 +34,59 @@ export class DrumkitService {
         this.#registry = registry
     }
 
+    /** @param {string} name */
+    #findKit(name) {
+        return soundRegistry.drumkitList.find((kit) => kit.name === name)
+    }
+
+    /** Lists a loaded sound in a kit, created when it does not exist. */
+    #addToKit(name, sound) {
+        let kit = this.#findKit(name)
+        if (!kit) {
+            kit = { name, instruments: [] }
+            soundRegistry.drumkitList.push(kit)
+        }
+        kit.instruments.push(kitEntryOf(sound))
+    }
+
+    /** @param {string} name @param {string} url */
+    #removeFromKit(name, url) {
+        const kit = this.#findKit(name)
+        if (kit?.instruments) kit.instruments = kit.instruments.filter((entry) => entry.url !== url)
+    }
+
+    /**
+     * Copies the settings of the loaded sounds back into the entries of their kit, which
+     * is what gets stored, then saves the kits. Every edit of a kit ends here.
+     * @param {...string} kitNames the kits that changed
+     */
+    #saveKits(...kitNames) {
+        for (const name of kitNames) {
+            const kit = this.#findKit(name)
+            if (!kit) continue
+            kit.isEdited = true
+            kit.instruments = (kit.instruments ?? []).map((entry) => {
+                const sound = soundRegistry.sounds[entry.url]
+                return sound ? { ...entry, ...kitEntryOf(sound), url: entry.url } : entry
+            })
+        }
+        this.#registry.resourcesLoader?.persistDrumkits?.()
+    }
+
+    /** Stores the audio of an edited sample: the browser holds its only copy. */
+    async #saveSampleFile(url, arrayBuffer) {
+        try {
+            await cacheSample(url, arrayBuffer, { isUserSample: true })
+        } catch (err) {
+            reportUserError('DrumkitService.sample', 'The sample could not be saved in the browser', { cause: err })
+        }
+    }
+
+    /** Saves the settings (gain, tune, decay) of one sound with its kit. @param {string} soundKey */
+    saveSound(soundKey) {
+        const kitName = soundRegistry.sounds[soundKey]?.kitName
+        if (kitName) this.#saveKits(kitName)
+    }
 
     /** Every loaded sound, whatever kit it belongs to. */
     /** @returns {Array<import('../../state/sound_registry.js').SoundEntry & {url: string}>} */
@@ -51,16 +118,7 @@ export class DrumkitService {
 
         const instruments = Object.values(soundRegistry.sounds)
             .filter((sound) => sound.kitName === name)
-            .map((sound) => ({
-                url: sound.url,
-                display_name: sound.display_name,
-                key: sound.key,
-                rootMidi: sound.rootMidi ?? null,
-                peakDb: sound.peakDb ?? null,
-                decay: sound.decay ?? null,
-                gainDb: sound.gainDb ?? 0,
-                tune: sound.tune ?? 0,
-            }))
+            .map(kitEntryOf)
 
         // no version field: restoreDrumkit validates the shape it needs, so a
         // stored number could never gate anything
@@ -78,7 +136,7 @@ export class DrumkitService {
             .filter((sample) => typeof sample?.url === 'string' && typeof sample?.key === 'string')
             .map((sample) => ({
                 url: sample.url,
-                display_name: sample.display_name ?? sample.url,
+                displayName: sample.displayName ?? sample.url,
                 key: sample.key,
                 rootMidi: sample.rootMidi ?? null,
                 peakDb: sample.peakDb ?? null,
@@ -92,7 +150,6 @@ export class DrumkitService {
         const existingIdx = soundRegistry.drumkitList.findIndex((entry) => entry.name === kit.name)
         if (existingIdx === -1) soundRegistry.drumkitList.push(kit)
         else soundRegistry.drumkitList.splice(existingIdx, 1, kit)
-        soundRegistry.drumkits[kit.name] = { name: kit.name, instruments: structuredClone(instruments) }
 
         for (const sample of instruments) {
             const sound = soundRegistry.sounds[sample.url]
@@ -103,6 +160,7 @@ export class DrumkitService {
         const kitIdx = soundRegistry.drumkitList.findIndex((entry) => entry.name === kit.name)
         appState.selectedDrumkitIdx = kitIdx
         appState.selectedDrumkit = kit.name
+        this.#saveKits(kit.name)
         try {
             await this.#registry.resourcesLoader?.loadMissingSamplesFromDrumkits([kit])
             await this.#registry.cmd?.autoAssignSoundsForNewDrumkit?.()
@@ -125,32 +183,11 @@ export class DrumkitService {
 
         sound.kitName = newKitName
 
-        const oldKit = soundRegistry.drumkits[oldKitName]
-        if (oldKit?.instruments) {
-            oldKit.instruments = oldKit.instruments.filter((i) => i.url !== soundKey)
-        }
-        const oldListEntry = soundRegistry.drumkitList.find((d) => d.name === oldKitName)
-        if (oldListEntry?.instruments) {
-            oldListEntry.instruments = oldListEntry.instruments.filter((i) => i.url !== soundKey)
-        }
-
-        let newKit = soundRegistry.drumkits[newKitName]
-        if (!newKit) {
-            newKit = { name: newKitName, instruments: [] }
-            soundRegistry.drumkits[newKitName] = newKit
-        }
-        const instEntry = { display_name: sound.display_name, key: sound.key, url: soundKey }
-        newKit.instruments.push(instEntry)
-
-        let newListEntry = soundRegistry.drumkitList.find((d) => d.name === newKitName)
-        if (!newListEntry) {
-            newListEntry = { name: newKitName, instruments: [] }
-            soundRegistry.drumkitList.push(newListEntry)
-        }
-        newListEntry.instruments.push(instEntry)
-
+        this.#removeFromKit(oldKitName, soundKey)
+        this.#addToKit(newKitName, sound)
+        this.#saveKits(oldKitName, newKitName)
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
-        return sound.display_name
+        return sound.displayName
     }
 
     /** @param {string} soundKey @param {string} instrumentKey */
@@ -160,17 +197,10 @@ export class DrumkitService {
 
         sound.key = instrumentKey
         const kitName = sound.kitName
-        const updateInstrumentEntry = (kit) => {
-            kit?.instruments?.forEach((entry) => {
-                if (entry.url === soundKey) entry.key = instrumentKey
-            })
-        }
-
-        updateInstrumentEntry(soundRegistry.drumkits[kitName])
-        updateInstrumentEntry(soundRegistry.drumkitList.find((kit) => kit.name === kitName))
+        this.#saveKits(kitName)
 
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
-        return sound.display_name
+        return sound.displayName
     }
 
     /** @param {string} soundKey @returns {string|null} */
@@ -181,28 +211,29 @@ export class DrumkitService {
         const kitName = sound.kitName
         delete soundRegistry.sounds[soundKey]
 
-        const kit = soundRegistry.drumkits[kitName]
-        if (kit?.instruments) {
-            kit.instruments = kit.instruments.filter((i) => i.url !== soundKey)
-        }
-        const listEntry = soundRegistry.drumkitList.find((d) => d.name === kitName)
-        if (listEntry?.instruments) {
-            listEntry.instruments = listEntry.instruments.filter((i) => i.url !== soundKey)
-        }
+        this.#removeFromKit(kitName, soundKey)
+        this.#saveKits(kitName)
 
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
-        return sound.display_name
+        return sound.displayName
     }
 
-    /** @param {string} soundKey @param {AudioBuffer} buffer @param {string} [displayName] @returns {Promise<boolean>} */
-    async replaceSampleBuffer(soundKey, buffer, displayName) {
+    /**
+     * @param {string} soundKey
+     * @param {File} file the new sample, stored in place of the old one
+     * @param {AudioBuffer} buffer the decoded file
+     * @returns {Promise<boolean>} false when the sample is no longer loaded
+     */
+    async replaceSample(soundKey, file, buffer) {
         const oldSound = soundRegistry.sounds[soundKey]
         if (!oldSound) return false
 
         clearAnalysisCache(oldSound.buffer)
         oldSound.buffer = buffer
-        oldSound.display_name = displayName
+        oldSound.displayName = file.name
         oldSound.duration = Math.floor(buffer.duration * 1000)
+        await this.#saveSampleFile(soundKey, await file.arrayBuffer())
+        this.saveSound(soundKey)
 
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
         return true
@@ -219,34 +250,33 @@ export class DrumkitService {
             url: file.name,
             key,
             index: Object.keys(soundRegistry.sounds).length + 1,
-            display_name: file.name,
+            displayName: file.name,
             buffer,
             duration: Math.floor(buffer.duration * 1000),
             isLoad: true,
             playStatus: false,
         }
 
-        const kit = soundRegistry.drumkits[kitName] ?? { instruments: [] }
-        kit.instruments.push({ display_name: file.name, key, url: file.name })
-        soundRegistry.drumkits[kitName] = kit
-
-        const listEntry = soundRegistry.drumkitList.find((d) => d.name === kitName)
-        if (listEntry) {
-            listEntry.instruments.push({ display_name: file.name, key, url: file.name })
-        }
+        this.#addToKit(kitName, soundRegistry.sounds[file.name])
+        await this.#saveSampleFile(file.name, await file.arrayBuffer())
+        this.#saveKits(kitName)
 
         playbackEvents.emit(EVENTS.DRUMKIT_CHANGE)
         return { fileName: file.name, kitName }
     }
 
-    normalizeAll() {
+    /** Normalizes every sample of the current kit. @returns {Promise<number>} how many changed */
+    async normalizeAll() {
         const sounds = this.getCurrentKitSounds()
         const ctx = this.#registry.audioCtx
         let count = 0
 
         for (const s of sounds) {
             if (!s.buffer || !ctx) continue
-            const analysis = /** @type {{peakDb?: number, peakLinear?: number, duration?: number, envelope?: number[]}} */ (analyzeSample(s.buffer))
+            const analysis =
+                /** @type {{peakDb?: number, peakLinear?: number, duration?: number, envelope?: number[]}} */ (
+                    analyzeSample(s.buffer)
+                )
             if (!analysis?.peakLinear || analysis.peakLinear <= 0) continue
 
             const gainDb = -analysis.peakDb
@@ -263,6 +293,7 @@ export class DrumkitService {
 
             clearAnalysisCache(s.buffer)
             soundRegistry.sounds[s.url].buffer = newBuffer
+            await this.#saveSampleFile(s.url, await bufferToWav(newBuffer).arrayBuffer())
             count++
         }
 
@@ -272,7 +303,7 @@ export class DrumkitService {
     async autoDetectAll() {
         const pattern = appState.selectedPattern
         if (!pattern) return false
-        const autoAssign = await getAutoAssignService()
+        const autoAssign = await this.#registry.getAutoAssign()
         autoAssign.autoAssignSounds(pattern)
         return true
     }
@@ -282,4 +313,3 @@ export class DrumkitService {
         return analyzeSample(sound.buffer)
     }
 }
-

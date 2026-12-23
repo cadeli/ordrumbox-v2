@@ -28,18 +28,6 @@ const PATTERNS_KEY = 'song_data'
 const DRUMKITS_KEY = 'drumkits_data'
 const GEN_SOUNDS_KEY = 'generated_sounds_data'
 
-// ── Cache TTL (milliseconds) ──────────────────────────────────────
-// Settings have no TTL (user preferences). Samples have a long TTL
-// because they are large and expensive to re-fetch.
-const CACHE_TTL = {
-    [PATTERNS_STORE]: 7 * 24 * 60 * 60 * 1000, // 7 days
-    [DRUMKITS_STORE]: 7 * 24 * 60 * 60 * 1000, // 7 days
-    [SAMPLES_STORE]: 30 * 24 * 60 * 60 * 1000, // 30 days
-    [GENERATED_SOUNDS_STORE]: 7 * 24 * 60 * 60 * 1000, // 7 days
-    [SETTINGS_STORE]: Infinity, // no expiry
-    [SONGS_STORE]: 30 * 24 * 60 * 60 * 1000, // 30 days
-}
-
 function measureBytes(value) {
     if (value instanceof ArrayBuffer) return value.byteLength
     if (ArrayBuffer.isView(value)) return value.byteLength
@@ -62,28 +50,14 @@ function wrapWithMeta(value, storeName) {
     }
 }
 
-function unwrap(entry, storeName) {
+/**
+ * Entries never expire: these stores hold the user's own work (patterns, edited kits
+ * and presets, imported samples), often its only copy. What a newer release must
+ * refresh is decided by its reader: ASSETS_REVISION for the shipped kits and samples,
+ * the app version for the synth presets.
+ */
+function unwrap(entry) {
     if (!entry || typeof entry !== 'object' || !('data' in entry)) return entry
-
-    // Version check: reject stale cache from a previous app version
-    if (entry.version !== APP_VERSION) {
-        logger.debug(
-            'IdbCache',
-            `Cache version mismatch (got "${entry.version}", expected "${APP_VERSION}") — discarding`,
-        )
-        return null
-    }
-
-    // TTL check: reject expired entries
-    const ttl = CACHE_TTL[storeName] ?? Infinity
-    if (ttl !== Infinity && entry.savedAt && Date.now() - entry.savedAt > ttl) {
-        logger.debug(
-            'IdbCache',
-            `Cache expired for store "${storeName}" (age ${Math.round((Date.now() - entry.savedAt) / 60000)} min) — discarding`,
-        )
-        return null
-    }
-
     return entry.data
 }
 
@@ -120,7 +94,7 @@ export async function cachePatterns(json) {
 export async function getCachedPatterns() {
     try {
         const entry = (await idbGet(PATTERNS_STORE, PATTERNS_KEY)) ?? null
-        return unwrap(entry, PATTERNS_STORE)
+        return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached patterns', e)
         return null
@@ -133,6 +107,7 @@ export async function cacheDrumkits(json) {
         logger.debug('IdbCache', 'Drumkits cached')
     } catch (e) {
         logger.warn('IdbCache', 'Failed to cache drumkits', e)
+        throw e
     }
 }
 
@@ -144,18 +119,25 @@ export async function getCachedDrumkits({ anyRevision = false } = {}) {
     try {
         const entry = (await idbGet(DRUMKITS_STORE, DRUMKITS_KEY)) ?? null
         if (!anyRevision && isOutdatedAsset(entry)) return null
-        return unwrap(entry, DRUMKITS_STORE)
+        return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached drumkits', e)
         return null
     }
 }
 
-export async function cacheSample(url, arrayBuffer) {
+/**
+ * @param {string} url
+ * @param {ArrayBuffer} arrayBuffer the encoded file
+ * @param {{ isUserSample?: boolean }} [options] isUserSample marks audio the user supplied
+ *   in place of a shipped sample: a newer set of shipped kits does not replace it
+ */
+export async function cacheSample(url, arrayBuffer, { isUserSample = false } = {}) {
     try {
-        await idbPut(SAMPLES_STORE, url, wrapWithMeta(arrayBuffer, SAMPLES_STORE))
+        await idbPut(SAMPLES_STORE, url, { ...wrapWithMeta(arrayBuffer, SAMPLES_STORE), isUserSample })
     } catch (e) {
         logger.warn('IdbCache', `Failed to cache sample "${url}"`, e)
+        throw e
     }
 }
 
@@ -164,8 +146,8 @@ export async function getCachedSample(url) {
         const entry = (await idbGet(SAMPLES_STORE, url)) ?? null
         // Shipped samples live in a kit folder; an imported one is a bare file name,
         // and the cache holds its only copy.
-        if (url.includes('/') && isOutdatedAsset(entry)) return null
-        return unwrap(entry, SAMPLES_STORE)
+        if (url.includes('/') && !entry?.isUserSample && isOutdatedAsset(entry)) return null
+        return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', `Failed to read cached sample "${url}"`, e)
         return null
@@ -178,13 +160,19 @@ export async function cacheGeneratedSounds(json) {
         logger.debug('IdbCache', 'Generated sounds cached')
     } catch (e) {
         logger.warn('IdbCache', 'Failed to cache generated sounds', e)
+        throw e
     }
 }
 
-export async function getCachedGeneratedSounds() {
+/**
+ * @param {{ anyVersion?: boolean }} [options] anyVersion also returns the presets cached
+ *   by another app version, which is where the user's own presets are found
+ */
+export async function getCachedGeneratedSounds({ anyVersion = false } = {}) {
     try {
         const entry = (await idbGet(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY)) ?? null
-        return unwrap(entry, GENERATED_SOUNDS_STORE)
+        if (!anyVersion && entry && entry.version !== APP_VERSION) return null
+        return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached generated sounds', e)
         return null

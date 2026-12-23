@@ -2,6 +2,7 @@
 // Renders synth parameter groups: VCOs, filter, FM, LFO, noise, envelope.
 // Manages knob placeholders and icon rows.
 
+import { SYNTH_DEFAULTS } from '../../audio/synth_defaults.js'
 import { FILTER_TYPES, WAVE_TYPES } from '../../audio/fx_values.js'
 import { escapeHtml, renderOptions, renderIconChoices } from '../components/ui_utils.js'
 import {
@@ -9,7 +10,6 @@ import {
     FILTER_ICONS,
     FM_ALGO_ICONS,
     FM_ALGO_LABELS,
-    SYNTH_GROUP_DEFAULTS,
     SYNTH_PARAM_META,
     SYNTH_LFO_TARGETS,
     SYNTH_GROUP_MERGE,
@@ -189,7 +189,7 @@ export default class GroupsSection {
     #buildGroupContent(groupName, knobConfigs) {
         const draft = this.#model.draft
         const merged = SYNTH_GROUP_MERGE[groupName]
-        const groupDefaults = SYNTH_GROUP_DEFAULTS[groupName]
+        const groupDefaults = SYNTH_DEFAULTS[groupName]
         const fields = merged
             ? merged.map((key) => ({ path: [key], key, val: draft[key] }))
             : this.#isPlainObject(draft[groupName])

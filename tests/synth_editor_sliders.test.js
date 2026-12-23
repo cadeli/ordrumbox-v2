@@ -126,7 +126,7 @@ describe('SynthEditor — OrKnob integration', () => {
         trackEditor.init()
         // Attach synth panel to app-content
         document.getElementById('app-content').appendChild(trackEditor.synthEditor.panel)
-        trackEditor.track = mockTrack
+        trackEditor.setTrack(mockTrack, 0)
     })
 
     it('renders each numeric parameter as an OrKnob row', async () => {
@@ -336,7 +336,7 @@ describe('SynthEditor — LFO animation', () => {
         trackEditor = new TrackEditor({ serviceRegistry })
         trackEditor.init()
         document.getElementById('app-content').appendChild(trackEditor.synthEditor.panel)
-        trackEditor.track = mockTrack
+        trackEditor.setTrack(mockTrack, 0)
     })
 
     it('_computeLfoModreturns correct modulation for vco1.octave target', async () => {

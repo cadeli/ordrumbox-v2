@@ -1,7 +1,7 @@
 // tests/lfo_engine.test.js
 import { describe, it, expect } from 'vitest'
 import { computeLfoValue, getLfoWaveformValue } from '../src/audio/math.js'
-import { computeTrackLfoValues, LFO_MAP } from '../src/logic/lfo_engine.js'
+import { computeTrackLfoValues, LFO_MAP } from '../src/audio/lfo_engine.js'
 
 // Phase shift: p = (phase - 0.25) - floor(phase - 0.25)
 // At phase=0 → p=0.75, sine=−1, tri=−2, saw=0.5, square=−1

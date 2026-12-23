@@ -1,6 +1,5 @@
 /**
  * Trigger a browser file download for a Blob.
- * Isolated here so non-UI layers never touch the DOM directly.
  * @param {Blob} blob
  * @param {string} filename
  */
@@ -11,4 +10,14 @@ export function downloadBlob(blob, filename) {
     a.download = filename
     a.click()
     URL.revokeObjectURL(url)
+}
+
+/**
+ * Downloads data as a JSON file.
+ * @param {unknown} data
+ * @param {string} filename
+ */
+export function downloadJson(data, filename) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    downloadBlob(blob, filename)
 }

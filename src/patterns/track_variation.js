@@ -8,11 +8,11 @@ const COST_ADD = 3
 const COST_VELOCITY = 1
 const COST_PITCH = 1
 
-// Every op the Engine layer draws ships with a fixed musical range: the prob_*
+// Every op the Engine layer draws ships with a fixed musical range: the auto*Chance
 // retrig/euclid/arp sliders gate WHETHER an op lands, they do not stretch HOW
 // FAR it moves (a retrig stays 1-4, a euclidean variant 1-2, an arp span 6-12).
-// The note probability is the one exception: prob_note gates the same way, but
-// prob_note_depth (0-100) stretches how far the draw can fall, 100 reaching the
+// The note probability is the one exception: autoNoteProbabilityChance gates the same way, but
+// autoNoteProbabilityRange (0-100) stretches how far the draw can fall, 100 reaching the
 // floor and 0 leaving the note alone. The ceiling stays at 1 — the effect
 // thins a line out, it never makes a note more certain than it already was.
 const NOTE_PROB_FLOOR = 0.2
@@ -28,7 +28,7 @@ const DEFAULT_MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 
 // The Var Pos / Var Prop sliders belong to the manual group: they are hidden
 // while track.auto is on, so the auto layers run on amounts the generator
-// picked instead (auto_generator writes auto_variation/auto_variation2).
+// picked instead (auto_generator writes autoHitVariation/autoNoteVariation).
 // Before the first generate has primed them the layer still has to shape
 // something, otherwise the Groove/Engine panel would have nothing to act on.
 // These sit well above the old 20/10: an untouched auto track used to buy
@@ -54,13 +54,13 @@ function budgetForAmount(amount) {
  */
 function variationBudget(track) {
     if (!track.auto) return track.variation ?? 0
-    return track.auto_variation ?? AUTO_VARIATION_FALLBACK
+    return track.autoHitVariation ?? AUTO_VARIATION_FALLBACK
 }
 
 /** Amount of the per-note layer — same null/0 contract as {@link variationBudget}. */
 function noteVariationBudget(track) {
     if (!track.auto) return track.variation2 ?? 0
-    return track.auto_variation2 ?? AUTO_VARIATION2_FALLBACK
+    return track.autoNoteVariation ?? AUTO_VARIATION2_FALLBACK
 }
 
 /**
@@ -76,24 +76,24 @@ function opChance(op, track) {
     if (!track.auto) return 50
     switch (op.type) {
         case 'silence':
-            return track.prob_silence ?? 50
+            return track.autoSilenceChance ?? 50
         case 'velocity':
-            return track.prob_velocity ?? 50
+            return track.autoVelocityChance ?? 50
         case 'pitch':
-            return track.prob_pitch ?? 50
+            return track.autoPitchChance ?? 50
         case 'anticipation':
         case 'double':
-            return track.prob_fill ?? 50
+            return track.autoFillChance ?? 50
         case 'ghost':
-            return track.prob_ghost ?? 50
+            return track.autoGhostChance ?? 50
         case 'retrigRate':
-            return track.prob_retrig ?? 50
+            return track.autoRetriggerChance ?? 50
         case 'euclideanFill':
-            return track.prob_euclid ?? 50
+            return track.autoEuclideanChance ?? 50
         case 'prob':
-            return track.prob_note ?? 50
+            return track.autoNoteProbabilityChance ?? 50
         case 'arpRange':
-            return track.prob_arp ?? 50
+            return track.autoArpChance ?? 50
         default:
             return 50
     }
@@ -127,10 +127,10 @@ function removeNote(flatNotes, flatNote) {
 }
 
 function pickPitch(track) {
-    // pitch_range / pitch_scale_lock are Groove props: inert outside auto mode.
-    const range = track.auto ? (track.pitch_range ?? 12) : 12
+    // pitchRange / pitchScaleLock are Groove props: inert outside auto mode.
+    const range = track.auto ? (track.pitchRange ?? 12) : 12
     const raw = Math.floor(Math.random() * (2 * range + 1)) - range
-    if (!track.auto || !track.pitch_scale_lock) return raw
+    if (!track.auto || !track.pitchScaleLock) return raw
     const scaleSteps = soundRegistry.scales?.[track.scaleName]?.scaleSteps ?? DEFAULT_MAJOR_SCALE
     const abs = Math.abs(raw)
     const sign = raw < 0 ? -1 : 1
@@ -243,7 +243,7 @@ function varyNotes(sourceNotes, budget, track) {
 
     // Depth 0 means the draw cannot move at all, so the op is not even offered
     // and its cost stays available to the other effects.
-    const depth = track.prob_note_depth ?? 100
+    const depth = track.autoNoteProbabilityRange ?? 100
 
     const ops = []
     for (let i = 0; i < sourceNotes.length; i++) {

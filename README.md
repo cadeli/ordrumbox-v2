@@ -83,17 +83,6 @@ npm run format       # Prettier
 
 The architecture, code conventions and test setup are described in [AGENTS.md](AGENTS.md).
 
-### Desktop App (Electron)
-
-The desktop wrapper is experimental. Electron is not part of the project's dependencies, so install it first, then build the app before starting it:
-
-```bash
-npm install --no-save electron electron-builder
-npm run build
-npm run electron:dev   # Run the desktop app
-npm run electron:build # Build the installer (release/)
-```
-
 ### End-to-End Tests (Playwright)
 
 ```bash
@@ -116,7 +105,6 @@ The dev server starts automatically. Projects, helpers and test conventions are 
 - Audio: Web Audio API with AudioWorklet synthesis
 - Node Pool: Recycling of GainNode, BiquadFilterNode, and StereoPannerNode for reduced GC pressure
 - Storage: IndexedDB for caching and settings, JSON for import/export
-- Desktop: Electron wrapper
 - PWA: Service Worker for offline support
 - MCP Server: Model Context Protocol server for programmatic control
 

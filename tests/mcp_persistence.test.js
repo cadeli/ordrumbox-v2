@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { handleToolCall, resetLibraryCache } from '../ordrumboxMcpserver.mjs'
@@ -49,6 +49,14 @@ describe('MCP tools persist to library.json', () => {
         expect(pattern.tracks[0].notes[0]).toMatchObject({ beat: 1, beatStep: 1, euclideanRotation: 3 })
     })
 
+    it('keeps every pattern when a client sends several calls at once', async () => {
+        const names = ['A', 'B', 'C', 'D', 'E']
+        await Promise.all(names.map((patternName) => call('createNewPattern', { patternName })))
+
+        restart()
+        expect((await call('listPatterns', {})).patterns).toEqual([...names, 'Beat'].sort())
+    })
+
     it('updateTrack adds a missing track', async () => {
         const result = await call('updateTrack', { patternName: 'Beat', trackName: 'SNARE', updates: { pan: 0.2 } })
         expect(result.action).toBe('added')
@@ -61,5 +69,73 @@ describe('MCP tools persist to library.json', () => {
         const file = JSON.parse(await readFile(join(dir, 'patterns', 'beat.json'), 'utf8'))
         expect(library.patterns).toEqual([file])
         expect(JSON.stringify(library)).not.toContain('stepPercent')
+    })
+
+    describe('createNewPattern checks the name', () => {
+        const patternFiles = async () => (await readdir(join(dir, 'patterns'))).sort()
+
+        it.each(['Beat', 'beat', ' BEAT '])(
+            'refuses %j, already in the library after a restart',
+            async (patternName) => {
+                restart()
+                const result = await call('createNewPattern', { patternName })
+                expect(result.message).toMatch(/already/)
+                expect((await call('listPatterns', {})).patterns).toEqual(['Beat'])
+                expect((await call('loadPattern', { patternName: 'Beat' })).tracks).toHaveLength(1)
+            },
+        )
+
+        it('refuses a name whose file belongs to another pattern', async () => {
+            await call('createNewPattern', { patternName: 'Hip Hop' })
+            expect((await call('createNewPattern', { patternName: 'hip-hop' })).message).toMatch(/already/)
+        })
+
+        it.each(['', '   ', '!!!'])('refuses %j, which cannot name a file', async (patternName) => {
+            expect((await call('createNewPattern', { patternName })).status).toBe('error')
+            expect(await patternFiles()).toEqual(['beat.json'])
+        })
+
+        it('gives each non-Latin name its own file', async () => {
+            await call('createNewPattern', { patternName: 'ビート' })
+            await call('createNewPattern', { patternName: 'Ритм 2' })
+            await call('createNewPattern', { patternName: 'Café' })
+            expect(await patternFiles()).toEqual(['beat.json', 'café.json', 'ритм_2.json', 'ビート.json'].sort())
+        })
+    })
+
+    it('finds a pattern whatever the case of its name, right after a restart', async () => {
+        restart()
+        const result = await call('setPatternBpm', { patternName: 'beat', bpm: 95 })
+        expect(result).toMatchObject({ patternName: 'Beat', bpm: 95 })
+    })
+
+    it('keeps note values within their range, for new notes and for noteUpdates', async () => {
+        const firstNote = async () => (await call('loadPattern', { patternName: 'Beat' })).tracks[0].notes[0]
+
+        await call('addNotesToPattern', {
+            patternName: 'Beat',
+            notes: [{ trackName: 'KICK', step: 5, velocity: 9, pan: -4, rate: 86 }],
+        })
+        expect(await firstNote()).toMatchObject({ velocity: 1, pan: -1, rate: 16 })
+
+        await call('updateTrack', {
+            patternName: 'Beat',
+            trackName: 'KICK',
+            updates: {},
+            noteUpdates: { velocity: -2, pan: 7 },
+        })
+        expect(await firstNote()).toMatchObject({ velocity: 0, pan: 1 })
+    })
+
+    it('refuses a note value that is not a number, and writes nothing', async () => {
+        const notes = [
+            { trackName: 'KICK', step: 0 },
+            { trackName: 'KICK', step: 1, velocity: 'loud' },
+        ]
+        const result = await call('addNotesToPattern', { patternName: 'Beat', notes })
+        expect(result.message).toMatch(/velocity/)
+        // nor may the rejected call come back with the next one
+        await call('setPatternBpm', { patternName: 'Beat', bpm: 90 })
+        expect((await call('loadPattern', { patternName: 'Beat' })).tracks[0].notes).toHaveLength(1)
     })
 })

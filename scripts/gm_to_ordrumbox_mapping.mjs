@@ -19,7 +19,7 @@ const buildRealKitSounds = () => {
                 url: inst.url,
                 key: inst.key,
                 index: idx,
-                display_name: inst.display_name,
+                displayName: inst.displayName,
                 buffer: null,
                 duration: 500,
                 isLoad: true,

@@ -19,7 +19,6 @@ export default class PlaybackSection {
     #litNoteEls = []
 
     /** @param {import('../piano_roll_panel.js').default} editor */
-    /** @param {import('../piano_roll_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
     }
@@ -88,7 +87,7 @@ export default class PlaybackSection {
             if (newPage !== appState.currentPage) {
                 this.#editor.serviceRegistry.cmd.setCurrentPage(newPage)
                 this.#editor.viewport.clampPage()
-                this.#editor.gridDirty = true
+                this.#editor.render.invalidateGrid()
                 this.#editor.sync()
                 this.illuminateStep(absStep, transport.tick)
                 emitPageChanged(playbackEvents)
@@ -98,7 +97,7 @@ export default class PlaybackSection {
         }
 
         if (this.#playhead.style.display !== 'block') this.#playhead.style.display = 'block'
-        this.#playhead.style.left = `${(absStep - pageStartStep) * this.#editor.cellWidth}px`
+        this.#playhead.style.left = `${(absStep - pageStartStep) * this.#editor.viewport.cellWidth}px`
         this.#playhead.style.width = '2px'
         this.illuminateStep(absStep, transport.tick)
     }

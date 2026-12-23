@@ -52,23 +52,33 @@ export default class CacheSection {
 
         root.querySelector('#tp-cache-refresh').addEventListener('click', () => this.refresh())
         root.querySelector('#tp-cache-clear-patterns').addEventListener('click', async () => {
+            if (!window.confirm('Delete your patterns and arrangements? Saved songs are kept. This cannot be undone.'))
+                return
             this.#panel.serviceRegistry.resourcesLoader?.cancelPendingPersist?.()
             await clearPatternsCache()
             showToast('Patterns cache cleared', 'success')
             this.refresh()
         })
         root.querySelector('#tp-cache-clear-drumkits').addEventListener('click', async () => {
+            if (!window.confirm('Delete your imported kits and kit edits? This cannot be undone.')) return
+            this.#panel.serviceRegistry.resourcesLoader?.cancelPendingDrumkitsPersist?.()
             await clearDrumkitsCache()
             showToast('Drumkits cache cleared', 'success')
             this.refresh()
         })
         root.querySelector('#tp-cache-clear-samples').addEventListener('click', async () => {
+            if (!window.confirm('Delete the stored samples, including the ones you imported? This cannot be undone.'))
+                return
             await clearSamplesCache()
             showToast('Samples cache cleared', 'success')
             this.refresh()
         })
         root.querySelector('#tp-cache-clear-all').addEventListener('click', async () => {
+            const question =
+                'Factory Reset deletes ALL your data: patterns, saved songs, kits, samples, synth presets and settings. This cannot be undone. Continue?'
+            if (!window.confirm(question)) return
             this.#panel.serviceRegistry.resourcesLoader?.cancelPendingPersist?.()
+            this.#panel.serviceRegistry.resourcesLoader?.cancelPendingDrumkitsPersist?.()
             await clearAllCache()
             showToast('All cache cleared', 'success')
             this.refresh()

@@ -2,7 +2,6 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { downloadBlob } from '../src/core/download.js'
 import {
     promptNumericInput,
     fmt,
@@ -13,16 +12,11 @@ import {
     bindTabToggles,
     setViewBtn,
     setViewMode,
-    downloadJson,
     knobFormat,
     renderOptions,
     renderIconChoices,
     setPatternPanelHidden,
 } from '../src/ui/components/ui_utils.js'
-
-vi.mock('../src/core/download.js', () => ({
-    downloadBlob: vi.fn(),
-}))
 
 describe('promptNumericInput', () => {
     afterEach(() => {
@@ -275,23 +269,6 @@ describe('setViewBtn / setViewMode', () => {
 
     it('does not throw when button is missing', () => {
         expect(() => setViewBtn('missing', true)).not.toThrow()
-    })
-})
-
-describe('downloadJson', () => {
-    beforeEach(() => {
-        downloadBlob.mockClear()
-    })
-
-    it('creates a JSON blob and delegates to downloadBlob', async () => {
-        downloadJson({ a: 1 }, 'file.json')
-
-        expect(downloadBlob).toHaveBeenCalledTimes(1)
-        const [blob, filename] = downloadBlob.mock.calls[0]
-        expect(filename).toBe('file.json')
-        expect(blob.type).toBe('application/json')
-        const text = await blob.text()
-        expect(text).toBe(JSON.stringify({ a: 1 }, null, 2))
     })
 })
 

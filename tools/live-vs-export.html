@@ -152,7 +152,7 @@
             import WavExporter from '../src/audio/export/wav_exporter.js'
             import { bufferToWav } from '../src/audio/export/wav_encoder.js'
             import { TICK } from '../src/core/constants.js'
-            import { getAutoAssignService } from '../src/state/service_loader.js'
+            import { getServices } from '../src/state/service_loader.js'
             import Transport from '../src/logic/transport/transport.js'
 
             const logEl = document.getElementById('log')
@@ -683,7 +683,7 @@
                     appState.patterns.push(testPattern)
                     appState.selectedPatternIdx = 0
                     appState.selectedDrumkitIdx = 0
-                    const autoAssign = await getAutoAssignService()
+                    const autoAssign = await getServices().getAutoAssign()
                     autoAssign.autoAssignSounds(testPattern)
                     for (const t of testPattern.tracks) log(`  ${t.name.padEnd(8)} → ${t.sampleId}`, '')
 

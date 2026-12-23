@@ -1,4 +1,4 @@
-// src/ui/note_editor/sync_section.js
+// src/ui/note_editor/note_sync_section.js
 // Rendering + control sync for the note editor panel.
 
 import { emitNotesChanged } from '../../state/event_bus.js'
@@ -6,7 +6,6 @@ import { fmt, pitchToNoteName, knobFormat, knobUnit, renderOptions } from '../co
 import { OrSlider } from '../components/or_slider.js'
 import { syncComponentMap, syncKnobs } from '../components/sync_helpers.js'
 import { logger } from '../../core/logger.js'
-import { NOTE_DEFAULTS } from '../../core/note_schema.js'
 
 const ARP_TYPES = ['up', 'down', 'updown', 'random']
 const SCALES_URL = 'assets/data/scales.json'
@@ -73,7 +72,15 @@ const GROUPS = [
         props: [
             { key: 'euclideanFill', label: 'Eucl', min: 0, max: 16, step: 1 },
             { key: 'euclideanRotation', label: 'Rot', min: 0, max: 15, step: 1 },
-            { key: 'arpTriggerProbability', label: 'Prob', min: 0, max: 1, step: 0.01 },
+            {
+                // The Retrig tab shows the same setting: each slider needs its own id.
+                id: 'euclideanProbability',
+                key: 'arpTriggerProbability',
+                label: 'Prob',
+                min: 0,
+                max: 1,
+                step: 0.01,
+            },
         ],
     },
     {
@@ -87,30 +94,31 @@ const GROUPS = [
     },
 ]
 
+const SLIDER_PROPS = GROUPS.flatMap((g) => g.props.filter((p) => p.type !== 'select'))
+
 export { loadScales, getScaleIntervals, KNOB_PROPS, TAB_DEFS, GROUPS, ARP_TYPES }
 
-export default class SyncSection {
+export default class NoteSyncSection {
     #editor
+    /** @type {import('../components/or_knob.js').OrKnob[]} */
+    #knobs = []
+    /** @type {OrSlider[]} */
+    #sliders = []
 
     /** @param {import('../note_editor.js').default} editor */
     constructor(editor) {
         this.#editor = editor
     }
 
-    async initData(data) {
-        this.#editor.track = data.track
-        this.#editor.note = data.note
-        this.#editor.beat = data.beat
-        this.#editor.beatStep = data.beatStep
-        await loadScales()
+    /** Knobs of the bar shown on every tab. */
+    get knobs() {
+        return this.#knobs
     }
 
-    async initEmptyData(data) {
-        this.#editor.track = data.track
-        this.#editor.beat = data.beat ?? 0
-        this.#editor.beatStep = data.beatStep ?? 0
-        this.#editor.note = { ...NOTE_DEFAULTS }
-        await loadScales()
+    destroyControls() {
+        for (const control of [...this.#knobs, ...this.#sliders]) control.destroy()
+        this.#knobs = []
+        this.#sliders = []
     }
 
     sync() {
@@ -182,7 +190,7 @@ export default class SyncSection {
             const opts = renderOptions(options, val)
             return `<div class="ne-row"><label>${p.label}</label><select data-key="${p.key}">${opts}</select></div>`
         }
-        return `<div data-or-control="${p.key}"></div>`
+        return `<div data-or-control="${p.id ?? p.key}"></div>`
     }
 
     #resolveSelectValue(p, arpState) {
@@ -194,7 +202,7 @@ export default class SyncSection {
 
     #syncKnobs() {
         const editor = this.#editor
-        editor.knobs = [
+        this.#knobs = [
             ...syncKnobs({
                 container: editor.container,
                 configs: KNOB_PROPS.map((def) => ({
@@ -208,25 +216,26 @@ export default class SyncSection {
                     unit: knobUnit(def),
                     onChange: (v) => this.#onSlider(def.key, v),
                 })),
-                prev: new Map(editor.knobs.map((k) => [k.key, k])),
+                prev: new Map(this.#knobs.map((k) => [k.key, k])),
             }).values(),
         ]
     }
 
     #syncSliders(arpState) {
         const editor = this.#editor
-        const sliderProps = GROUPS.flatMap((g) => g.props.filter((p) => p.type !== 'select'))
-        const configs = sliderProps.map((p) => ({
+        const configs = SLIDER_PROPS.map((p) => ({
             ...p,
+            key: p.id ?? p.key,
+            param: p.key,
             value: p.key === 'arpRange' ? arpState.range : (editor.note[p.key] ?? p.min),
         }))
 
-        editor.sliders = [
+        this.#sliders = [
             ...syncComponentMap({
                 container: editor.container,
                 configs,
                 selector: 'or-control',
-                prev: new Map(editor.sliders.map((s) => [s.key, s])),
+                prev: new Map(this.#sliders.map((s) => [s.key, s])),
                 create: (cfg) =>
                     new OrSlider({
                         key: cfg.key,
@@ -239,10 +248,10 @@ export default class SyncSection {
                             cfg.key === 'pitch'
                                 ? (v) => `${fmt(v)} ${pitchToNoteName(v, editor.track?.pitch ?? 0)}`
                                 : fmt,
-                        onChange: (v) => this.#onSlider(cfg.key, v),
+                        onChange: (v) => this.#onSlider(cfg.param, v),
                     }),
                 update: (inst, cfg) => {
-                    inst.onChange = (v) => this.#onSlider(cfg.key, v)
+                    inst.onChange = (v) => this.#onSlider(cfg.param, v)
                     inst.setValue(cfg.value)
                 },
                 postMount: (el) => el.removeAttribute('data-prop'),
@@ -276,7 +285,17 @@ export default class SyncSection {
             desc: `Edit note ${key === 'arpRange' ? 'arp' : key} on ${editor.track.name}`,
             coalesce: true,
         })
+        this.#syncTwinSliders(key, val)
         emitNotesChanged(editor.track)
+    }
+
+    /** Two tabs can show the same setting: moving one slider moves the other. */
+    #syncTwinSliders(key, val) {
+        const ids = SLIDER_PROPS.filter((p) => p.key === key).map((p) => p.id ?? p.key)
+        if (ids.length < 2) return
+        for (const slider of this.#sliders) {
+            if (ids.includes(slider.key)) slider.setValue(val)
+        }
     }
 
     /** @param {HTMLSelectElement} sel */

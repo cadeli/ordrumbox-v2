@@ -96,7 +96,6 @@ test.describe('Live vs Export equivalence', () => {
                 getSelectedPatternIdx: () => 0,
                 getAutoGenerator: () => null,
                 TICK,
-                secondsPerTick: TICK_TIME * 4,
                 isOffline: true,
             })
 

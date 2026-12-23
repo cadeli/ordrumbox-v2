@@ -44,6 +44,7 @@ describe('Pattern Panel UI Grid', () => {
         // Mock dependencies
         serviceRegistry.transport = { isRunning: false, tick: 0 }
         serviceRegistry.cmd = {
+            recordTransaction: (_desc, fn) => fn(),
             updateTrack: vi.fn((track, updates) => Object.assign(track, updates)),
         }
 
@@ -188,6 +189,7 @@ describe('Pattern Panel UI Grid', () => {
             offs.push(playbackEvents.on(EVENTS.PATTERN_STRUCTURE_CHANGE, structureSpy))
             offs.push(playbackEvents.on(EVENTS.PATTERN_CHANGE, patternSpy))
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 addTrack: vi.fn(() => ({ name: 'T2', notes: [] })),
                 removeTrack: vi.fn(() => ({ name: 'T1', notes: [] })),
@@ -218,6 +220,19 @@ describe('Pattern Panel UI Grid', () => {
             expect(patternSpy).toHaveBeenCalledTimes(1)
         })
 
+        it('delete-track button leaves no cursor on the removed row', () => {
+            appState.patterns[0].tracks['T2'] = { name: 'SNARE', beatCount: 1, stepsPerBeat: 4, notes: [] }
+            serviceRegistry.cmd.addNote = vi.fn((track, beat, beatStep) => ({ beat, beatStep, pitch: 0 }))
+            panel.sync()
+            document.querySelector('.pp-cell[data-track="1"][data-pos="2"]').click()
+            expect(panel.gridSelection.rowIdx).toBe(1)
+
+            document.querySelector('#pp-delete-track').click()
+
+            expect(serviceRegistry.cmd.removeTrack).toHaveBeenCalledWith(appState.patterns[0], 1)
+            expect(panel.gridSelection.hasCursor).toBe(false)
+        })
+
         it('delete-track button is a no-op on the last remaining track', () => {
             document.querySelector('#pp-delete-track').click()
 
@@ -230,6 +245,7 @@ describe('Pattern Panel UI Grid', () => {
         const simpleBeepSpy = vi.fn()
         serviceRegistry.seq = { simpleBeep: simpleBeepSpy }
         serviceRegistry.cmd = {
+            recordTransaction: (_desc, fn) => fn(),
             addNote: vi.fn((track, beat, step) => {
                 const note = { beat, beatStep: step, pitch: 0, velocity: 0.8 }
                 track.notes.push(note)
@@ -270,7 +286,7 @@ describe('Pattern Panel UI Grid', () => {
             const idx = track.notes.indexOf(note)
             if (idx >= 0) track.notes.splice(idx, 1)
         })
-        serviceRegistry.cmd = { deleteNote: deleteNoteSpy }
+        serviceRegistry.cmd = { deleteNote: deleteNoteSpy, recordTransaction: (_desc, fn) => fn() }
         serviceRegistry.seq = { simpleBeep: vi.fn() }
 
         const filledCell = document.querySelector('.pp-cell[data-pos="0"]')
@@ -303,6 +319,7 @@ describe('Pattern Panel UI Grid', () => {
 
         function mockDeleteNote() {
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 deleteNote: vi.fn((track, note) => {
                     const idx = track.notes.indexOf(note)
@@ -327,7 +344,7 @@ describe('Pattern Panel UI Grid', () => {
             pressKey('Delete')
 
             expect(track.notes).not.toContain(note)
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.gridSelection.note).toBeNull()
             const cell = document.querySelector('.pp-cell[data-pos="0"]')
             expect(cell.classList.contains('filled')).toBe(false)
             expect(cell.classList.contains('selected')).toBe(false)
@@ -341,7 +358,7 @@ describe('Pattern Panel UI Grid', () => {
             pressKey('Backspace')
 
             expect(track.notes).not.toContain(note)
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.gridSelection.note).toBeNull()
             const cell = document.querySelector('.pp-cell[data-pos="0"]')
             expect(cell.classList.contains('filled')).toBe(false)
         })
@@ -352,14 +369,14 @@ describe('Pattern Panel UI Grid', () => {
             const note = track.notes[0]
 
             document.querySelector('.pp-cell[data-pos="0"]').click()
-            expect(panel.selectedNote).toBe(note)
+            expect(panel.gridSelection.note).toBe(note)
             expect(document.querySelector('.pp-cell[data-pos="0"]').classList.contains('selected')).toBe(true)
 
             pressKey('Delete')
 
             expect(track.notes).not.toContain(note)
-            expect(panel.selectedNote).toBeNull()
-            expect(panel.gridTrackIdx).toBe(-1)
+            expect(panel.gridSelection.note).toBeNull()
+            expect(panel.gridSelection.trackIdx).toBe(-1)
             expect(document.querySelector('.pp-cell[data-pos="0"]').classList.contains('selected')).toBe(false)
         })
 
@@ -369,7 +386,7 @@ describe('Pattern Panel UI Grid', () => {
             const initialCount = track.notes.length
 
             document.querySelector('.pp-cell[data-pos="0"]').click()
-            expect(panel.selectedNote).not.toBeNull()
+            expect(panel.gridSelection.note).not.toBeNull()
 
             panel.container.dispatchEvent(
                 new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
@@ -380,7 +397,7 @@ describe('Pattern Panel UI Grid', () => {
             pressKey('Delete')
 
             expect(track.notes.length).toBe(initialCount)
-            expect(panel.selectedNote).toBeNull()
+            expect(panel.gridSelection.note).toBeNull()
         })
 
         it('Delete preventDefault stops browser back navigation', () => {
@@ -411,6 +428,7 @@ describe('Pattern Panel UI Grid', () => {
 
         function setupCmd() {
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 setCurrentPage: vi.fn(),
                 addNote: vi.fn((track, beat, step) => {
@@ -429,16 +447,16 @@ describe('Pattern Panel UI Grid', () => {
         it('Escape clears cursor and selection state', () => {
             setupCmd()
             pressKey('ArrowRight')
-            expect(panel.focusRowIdx).toBe(0)
+            expect(panel.gridSelection.rowIdx).toBe(0)
 
             document.querySelector('.pp-cell[data-pos="0"]').click()
-            expect(panel.selectedNote).not.toBeNull()
+            expect(panel.gridSelection.note).not.toBeNull()
 
             pressKey('Escape')
 
-            expect(panel.focusRowIdx).toBe(-1)
-            expect(panel.selectedNote).toBeNull()
-            expect(panel.gridTrackIdx).toBe(-1)
+            expect(panel.gridSelection.rowIdx).toBe(-1)
+            expect(panel.gridSelection.note).toBeNull()
+            expect(panel.gridSelection.trackIdx).toBe(-1)
         })
 
         it('Escape removes cursor and selected classes from the grid', () => {
@@ -466,13 +484,13 @@ describe('Pattern Panel UI Grid', () => {
             setupCmd()
             pressKey('ArrowRight')
             pressKey('Escape')
-            expect(panel.focusRowIdx).toBe(-1)
+            expect(panel.gridSelection.rowIdx).toBe(-1)
 
             pressKey('ArrowRight')
 
-            expect(panel.focusRowIdx).toBe(0)
-            expect(panel.cursorBeat).toBe(0)
-            expect(panel.cursorBeatStep).toBe(1)
+            expect(panel.gridSelection.rowIdx).toBe(0)
+            expect(panel.gridSelection.beat).toBe(0)
+            expect(panel.gridSelection.beatStep).toBe(1)
             const cell = document.querySelector('.pp-cell[data-pos="1"]')
             expect(cell.classList.contains('selected') || cell.classList.contains('cursor')).toBe(true)
         })
@@ -504,6 +522,7 @@ describe('Pattern Panel UI Grid', () => {
 
         function setupCmd() {
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 setCurrentPage: vi.fn(),
                 addNote: vi.fn((track, beat, step) => {
@@ -540,10 +559,10 @@ describe('Pattern Panel UI Grid', () => {
 
             pressMod('c')
 
-            expect(panel.clipboard).not.toBeNull()
-            expect(panel.clipboard.type).toBe('step')
-            expect(panel.clipboard.notes).toHaveLength(1)
-            expect(panel.clipboard.notes[0]).toEqual(expect.objectContaining({ beat: 0, beatStep: 0 }))
+            expect(panel.clipboardSection.content).not.toBeNull()
+            expect(panel.clipboardSection.content.type).toBe('step')
+            expect(panel.clipboardSection.content.notes).toHaveLength(1)
+            expect(panel.clipboardSection.content.notes[0]).toEqual(expect.objectContaining({ beat: 0, beatStep: 0 }))
             expect(showToast).toHaveBeenCalledWith('Copied 1 note — KICK @ beat 1.1', 'success')
         })
 
@@ -556,8 +575,8 @@ describe('Pattern Panel UI Grid', () => {
 
             pressMod('c')
 
-            expect(panel.clipboard.type).toBe('step')
-            expect(panel.clipboard.notes).toHaveLength(0)
+            expect(panel.clipboardSection.content.type).toBe('step')
+            expect(panel.clipboardSection.content.notes).toHaveLength(0)
             expect(showToast).toHaveBeenCalledWith('Copied empty step — KICK @ beat 1.4', 'success')
         })
 
@@ -599,13 +618,13 @@ describe('Pattern Panel UI Grid', () => {
         it('Ctrl+Shift+C copies the track when cursor is inactive', () => {
             setupCmd()
             pressKey('Escape')
-            expect(panel.focusRowIdx).toBe(-1)
+            expect(panel.gridSelection.rowIdx).toBe(-1)
 
             pressMod('c', { shift: true })
 
-            expect(panel.clipboard.type).toBe('track')
-            expect(panel.clipboard.track.name).toBe('KICK')
-            expect(panel.clipboard.track.notes).toHaveLength(2)
+            expect(panel.clipboardSection.content.type).toBe('track')
+            expect(panel.clipboardSection.content.track.name).toBe('KICK')
+            expect(panel.clipboardSection.content.track.notes).toHaveLength(2)
             expect(showToast).toHaveBeenCalledWith('Copied track "KICK" (2 notes)', 'success')
         })
 
@@ -615,8 +634,8 @@ describe('Pattern Panel UI Grid', () => {
 
             pressMod('c', { shift: true })
 
-            expect(panel.clipboard.type).toBe('track')
-            expect(panel.clipboard.track.name).toBe('KICK')
+            expect(panel.clipboardSection.content.type).toBe('track')
+            expect(panel.clipboardSection.content.track.name).toBe('KICK')
         })
 
         it('Ctrl+V pastes track clipboard as a new track', () => {
@@ -639,11 +658,11 @@ describe('Pattern Panel UI Grid', () => {
             setupCmd()
             initCursor()
             pressKey('Escape')
-            expect(panel.focusRowIdx).toBe(-1)
+            expect(panel.gridSelection.rowIdx).toBe(-1)
 
             pressMod('c')
 
-            expect(panel.clipboard.type).toBe('track')
+            expect(panel.clipboardSection.content.type).toBe('track')
         })
 
         it('Ctrl+V with empty clipboard is a no-op', () => {
@@ -694,6 +713,7 @@ describe('Pattern Panel UI Grid', () => {
 
         function setupCmd() {
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 setCurrentPage: vi.fn(),
                 addNote: vi.fn((track, beat, step) => {
@@ -720,12 +740,12 @@ describe('Pattern Panel UI Grid', () => {
         it('first Shift+Arrow sets the range anchor at the cursor', () => {
             setupCmd()
             initCursor()
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
 
             pressArrow('ArrowRight', { shift: true })
 
-            expect(panel.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
-            expect(panel.cursorBeatStep).toBe(1)
+            expect(panel.gridSelection.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
+            expect(panel.gridSelection.beatStep).toBe(1)
         })
 
         it('Shift+ArrowRight extends the selection across steps', () => {
@@ -735,8 +755,8 @@ describe('Pattern Panel UI Grid', () => {
             pressArrow('ArrowRight', { shift: true })
             pressArrow('ArrowRight', { shift: true })
 
-            expect(panel.cursorBeatStep).toBe(2)
-            expect(panel.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
+            expect(panel.gridSelection.beatStep).toBe(2)
+            expect(panel.gridSelection.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
             expect(rangeCells().length).toBe(3)
             expect(document.querySelector('.pp-cell[data-pos="0"]').classList.contains('pp-range')).toBe(true)
             expect(document.querySelector('.pp-cell[data-pos="1"]').classList.contains('pp-range')).toBe(true)
@@ -750,12 +770,12 @@ describe('Pattern Panel UI Grid', () => {
             pressArrow('ArrowRight', { shift: true })
             pressArrow('ArrowRight', { shift: true })
             pressArrow('ArrowRight', { shift: true })
-            expect(panel.cursorBeatStep).toBe(3)
+            expect(panel.gridSelection.beatStep).toBe(3)
 
             pressArrow('ArrowLeft', { shift: true })
 
-            expect(panel.cursorBeatStep).toBe(2)
-            expect(panel.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
+            expect(panel.gridSelection.beatStep).toBe(2)
+            expect(panel.gridSelection.rangeAnchor).toEqual({ trackIdx: 0, beat: 0, beatStep: 0 })
             expect(rangeCells().length).toBe(3)
             expect(document.querySelector('.pp-cell[data-pos="0"]').classList.contains('pp-range')).toBe(true)
             expect(document.querySelector('.pp-cell[data-pos="1"]').classList.contains('pp-range')).toBe(true)
@@ -783,8 +803,8 @@ describe('Pattern Panel UI Grid', () => {
 
             pressArrow('ArrowDown', { shift: true })
 
-            expect(panel.focusRowIdx).toBe(1)
-            expect(panel.rangeAnchor.trackIdx).toBe(0)
+            expect(panel.gridSelection.rowIdx).toBe(1)
+            expect(panel.gridSelection.rangeAnchor.trackIdx).toBe(0)
             expect(rangeCells().length).toBe(2)
             const cells = [...rangeCells()]
             expect(cells.map((c) => c.dataset.track).sort()).toEqual(['0', '1'])
@@ -799,33 +819,33 @@ describe('Pattern Panel UI Grid', () => {
 
             pressArrow('ArrowRight')
 
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
             expect(rangeCells().length).toBe(0)
-            expect(panel.cursorBeatStep).toBe(3)
+            expect(panel.gridSelection.beatStep).toBe(3)
         })
 
         it('Escape clears the range selection', () => {
             setupCmd()
             initCursor()
             pressArrow('ArrowRight', { shift: true })
-            expect(panel.rangeAnchor).not.toBeNull()
+            expect(panel.gridSelection.rangeAnchor).not.toBeNull()
 
             pressKey('Escape')
 
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
             expect(rangeCells().length).toBe(0)
-            expect(panel.focusRowIdx).toBe(-1)
+            expect(panel.gridSelection.rowIdx).toBe(-1)
         })
 
         it('click clears the range selection', () => {
             setupCmd()
             initCursor()
             pressArrow('ArrowRight', { shift: true })
-            expect(panel.rangeAnchor).not.toBeNull()
+            expect(panel.gridSelection.rangeAnchor).not.toBeNull()
 
             document.querySelector('.pp-cell[data-pos="0"]').click()
 
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
             expect(rangeCells().length).toBe(0)
         })
 
@@ -848,7 +868,7 @@ describe('Pattern Panel UI Grid', () => {
             pressKey('Delete')
 
             expect(track.notes).toHaveLength(0)
-            expect(panel.rangeAnchor).toBeNull()
+            expect(panel.gridSelection.rangeAnchor).toBeNull()
             expect(document.querySelector('.pp-cell.filled')).toBeNull()
         })
 
@@ -928,6 +948,7 @@ describe('Pattern Panel UI Grid', () => {
 
         function setupCmd() {
             serviceRegistry.cmd = {
+                recordTransaction: (_desc, fn) => fn(),
                 ...serviceRegistry.cmd,
                 setCurrentPage: vi.fn(),
                 removeTrack: vi.fn(),
@@ -1034,14 +1055,15 @@ describe('Pattern Panel UI Grid', () => {
 
             clickItem('Copy track')
 
-            expect(panel.clipboard).not.toBeNull()
-            expect(panel.clipboard.type).toBe('track')
-            expect(panel.clipboard.track.name).toBe('KICK')
+            expect(panel.clipboardSection.content).not.toBeNull()
+            expect(panel.clipboardSection.content.type).toBe('track')
+            expect(panel.clipboardSection.content.track.name).toBe('KICK')
             expect(showToast).toHaveBeenCalledWith('Copied track "KICK" (2 notes)', 'success')
         })
 
         it('Rename track prompts for a new name and applies it', () => {
             setupCmd()
+            serviceRegistry.cmd.changeTrackName.mockReturnValue('SNARE')
             const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('  SNARE  ')
 
             openMenu()
@@ -1093,7 +1115,7 @@ describe('Pattern Panel UI Grid', () => {
                     cancelable: true,
                 }),
             )
-            expect(panel.clipboard.type).toBe('step')
+            expect(panel.clipboardSection.content.type).toBe('step')
 
             openMenu()
 
@@ -1133,7 +1155,7 @@ describe('Pattern Panel UI Grid', () => {
             const tracksAfter = Array.isArray(pattern.tracks) ? pattern.tracks : Object.values(pattern.tracks)
             expect(tracksAfter).toHaveLength(2)
             expect(tracksAfter[1].name).toContain('KICK')
-            expect(panel.clipboard).toBeNull()
+            expect(panel.clipboardSection.content).toBeNull()
             expect(showToast).toHaveBeenCalledWith(
                 expect.stringContaining('Duplicated track as "KICK copy"'),
                 'success',
@@ -1227,9 +1249,9 @@ describe('Pattern Panel UI Grid', () => {
 
             clickItem('Copy notes')
 
-            expect(panel.clipboard.type).toBe('step')
-            expect(panel.clipboard.notes).toHaveLength(1)
-            expect(panel.clipboard.notes[0]).toEqual(expect.objectContaining({ beat: 0, beatStep: 1 }))
+            expect(panel.clipboardSection.content.type).toBe('step')
+            expect(panel.clipboardSection.content.notes).toHaveLength(1)
+            expect(panel.clipboardSection.content.notes[0]).toEqual(expect.objectContaining({ beat: 0, beatStep: 1 }))
             expect(showToast).toHaveBeenCalledWith('Copied 1 note — KICK @ beat 1.2', 'success')
         })
 
@@ -1280,7 +1302,7 @@ describe('Pattern Panel UI Grid', () => {
         it('Add rnd note adds a note with a random pitch in range', () => {
             setupCmd()
             const track = appState.patterns[0].tracks['T1']
-            track.pitch_range = 12
+            track.pitchRange = 12
 
             openMenu(document.querySelector('.pp-cell[data-pos="2"]'))
             clickItem('Add rnd note')
@@ -1294,6 +1316,20 @@ describe('Pattern Panel UI Grid', () => {
             expect(pitch).toBeLessThanOrEqual(12)
             expect(track.notes.some((n) => n.beat === 0 && n.beatStep === 2)).toBe(true)
             expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Added note (pitch'), 'success')
+        })
+
+        it('Shift+Arrow edits the note Add rnd note just added', () => {
+            setupCmd()
+            serviceRegistry.cmd.updateNote = vi.fn((_track, note, updates) => Object.assign(note, updates))
+            openMenu(document.querySelector('.pp-cell[data-pos="2"]'))
+            clickItem('Add rnd note')
+            const note = appState.patterns[0].tracks['T1'].notes.at(-1)
+
+            panel.container.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }),
+            )
+
+            expect(note.velocity).toBe(0.75)
         })
     })
 })

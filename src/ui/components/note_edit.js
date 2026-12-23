@@ -29,10 +29,15 @@ export const AXIS_PITCH = 'pitch'
  */
 export function applyNoteEdit({ registry, track, trackIdx, note, key, value }) {
     if (!track || !note || Object.is(note[key], value)) return false
-    registry?.cmd?.updateNote(track, note, { [key]: value }, {
-        desc: `Edit note ${key} on ${track.name ?? 'track'}`,
-        coalesce: true,
-    })
+    registry?.cmd?.updateNote(
+        track,
+        note,
+        { [key]: value },
+        {
+            desc: `Edit note ${key} on ${track.name ?? 'track'}`,
+            coalesce: true,
+        },
+    )
     previewNote(registry?.seq, trackIdx, note)
     return true
 }

@@ -31,7 +31,7 @@ const RUNTIME_PATTERN = {
             pitch: 2,
             sampleId: 'real/kick.wav',
             loopAtStep: 16,
-            prob_note_depth: 40,
+            autoNoteProbabilityRange: 40,
             fxSelected: 'delay',
             noteKeys: ['velocity', 'beatStep', 'every', 'arp'],
             notes: [[0.5, 1, 2, { intervals: [0, 4], mode: 'up' }]],
@@ -59,14 +59,16 @@ describe('file_format', () => {
                 },
                 {
                     name: 'SNARE',
-                    notes: [{ step: 1, probability: 0.5, retriggerRate: 2, cycleOffset: 1, arpDirection: 'up', pitch: 3 }],
+                    notes: [
+                        { step: 1, probability: 0.5, retriggerRate: 2, cycleOffset: 1, arpDirection: 'up', pitch: 3 },
+                    ],
                 },
             ],
         })
     })
 
     it('reads back what it writes', () => {
-        const { application, url, _revision, ...kept } = RUNTIME_PATTERN
+        const { application: _application, url: _url, _revision, ...kept } = RUNTIME_PATTERN
         const back = patternFromFile(patternToFile(RUNTIME_PATTERN))
         expect(back.tracks[0].velocity).toBe(0.5)
         expect(back.tracks[0].noteKeys).toEqual(RUNTIME_PATTERN.tracks[0].noteKeys)
@@ -76,14 +78,16 @@ describe('file_format', () => {
     })
 
     it('leaves a runtime object unchanged when reading, and a file object when writing', () => {
-        const { tags, ...runtime } = RUNTIME_PATTERN
+        const { tags: _tags, ...runtime } = RUNTIME_PATTERN
         expect(patternFromFile(runtime)).toEqual(runtime)
         const file = patternToFile(RUNTIME_PATTERN)
         expect(patternToFile(file)).toEqual(file)
     })
 
     it('keeps a track velocity and a note probability apart', () => {
-        const pattern = patternFromFile({ tracks: [{ probability: 0.5, notes: [{ velocity: 0.4, probability: 0.3 }] }] })
+        const pattern = patternFromFile({
+            tracks: [{ probability: 0.5, notes: [{ velocity: 0.4, probability: 0.3 }] }],
+        })
         expect(pattern.tracks[0].probability).toBe(0.5)
         expect(pattern.tracks[0].notes[0]).toEqual({ velocity: 0.4, prob: 0.3 })
     })
@@ -116,9 +120,17 @@ describe('file_format', () => {
         expect(runtime).toEqual({
             name: 'k',
             infos: 'i',
-            instruments: [{ url: 'a.wav', display_name: 'a', key: 'KICK', tune: 2 }],
+            instruments: [{ url: 'a.wav', displayName: 'a', key: 'KICK', tune: 2 }],
         })
         expect(kitToFile(runtime)).toEqual(file)
+    })
+
+    it('reads a song and a kit exported under the former key names, and writes the current ones', () => {
+        const { patterns } = libraryFromFile({ patterns: [{ tracks: [{ prob_pitch: 70, auto_variant: 'fill' }] }] })
+        expect(patterns[0].tracks[0]).toEqual({ autoPitchChance: 70, autoVariant: 'fill' })
+        const kit = kitFromFile({ name: 'k', instruments: [{ url: 'a.wav', display_name: 'a' }] })
+        expect(kit.instruments[0]).toEqual({ url: 'a.wav', displayName: 'a' })
+        expect(patternToFile(patterns[0]).tracks[0]).toEqual({ autoPitchChance: 70, autoVariant: 'fill' })
     })
 
     describe('shipped data', () => {

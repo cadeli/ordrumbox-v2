@@ -28,9 +28,7 @@ test('applies the stored color scheme at boot', async ({ page }) => {
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('2')
     // the override really drives the tokens, not just the attribute
     await expect
-        .poll(() =>
-            page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),
-        )
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()))
         .toBe('#ffb02e')
 })
 
@@ -40,9 +38,7 @@ test('falls back to scheme 1 for an unknown stored value', async ({ page }) => {
 
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme)).toBe('1')
     await expect
-        .poll(() =>
-            page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),
-        )
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()))
         .toBe('#9bbc0f')
 })
 

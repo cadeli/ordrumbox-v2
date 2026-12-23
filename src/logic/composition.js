@@ -3,6 +3,8 @@
  * Pure data + helpers — no UI, no audio dependencies.
  */
 
+import { BEATS_PER_MEASURE } from '../model/song_schema.js'
+
 export const CHORD_QUALITIES = Object.freeze({
     maj: [0, 4, 7],
     min: [0, 3, 7],
@@ -11,9 +13,6 @@ export const CHORD_QUALITIES = Object.freeze({
     min7: [0, 3, 7, 10],
     sus4: [0, 5, 7],
 })
-
-/** Beats per measure (4/4) — one sequence chord is placed per measure. */
-export const BEATS_PER_MEASURE = 4
 
 /**
  * Standard progressions. Roots are semitone offsets from the sequence tonic.

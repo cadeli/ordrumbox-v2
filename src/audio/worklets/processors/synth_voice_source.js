@@ -147,40 +147,80 @@ function xorshift32(state) {
     return state | 0;
 }
 
+// Slots of the values an LFO can move. Each LFO fills its own array of LFO_SLOTS values.
+const M_CUTOFF = 0, M_MASTER = 1, M_Q = 2, M_NOISE = 3, M_FILTER_ENV = 4, M_SUB = 5, M_PUNCH = 6;
+const M_DRIVE = 7, M_NOISE_FREQ = 8, M_NOISE_Q = 9, M_FM = 10, M_FM_ALGO = 11;
+const M_ENV_A = 12, M_ENV_D = 13, M_ENV_S = 14, M_ENV_R = 15;
+const M_MOD_A = 16, M_MOD_D = 17, M_MOD_S = 18, M_MOD_R = 19;
+const M_DET1 = 20, M_DET2 = 21, M_DET3 = 22, M_GAIN1 = 23, M_GAIN2 = 24, M_GAIN3 = 25;
+const LFO_SLOTS = 26;
+
+// LFO target id (LFO_TARGET_TO_INT in worklet_synth_voice.js) -> [slot, scale]
+const LFO_ROUTES = [
+    null,
+    [M_CUTOFF, 1000], [M_DET1, 1000], [M_DET2, 1000], [M_DET3, 1000],
+    [M_MASTER, 1],
+    [M_GAIN1, 1], [M_DET1, 100], [M_DET1, 1200],
+    [M_GAIN2, 1], [M_DET2, 100], [M_DET2, 1200],
+    [M_GAIN3, 1], [M_DET3, 100], [M_DET3, 1200],
+    [M_CUTOFF, 1000], [M_FILTER_ENV, 1], [M_Q, 24], [M_NOISE, 1],
+    [M_SUB, 1], [M_PUNCH, 1], [M_DRIVE, 1], [M_NOISE_FREQ, 10000], [M_NOISE_Q, 24], [M_FM, 1], [M_FM_ALGO, 1],
+    [M_ENV_A, 0.25], [M_ENV_D, 0.5], [M_ENV_S, 0.5], [M_ENV_R, 0.25],
+    [M_MOD_A, 0.25], [M_MOD_D, 0.5], [M_MOD_S, 0.5], [M_MOD_R, 0.25],
+];
+
+// Mod envelope targets
+const MOD_CUTOFF = 1, MOD_PITCH = 2, MOD_FM = 3, MOD_SHAPE = 4;
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+// 0 = lowpass, 1 = highpass, 2 = bandpass, 3 = notch
+function filterMode(type) {
+    if (type >= 0.5 && type < 1.5) return 1;
+    if (type >= 1.5 && type < 2.5) return 2;
+    return type >= 2.5 ? 3 : 0;
+}
+
+// Coefficient g of the TPT filter for a cutoff in Hz
+function tptG(freq) {
+    return Math.tan(PI * Math.min(freq, sampleRate * 0.25) / sampleRate);
+}
+
+function phaseStep(freq) {
+    return Math.min(0.49, Math.max(0, freq / sampleRate));
+}
+
 class TptState {
     constructor() { this.z1 = 0; this.z2 = 0; }
 }
 
 class SynthVoiceProcessor extends AudioWorkletProcessor {
     #rngState;
-    #lfo1Det;
-    #lfo1Gain;
-    #lfo2Det;
-    #lfo2Gain;
-    #lfoScratch;
+    // What each LFO adds to every slot, for the current sample
+    #lfo1 = new Float64Array(LFO_SLOTS);
+    #lfo2 = new Float64Array(LFO_SLOTS);
     #lfoSeeded;
+    // Parameters of the current block, and their values once modulated for the current
+    // sample. Written in place: the audio thread must not allocate.
+    #p = {};
+    #m = {};
+    // Oscillator frequencies of the current sample, FM included
+    #f1 = 0; #f2 = 0;
     #filtLP;
     #filtHP;
     #filtBP;
     #envLevel;
     #envSegment;
     #envSegmentStart;
-    #envA; #envD; #envS; #envR; #envPeak;
-    #lastEnvTime;
     #filtEnvLevel;
     #filtEnvSeg;
-    #filtEnvStart;
-    #filtEnvBase; #filtEnvPeak;
     #modEnvLevel;
     #modEnvSeg;
     #modEnvSegStart;
     #modEnvReleaseStartLevel;
     #overrides;
-    #attackParam;
-    #decayParam;
-    #sustainParam;
-    #releaseParam;
-    #velocityParam;
     #pooled;
     #noiseFilt;
 
@@ -249,11 +289,6 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
         this.lfoPhase1 = 0;
         this.lfoPhase2 = 0;
         this.#lfoSeeded = false;
-        this.#lfo1Det = [0, 0, 0];
-        this.#lfo1Gain = [0, 0, 0];
-        this.#lfo2Det = [0, 0, 0];
-        this.#lfo2Gain = [0, 0, 0];
-        this.#lfoScratch = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         // Pre-allocated filter output (avoids object allocation per sample)
         this.#filtLP = 0;
         this.#filtHP = 0;
@@ -262,13 +297,9 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
         this.#envLevel = 0;
         this.#envSegment = 0; // 0=idle, 1=attack, 2=decay, 3=sustain, 4=release
         this.#envSegmentStart = 0;
-        this.#envA = 0; this.#envD = 0; this.#envS = 0; this.#envR = 0; this.#envPeak = 0;
-        this.#lastEnvTime = -1;
         // Filter envelope state
         this.#filtEnvLevel = 0;
         this.#filtEnvSeg = 0; // 0=off, 1=attack, 2=decay
-        this.#filtEnvStart = 0;
-        this.#filtEnvBase = 0; this.#filtEnvPeak = 0;
         // Modulation envelope state (full ADSR, independent target)
         this.#modEnvLevel = 0;
         this.#modEnvSeg = 0; // 0=idle, 1=attack, 2=decay, 3=sustain, 4=release
@@ -289,10 +320,8 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
             this.#envSegment = 1;
             this.#envSegmentStart = 0;
             this.#envLevel = 0;
-            this.#lastEnvTime = -1;
             // Filter envelope: start attack phase
             this.#filtEnvSeg = 1;
-            this.#filtEnvStart = 0;
             this.#filtEnvLevel = 0;
             // Modulation envelope: start attack phase
             this.#modEnvSeg = 1;
@@ -305,7 +334,6 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
             this.#envSegment = 1;
             this.#envSegmentStart = 0;
             this.#envLevel = 0;
-            this.#lastEnvTime = -1;
             this.releaseTime = -1;
         } else if (msg.type === 'reset') {
             this.startTime = -1;
@@ -314,14 +342,12 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
             this.#envSegment = 0;
             this.#envLevel = 0;
             this.#envSegmentStart = 0;
-            this.#lastEnvTime = -1;
             this.#modEnvSeg = 0;
             this.#modEnvLevel = 0;
             this.#modEnvSegStart = 0;
             this.#modEnvReleaseStartLevel = 0;
             this.#filtEnvSeg = 0;
             this.#filtEnvLevel = 0;
-            this.#filtEnvStart = 0;
             this.phase1 = 0;
             this.phase2 = 0;
             this.phase3 = 0;
@@ -368,45 +394,15 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
         return sampleAndHold(cycle);
     }
 
-    #lfoValue(target, depth, phase, det, gain, out, wave) {
-        det[0] = 0; det[1] = 0; det[2] = 0;
-        gain[0] = 0; gain[1] = 0; gain[2] = 0;
-        for (let i = 0; i < 20; i++) out[i] = 0;
-        if (target === 0) return;
-        const raw = lfoWave(phase, wave) * depth;
-        if (target === 1)  { out[0] = raw * 1000; return; }
-        if (target === 2)  { det[0] = raw * 1000; return; }
-        if (target === 3)  { det[1] = raw * 1000; return; }
-        if (target === 4)  { det[2] = raw * 1000; return; }
-        if (target === 5)  { out[1] = raw; return; }
-        if (target === 6)  { gain[0] = raw; return; }
-        if (target === 7)  { det[0] = raw * 100; return; }
-        if (target === 8)  { det[0] = raw * 1200; return; }
-        if (target === 9)  { gain[1] = raw; return; }
-        if (target === 10) { det[1] = raw * 100; return; }
-        if (target === 11) { det[1] = raw * 1200; return; }
-        if (target === 12) { gain[2] = raw; return; }
-        if (target === 13) { det[2] = raw * 100; return; }
-        if (target === 14) { det[2] = raw * 1200; return; }
-        if (target === 15) { out[0] = raw * 1000; return; }
-        if (target === 16) { out[4] = raw; return; }
-        if (target === 17) { out[2] = raw * 24; return; }
-        if (target === 18) { out[3] = raw; return; }
-        if (target === 19) { out[5] = raw; return; }
-        if (target === 20) { out[6] = raw; return; }
-        if (target === 21) { out[7] = raw; return; }
-        if (target === 22) { out[8] = raw * 10000; return; }
-        if (target === 23) { out[9] = raw * 24; return; }
-        if (target === 24) { out[10] = raw; return; }
-        if (target === 25) { out[11] = raw; return; }
-        if (target === 26) { out[12] = raw * 0.25; return; }
-        if (target === 27) { out[13] = raw * 0.5; return; }
-        if (target === 28) { out[14] = raw * 0.5; return; }
-        if (target === 29) { out[15] = raw * 0.25; return; }
-        if (target === 30) { out[16] = raw * 0.25; return; }
-        if (target === 31) { out[17] = raw * 0.5; return; }
-        if (target === 32) { out[18] = raw * 0.5; return; }
-        if (target === 33) { out[19] = raw * 0.25; return; }
+    // Writes what one LFO adds to the slot of its target; every other slot stays 0
+    #lfoValue(slots, target, depth, phase, wave) {
+        const route = LFO_ROUTES[target];
+        if (route) slots[route[0]] = lfoWave(phase, wave) * depth * route[1];
+    }
+
+    // A parameter with what both LFOs add to it
+    #modulated(value, slot) {
+        return value + this.#lfo1[slot] + this.#lfo2[slot];
     }
 
     #param(name, arr, fallback = 0) {
@@ -416,33 +412,37 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
         return arr ? arr[0] : fallback;
     }
 
-    // Inline filter computation — writes results to pre-allocated members
-    #tptFilt(x, g, k) {
-        if (!Number.isFinite(this.filt.z1)) this.filt.z1 = 0;
-        if (!Number.isFinite(this.filt.z2)) this.filt.z2 = 0;
+    // One step of the TPT state variable filter; #filterOutput() picks the result
+    #tptFilt(state, x, g, k) {
+        if (!Number.isFinite(state.z1)) state.z1 = 0;
+        if (!Number.isFinite(state.z2)) state.z2 = 0;
         const gClamped = Math.max(0.0001, Math.min(10.0, g));
         const kClamped = Math.max(0.05, Math.min(10.0, k));
         const a1 = 1 / (1 + gClamped * (gClamped + kClamped));
         const a2 = gClamped * a1;
         const a3 = gClamped * a2;
-        const v3 = x - this.filt.z2;
-        const v1 = a1 * this.filt.z1 + a2 * v3;
-        const v2 = this.filt.z2 + a2 * this.filt.z1 + a3 * v3;
-        this.filt.z1 = 2 * v1 - this.filt.z1;
-        this.filt.z2 = 2 * v2 - this.filt.z2;
-        if (Math.abs(this.filt.z1) < 1e-15 || !Number.isFinite(this.filt.z1)) this.filt.z1 = 0;
-        if (Math.abs(this.filt.z2) < 1e-15 || !Number.isFinite(this.filt.z2)) this.filt.z2 = 0;
+        const v3 = x - state.z2;
+        const v1 = a1 * state.z1 + a2 * v3;
+        const v2 = state.z2 + a2 * state.z1 + a3 * v3;
+        state.z1 = 2 * v1 - state.z1;
+        state.z2 = 2 * v2 - state.z2;
+        if (Math.abs(state.z1) < 1e-15 || !Number.isFinite(state.z1)) state.z1 = 0;
+        if (Math.abs(state.z2) < 1e-15 || !Number.isFinite(state.z2)) state.z2 = 0;
         this.#filtLP = v2;
-        this.#filtHP = v3 - v1 * kClamped;
+        this.#filtHP = x - v1 * kClamped - v2;
         this.#filtBP = v1;
+    }
+
+    #filterOutput(mode) {
+        if (mode === 0) return this.#filtLP;
+        if (mode === 1) return this.#filtHP;
+        if (mode === 2) return this.#filtBP;
+        return this.#filtLP + this.#filtHP;
     }
 
     // Incremental envelope (state machine, no per-sample re-evaluation)
     #envelopeStep(t, A, D, S, R, V) {
         if (t < 0) return 0;
-        if (this.#envA !== A || this.#envD !== D || this.#envS !== S || this.#envR !== R || this.#envPeak !== V) {
-            this.#envA = A; this.#envD = D; this.#envS = S; this.#envR = R; this.#envPeak = V;
-        }
         const peak = V;
         const seg = this.#envSegment;
         if (seg === 0) return 0;
@@ -528,471 +528,383 @@ class SynthVoiceProcessor extends AudioWorkletProcessor {
         return Number.isFinite(this.#modEnvLevel) && this.#modEnvLevel > 0 ? this.#modEnvLevel : 0;
     }
 
+    // Reads every parameter once per block, with what derives from it
+    #readParams(parameters) {
+        const p = this.#p;
+        p.osc1Freq = this.#param('osc1Freq', parameters.osc1Freq);
+        p.osc2Freq = this.#param('osc2Freq', parameters.osc2Freq);
+        p.osc3Freq = this.#param('osc3Freq', parameters.osc3Freq);
+        p.osc1Gain = this.#param('osc1Gain', parameters.osc1Gain);
+        p.osc2Gain = this.#param('osc2Gain', parameters.osc2Gain);
+        p.osc3Gain = this.#param('osc3Gain', parameters.osc3Gain);
+        p.osc1Detune = this.#param('osc1Detune', parameters.osc1Detune);
+        p.osc2Detune = this.#param('osc2Detune', parameters.osc2Detune);
+        p.osc3Detune = this.#param('osc3Detune', parameters.osc3Detune);
+        p.osc1Wave = this.#param('osc1Wave', parameters.osc1Wave);
+        p.osc2Wave = this.#param('osc2Wave', parameters.osc2Wave);
+        p.osc3Wave = this.#param('osc3Wave', parameters.osc3Wave);
+        p.noiseMix = this.#param('noiseMix', parameters.noiseMix);
+        p.noiseFilterFreq = this.#param('noiseFilterFreq', parameters.noiseFilterFreq);
+        p.noiseFilterQ = this.#param('noiseFilterQ', parameters.noiseFilterQ);
+        p.filterFreq = this.#param('filterFreq', parameters.filterFreq);
+        p.filterSlope = this.#param('filterSlope', parameters.filterSlope);
+        p.master = this.#param('master', parameters.master);
+        p.pan = this.#param('pan', parameters.pan);
+        p.attack = this.#param('attack', parameters.attack);
+        p.decay = this.#param('decay', parameters.decay);
+        p.sustain = this.#param('sustain', parameters.sustain);
+        p.release = this.#param('release', parameters.release);
+        p.velocity = this.#param('velocity', parameters.velocity);
+        p.lfo1Freq = this.#param('lfo1Freq', parameters.lfo1Freq);
+        p.lfo1Depth = this.#param('lfo1Depth', parameters.lfo1Depth);
+        p.lfo2Freq = this.#param('lfo2Freq', parameters.lfo2Freq);
+        p.lfo2Depth = this.#param('lfo2Depth', parameters.lfo2Depth);
+        p.filterEnvAmt = this.#param('filterEnvAmt', parameters.filterEnvAmt);
+        p.fmAmount = this.#param('fmAmount', parameters.fmAmount);
+        p.modEnvAttack = this.#param('modEnvAttack', parameters.modEnvAttack);
+        p.modEnvDecay = this.#param('modEnvDecay', parameters.modEnvDecay);
+        p.modEnvSustain = this.#param('modEnvSustain', parameters.modEnvSustain);
+        p.modEnvRelease = this.#param('modEnvRelease', parameters.modEnvRelease);
+        p.modEnvDepth = this.#param('modEnvDepth', parameters.modEnvDepth);
+        p.drive = this.#param('drive', parameters.drive);
+        p.pitchPunch = this.#param('pitchPunch', parameters.pitchPunch);
+        p.subGain = this.#param('subGain', parameters.subGain);
+        p.lfo1Target = Math.round(this.#param('lfo1Target', parameters.lfo1Target));
+        p.lfo1Wave = Math.round(this.#param('lfo1Wave', parameters.lfo1Wave));
+        p.lfo2Target = Math.round(this.#param('lfo2Target', parameters.lfo2Target));
+        p.lfo2Wave = Math.round(this.#param('lfo2Wave', parameters.lfo2Wave));
+        p.fmAlgo = Math.round(this.#param('fmAlgo', parameters.fmAlgo));
+        p.modEnvTarget = Math.round(this.#param('modEnvTarget', parameters.modEnvTarget));
+        // bypass flags come with the 'update' message only
+        p.bypassNoise = !!this.#param('bypassNoise', null);
+        p.bypassFilter = !!this.#param('bypassFilter', null);
+        p.bypassEnv = !!this.#param('bypassEnv', null);
+        p.bypassLfo1 = !!this.#param('bypassLfo1', null);
+        p.bypassLfo2 = !!this.#param('bypassLfo2', null);
+        p.bypassFm = !!this.#param('bypassFm', null);
+        p.bypassModEnv = !!this.#param('bypassModEnv', null);
+        p.bypassFilterEnv = !!this.#param('bypassFilterEnv', null);
+
+        // An LFO with freq <= 0 is inactive (same rule as the synth-editor knob animation)
+        p.lfo1Active = !p.bypassLfo1 && p.lfo1Freq > 0 ? p.lfo1Target : 0;
+        p.lfo2Active = !p.bypassLfo2 && p.lfo2Freq > 0 ? p.lfo2Target : 0;
+        // cleared here only: a target cannot change within a block
+        this.#lfo1.fill(0);
+        this.#lfo2.fill(0);
+        p.hasLfo = p.lfo1Active > 0 || p.lfo2Active > 0;
+        this.#modulate();
+
+        // Stereo pan gains (equal-power)
+        const pan = clamp(p.pan, -1, 1);
+        p.panL = Math.cos((pan + 1) * PI / 4);
+        p.panR = Math.sin((pan + 1) * PI / 4);
+
+        // Filter coefficients, used as long as nothing modulates the filter
+        p.filterMode = filterMode(this.#param('filterType', parameters.filterType));
+        p.filterQ = clamp(this.#param('filterQ', parameters.filterQ), 0.1, 20);
+        p.filterG = tptG(clamp(p.filterFreq, 20, 20000));
+        p.filterK = 1 / p.filterQ;
+        p.noiseMode = filterMode(this.#param('noiseFilterType', parameters.noiseFilterType));
+        p.noiseG = tptG(clamp(p.noiseFilterFreq, 20, 20000));
+        p.noiseK = 1 / clamp(p.noiseFilterQ, 0.1, 20);
+    }
+
+    // LFO phases run on the AudioContext clock (phase = time * freq): seeded on the first
+    // audible sample of the note, then accumulated. Not wrapped: lfoWave() wraps, and the
+    // sample & hold needs the cycle index.
+    #advanceLfos(time) {
+        const p = this.#p;
+        if (!this.#lfoSeeded) {
+            this.lfoPhase1 = time * p.lfo1Freq;
+            this.lfoPhase2 = time * p.lfo2Freq;
+            this.#lfoSeeded = true;
+        } else {
+            this.lfoPhase1 += p.lfo1Freq / sampleRate;
+            this.lfoPhase2 += p.lfo2Freq / sampleRate;
+        }
+        if (!p.hasLfo) return;
+        this.#lfoValue(this.#lfo1, p.lfo1Active, p.lfo1Depth, this.lfoPhase1, p.lfo1Wave);
+        this.#lfoValue(this.#lfo2, p.lfo2Active, p.lfo2Depth, this.lfoPhase2, p.lfo2Wave);
+    }
+
+    // The modulated parameters that several stages share, clamped to their range
+    #modulate() {
+        const p = this.#p;
+        const m = this.#m;
+        m.filterEnvAmt = Math.max(0, this.#modulated(p.filterEnvAmt, M_FILTER_ENV));
+        m.fmAmount = clamp(this.#modulated(p.fmAmount, M_FM), 0, 1);
+        m.fmAlgo = clamp(Math.round(this.#modulated(p.fmAlgo, M_FM_ALGO)), 0, 4);
+        m.attack = Math.max(0, this.#modulated(p.attack, M_ENV_A));
+        m.decay = Math.max(0, this.#modulated(p.decay, M_ENV_D));
+        m.sustain = clamp(this.#modulated(p.sustain, M_ENV_S), 0, 1);
+        m.release = Math.max(0, this.#modulated(p.release, M_ENV_R));
+    }
+
+    #isReleased(time) {
+        return this.releaseTime > 0 && time >= this.releaseTime;
+    }
+
+    // Level of the modulation envelope, 0 when it is off
+    #modEnvelope(t, time) {
+        const p = this.#p;
+        if (p.bypassModEnv || p.modEnvTarget <= 0 || !(p.modEnvDepth > 0.001)) return 0;
+        if (this.#modEnvSeg > 0 && this.#modEnvSeg < 4 && this.#isReleased(time)) {
+            this.#modEnvReleaseStartLevel = this.#modEnvLevel;
+            this.#modEnvSeg = 4;
+            this.#modEnvSegStart = t;
+        }
+        return this.#modEnvStep(
+            t,
+            Math.max(0, this.#modulated(p.modEnvAttack, M_MOD_A)),
+            Math.max(0, this.#modulated(p.modEnvDecay, M_MOD_D)),
+            clamp(this.#modulated(p.modEnvSustain, M_MOD_S), 0, 1),
+            Math.max(0, this.#modulated(p.modEnvRelease, M_MOD_R)),
+        );
+    }
+
+    // Filter envelope: attack then decay to 0, on the times of the amplitude envelope
+    #filterEnvStep(t) {
+        const { attack, decay } = this.#m;
+        if (this.#filtEnvSeg === 1) {
+            if (attack > 0.0001 && t < attack) {
+                this.#filtEnvLevel = t / attack;
+            } else {
+                this.#filtEnvLevel = 1;
+                this.#filtEnvSeg = 2;
+            }
+            return;
+        }
+        const dt = t - attack;
+        if (decay > 0.0001 && dt < decay) {
+            this.#filtEnvLevel = 1 - (dt / decay);
+        } else {
+            this.#filtEnvLevel = 0;
+            this.#filtEnvSeg = 0;
+        }
+    }
+
+    // Cutoff in Hz, with the LFOs, the filter envelope and the mod envelope
+    #cutoff(t, modEnv) {
+        const p = this.#p;
+        const m = this.#m;
+        let freq = this.#modulated(p.filterFreq, M_CUTOFF);
+        if (!p.bypassFilterEnv && m.filterEnvAmt > 0.001 && this.#filtEnvSeg > 0) {
+            this.#filterEnvStep(t);
+            freq += (20000 - freq) * m.filterEnvAmt * this.#filtEnvLevel;
+        }
+        if (p.modEnvTarget === MOD_CUTOFF && modEnv > 0.001) {
+            freq += (20000 - freq) * p.modEnvDepth * modEnv;
+        }
+        return freq;
+    }
+
+    #detuned(freq, detune, slot) {
+        const cents = this.#modulated(detune, slot);
+        return cents === 0 ? freq : freq * Math.exp(cents * LN2_OVER_1200);
+    }
+
+    // Adds frequency modulation to #f1 / #f2. The modulators run at the given frequencies,
+    // the ones the oscillators have without FM.
+    #addFm(depth, f1, f2, f3) {
+        const p = this.#p;
+        const algo = this.#m.fmAlgo;
+        const osc2 = this.#v(p.osc2Wave, this.phase2, Math.min(0.49, f2 / sampleRate), this.oscCycle2);
+        const osc3 = this.#v(p.osc3Wave, this.phase3, Math.min(0.49, f3 / sampleRate), this.oscCycle3);
+        if (algo === 0) {
+            this.#f1 += osc2 * depth;
+        } else if (algo === 1) {
+            this.#f1 += osc3 * depth;
+        } else if (algo === 2) {
+            this.#f1 += osc2 * depth;
+            this.#f2 += osc3 * depth;
+        } else if (algo === 3) {
+            this.#f1 += (osc2 + osc3) * depth;
+        } else if (algo === 4) {
+            const osc1 = this.#v(p.osc1Wave, this.phase1, Math.min(0.49, f1 / sampleRate), this.oscCycle1);
+            this.#f1 += osc2 * depth;
+            this.#f2 += osc1 * depth;
+        }
+    }
+
+    // Level of one oscillator; the mod envelope opens it when it targets the shape
+    #oscGain(gain, slot, modEnv) {
+        const level = clamp(this.#modulated(gain, slot), 0, 1);
+        const p = this.#p;
+        if (p.modEnvTarget !== MOD_SHAPE || !(modEnv > 0.001)) return level;
+        return clamp(level + p.modEnvDepth * modEnv * (1 - level), 0, 1);
+    }
+
+    // The three oscillators and the sub, mixed
+    #oscillators(t, modEnv) {
+        const p = this.#p;
+        const m = this.#m;
+        let f1 = this.#detuned(p.osc1Freq, p.osc1Detune, M_DET1);
+        let f2 = this.#detuned(p.osc2Freq, p.osc2Detune, M_DET2);
+        let f3 = this.#detuned(p.osc3Freq, p.osc3Detune, M_DET3);
+
+        // Pitch Punch transient envelope: the note starts up to 24 semitones high and
+        // drops to its pitch in 60 ms, for a punchy attack
+        const punch = clamp(this.#modulated(p.pitchPunch, M_PUNCH), 0, 1);
+        if (punch > 0.001 && t < 0.06) {
+            const ratio = Math.exp((1 - (t / 0.06)) * punch * 2400 * LN2_OVER_1200);
+            f1 *= ratio;
+            f2 *= ratio;
+            f3 *= ratio;
+        }
+
+        this.#f1 = f1;
+        this.#f2 = f2;
+        if (!p.bypassFm && m.fmAmount > 0.001) {
+            this.#addFm(m.fmAmount * 1000, f1, f2, f3);
+            if (this.#f1 < 0) this.#f1 = 0;
+            if (this.#f2 < 0) this.#f2 = 0;
+        }
+        if (modEnv > 0.001) {
+            if (p.modEnvTarget === MOD_PITCH) {
+                const ratio = Math.exp(p.modEnvDepth * modEnv * 1200 * LN2_OVER_1200);
+                this.#f1 *= ratio;
+                this.#f2 *= ratio;
+                f3 *= ratio;
+            } else if (p.modEnvTarget === MOD_FM && !p.bypassFm) {
+                const amount = m.fmAmount * p.modEnvDepth * modEnv;
+                if (amount > 0.001) this.#addFm(amount * 1000, f1, f2, f3);
+            }
+        }
+
+        // Phase increments with Nyquist bounding & modulo
+        const dt1 = phaseStep(this.#f1);
+        const dt2 = phaseStep(this.#f2);
+        const dt3 = phaseStep(f3);
+        const adv1 = this.phase1 + dt1;
+        const adv2 = this.phase2 + dt2;
+        const adv3 = this.phase3 + dt3;
+        this.oscCycle1 += adv1 >= 1 ? 1 : 0;
+        this.oscCycle2 += adv2 >= 1 ? 1 : 0;
+        this.oscCycle3 += adv3 >= 1 ? 1 : 0;
+        this.phase1 = adv1 % 1.0;
+        this.phase2 = adv2 % 1.0;
+        this.phase3 = adv3 % 1.0;
+
+        const o1 = this.#v(p.osc1Wave, this.phase1, dt1, this.oscCycle1) * this.#oscGain(p.osc1Gain, M_GAIN1, modEnv);
+        const o2 = this.#v(p.osc2Wave, this.phase2, dt2, this.oscCycle2) * this.#oscGain(p.osc2Gain, M_GAIN2, modEnv);
+        const o3 = this.#v(p.osc3Wave, this.phase3, dt3, this.oscCycle3) * this.#oscGain(p.osc3Gain, M_GAIN3, modEnv);
+
+        // Optional sub-oscillator (pure sine 1 octave below osc1), at half the speed of
+        // osc1: one sub cycle spans an even and an odd osc1 cycle
+        const subGain = clamp(this.#modulated(p.subGain, M_SUB), 0, 1);
+        const sub = subGain > 0.001 ? sinLookup((this.phase1 + (this.oscCycle1 % 2)) * 0.5) * subGain : 0;
+
+        return (o1 + o2 + o3 + sub) * (1 - p.noiseMix);
+    }
+
+    // Filtered noise. The generator advances even when the noise is bypassed.
+    #noise() {
+        this.#rngState = xorshift32(this.#rngState);
+        const p = this.#p;
+        if (p.bypassNoise) return 0;
+        const white = (this.#rngState / 2147483648) * clamp(this.#modulated(p.noiseMix, M_NOISE), 0, 1);
+
+        let g = p.noiseG;
+        let k = p.noiseK;
+        const freq = this.#modulated(p.noiseFilterFreq, M_NOISE_FREQ);
+        const q = clamp(this.#modulated(p.noiseFilterQ, M_NOISE_Q), 0.1, 20);
+        if (freq !== p.noiseFilterFreq || q !== p.noiseFilterQ) {
+            g = tptG(clamp(freq, 20, 20000));
+            k = 1 / q;
+        }
+        this.#tptFilt(this.#noiseFilt, white, g, k);
+        return this.#filterOutput(p.noiseMode);
+    }
+
+    // Analog-style warm drive / saturation for bass
+    #saturate(x) {
+        const drive = clamp(this.#modulated(this.#p.drive, M_DRIVE), 0, 1);
+        if (!(drive > 0.001)) return x;
+        const driven = x * (1 + drive * 3.5);
+        return driven / (1 + Math.abs(driven) * 0.6);
+    }
+
+    #isFilterMovedByLfo() {
+        const lfo1 = this.#lfo1;
+        const lfo2 = this.#lfo2;
+        return lfo1[M_CUTOFF] !== 0 || lfo2[M_CUTOFF] !== 0 || lfo1[M_Q] !== 0 || lfo2[M_Q] !== 0;
+    }
+
+    #isCutoffModulated(modEnv) {
+        return (this.#p.hasLfo && this.#isFilterMovedByLfo())
+            || (this.#m.filterEnvAmt > 0.001 && this.#filtEnvSeg > 0)
+            || (this.#p.modEnvTarget === MOD_CUTOFF && modEnv > 0.001);
+    }
+
+    #filter(x, cutoff, modEnv) {
+        const p = this.#p;
+        if (p.bypassFilter) return x;
+        let g = p.filterG;
+        let k = p.filterK;
+        if (this.#isCutoffModulated(modEnv)) {
+            g = tptG(cutoff < 20 ? 20 : cutoff);
+            k = 1 / clamp(this.#modulated(p.filterQ, M_Q), 0.1, 20);
+        }
+        this.#tptFilt(this.filt, x, g, k);
+        // 24 dB: the same filter a second time
+        if (p.filterSlope >= 24) this.#tptFilt(this.filt2, this.#filterOutput(p.filterMode), g, k);
+        return this.#filterOutput(p.filterMode);
+    }
+
+    #amplitude(t, time) {
+        const p = this.#p;
+        const m = this.#m;
+        if (this.#envSegment > 0 && this.#envSegment < 4 && this.#isReleased(time)) {
+            this.releaseStartLevel = this.#envLevel;
+            this.#envSegment = 4;
+            this.#envSegmentStart = t;
+        }
+        // stepped even when bypassed: its end is what ends the voice
+        const env = this.#envelopeStep(t, m.attack, m.decay, m.sustain, m.release, p.velocity);
+        return (p.bypassEnv ? 1 : env) * Math.max(0, this.#modulated(p.master, M_MASTER));
+    }
+
+    // One mono sample, t seconds after the start of the note
+    #renderSample(t, time) {
+        this.#advanceLfos(time);
+        // without an LFO, the values computed for the block hold
+        if (this.#p.hasLfo) this.#modulate();
+        const modEnv = this.#modEnvelope(t, time);
+        const cutoff = this.#cutoff(t, modEnv);
+        const dry = this.#saturate(this.#oscillators(t, modEnv) + this.#noise());
+        return this.#filter(dry, cutoff, modEnv) * this.#amplitude(t, time);
+    }
+
     process(inputs, outputs, parameters) {
         const output = outputs[0];
         if (!output || output.length === 0) return true;
 
-        const sr = sampleRate;
-        const frames = output[0].length;
+        const left = output[0];
+        const right = output.length > 1 ? output[1] : null;
+        const frames = left.length;
         if (frames === 0) return true;
 
-        // Cache param refs
-        this.#attackParam   = parameters.attack;
-        this.#decayParam    = parameters.decay;
-        this.#sustainParam  = parameters.sustain;
-        this.#releaseParam  = parameters.release;
-        this.#velocityParam = parameters.velocity;
-
-        // Read static params
-        const f1 = this.#param('osc1Freq', parameters.osc1Freq);
-        const f2 = this.#param('osc2Freq', parameters.osc2Freq);
-        const f3 = this.#param('osc3Freq', parameters.osc3Freq);
-        const g1 = this.#param('osc1Gain', parameters.osc1Gain);
-        const g2 = this.#param('osc2Gain', parameters.osc2Gain);
-        const g3 = this.#param('osc3Gain', parameters.osc3Gain);
-        const d1 = this.#param('osc1Detune', parameters.osc1Detune);
-        const d2 = this.#param('osc2Detune', parameters.osc2Detune);
-        const d3 = this.#param('osc3Detune', parameters.osc3Detune);
-        const w1 = this.#param('osc1Wave', parameters.osc1Wave);
-        const w2 = this.#param('osc2Wave', parameters.osc2Wave);
-        const w3 = this.#param('osc3Wave', parameters.osc3Wave);
-        const noiseMix = this.#param('noiseMix', parameters.noiseMix);
-        const nfType = this.#param('noiseFilterType', parameters.noiseFilterType);
-        const nfFreq = this.#param('noiseFilterFreq', parameters.noiseFilterFreq);
-        const nfQ    = this.#param('noiseFilterQ', parameters.noiseFilterQ);
-        const fType = this.#param('filterType', parameters.filterType);
-        const fFreq = this.#param('filterFreq', parameters.filterFreq);
-        const fQ    = this.#param('filterQ', parameters.filterQ);
-        const fSlope = this.#param('filterSlope', parameters.filterSlope);
-        const master = this.#param('master', parameters.master);
-        const pan    = this.#param('pan', parameters.pan);
-        const lfo1Target = Math.round(this.#param('lfo1Target', parameters.lfo1Target));
-        const lfo1Wave   = Math.round(this.#param('lfo1Wave', parameters.lfo1Wave));
-        const lfo1Freq   = this.#param('lfo1Freq', parameters.lfo1Freq);
-        const lfo1Depth  = this.#param('lfo1Depth', parameters.lfo1Depth);
-        const lfo2Target = Math.round(this.#param('lfo2Target', parameters.lfo2Target));
-        const lfo2Wave   = Math.round(this.#param('lfo2Wave', parameters.lfo2Wave));
-        const lfo2Freq   = this.#param('lfo2Freq', parameters.lfo2Freq);
-        const lfo2Depth  = this.#param('lfo2Depth', parameters.lfo2Depth);
-        const filterEnvAmt = this.#param('filterEnvAmt', parameters.filterEnvAmt);
-        const fmAmount   = this.#param('fmAmount', parameters.fmAmount);
-        const fmAlgo     = Math.round(this.#param('fmAlgo', [0]));
-        const mA  = this.#param('modEnvAttack', parameters.modEnvAttack);
-        const mD  = this.#param('modEnvDecay', parameters.modEnvDecay);
-        const mS  = this.#param('modEnvSustain', parameters.modEnvSustain);
-        const mR  = this.#param('modEnvRelease', parameters.modEnvRelease);
-        const mTgt = Math.round(this.#param('modEnvTarget', parameters.modEnvTarget));
-        const mDepth = this.#param('modEnvDepth', parameters.modEnvDepth);
-        const drive = this.#param('drive', parameters.drive);
-        const pitchPunch = this.#param('pitchPunch', parameters.pitchPunch);
-        const subGain = this.#param('subGain', parameters.subGain);
-
-        // Bypass flags (set via update message from host)
-        const bypassNoise  = !!this.#param('bypassNoise',  [0]);
-        const bypassFilter = !!this.#param('bypassFilter', [0]);
-        const bypassEnv    = !!this.#param('bypassEnv',    [0]);
-        const bypassLfo1   = !!this.#param('bypassLfo1',   [0]);
-        const bypassLfo2   = !!this.#param('bypassLfo2',   [0]);
-        const bypassFm     = !!this.#param('bypassFm',     [0]);
-        const bypassModEnv = !!this.#param('bypassModEnv', [0]);
-        const bypassFilterEnv = !!this.#param('bypassFilterEnv', [0]);
-
-        const oscMix = 1 - noiseMix;
-
-        // If not triggered, output silence
+        // Not triggered yet: silence
         if (this.startTime < 0) {
-            for (let i = 0; i < frames; i++) {
-                output[0][i] = 0;
-                if (output.length > 1) output[1][i] = 0;
-            }
+            left.fill(0);
+            if (right) right.fill(0);
             return true;
         }
 
-        // Stereo pan gains (equal-power)
-        const panClamp = Math.max(-1, Math.min(1, pan));
-        const panL = Math.cos((panClamp + 1) * PI / 4);
-        const panR = Math.sin((panClamp + 1) * PI / 4);
-
-        // Map filter type
-        let filtMode = 0;
-        if (fType >= 0.5 && fType < 1.5) filtMode = 1;
-        else if (fType >= 1.5 && fType < 2.5) filtMode = 2;
-        else if (fType >= 2.5) filtMode = 3;
-
-        // Read ADSR once
-        const A = this.#param('attack', this.#attackParam);
-        const D = this.#param('decay', this.#decayParam);
-        const S = this.#param('sustain', this.#sustainParam);
-        const R = this.#param('release', this.#releaseParam);
-        const V = this.#param('velocity', this.#velocityParam);
-
-        // Pre-compute filter coefficients
-        const fFreqMod = Math.max(20, Math.min(20000, fFreq));
-        const fQval = Math.max(0.1, Math.min(20, fQ));
-        const gCoeff = Math.tan(PI * Math.min(fFreqMod, sr * 0.25) / sr);
-        const kCoeff = 1 / fQval;
-
-        const lfo1Inc = lfo1Freq / sr;
-        const lfo2Inc = lfo2Freq / sr;
-        // An LFO with freq <= 0 is inactive (same rule as the synth-editor knob animation)
-        const lfo1On = !bypassLfo1 && lfo1Freq > 0;
-        const lfo2On = !bypassLfo2 && lfo2Freq > 0;
-
-        // Noise filter coefficients
-        let nfMode = 0;
-        if (nfType >= 0.5 && nfType < 1.5) nfMode = 1;
-        else if (nfType >= 1.5 && nfType < 2.5) nfMode = 2;
-        else if (nfType >= 2.5) nfMode = 3;
-        const nfFreqClamped = Math.max(20, Math.min(20000, nfFreq));
-        const nfQCllamped = Math.max(0.1, Math.min(20, nfQ));
-        const nfG = Math.tan(PI * Math.min(nfFreqClamped, sr * 0.25) / sr);
-        const nfK = 1 / nfQCllamped;
-
+        this.#readParams(parameters);
+        const { panL, panR } = this.#p;
         for (let i = 0; i < frames; i++) {
-            const currentTime = (currentFrame + i) / sr;
-            const t = currentTime - this.startTime;
-
-            if (t < 0) {
-                output[0][i] = 0;
-                if (output.length > 1) output[1][i] = 0;
-                continue;
-            }
-
-            // LFO phases: free-running on the AudioContext clock (phase = currentTime * freq),
-            // seeded on the first audible sample of the note, then accumulated. Not wrapped:
-            // lfoWave() wraps internally and S&H needs the cycle index.
-            if (!this.#lfoSeeded) {
-                this.lfoPhase1 = currentTime * lfo1Freq;
-                this.lfoPhase2 = currentTime * lfo2Freq;
-                this.#lfoSeeded = true;
-            } else {
-                this.lfoPhase1 += lfo1Inc;
-                this.lfoPhase2 += lfo2Inc;
-            }
-
-            // Compute LFO modulations
-            this.#lfoValue(lfo1On ? lfo1Target : 0, lfo1Depth, this.lfoPhase1, this.#lfo1Det, this.#lfo1Gain, this.#lfoScratch, lfo1Wave);
-            const lfo1Filt = this.#lfoScratch[0];
-            const lfo1Master = this.#lfoScratch[1];
-            const lfo1Q = this.#lfoScratch[2];
-            const lfo1Noise = this.#lfoScratch[3];
-            const lfo1FiltEnvAmt = this.#lfoScratch[4];
-            const lfo1SubGain = this.#lfoScratch[5];
-            const lfo1PitchPunch = this.#lfoScratch[6];
-            const lfo1Drive = this.#lfoScratch[7];
-            const lfo1NoiseFreq = this.#lfoScratch[8];
-            const lfo1NoiseQ = this.#lfoScratch[9];
-            const lfo1FmAmount = this.#lfoScratch[10];
-            const lfo1FmAlgo = this.#lfoScratch[11];
-            const lfo1EnvA = this.#lfoScratch[12];
-            const lfo1EnvD = this.#lfoScratch[13];
-            const lfo1EnvS = this.#lfoScratch[14];
-            const lfo1EnvR = this.#lfoScratch[15];
-            const lfo1ModA = this.#lfoScratch[16];
-            const lfo1ModD = this.#lfoScratch[17];
-            const lfo1ModS = this.#lfoScratch[18];
-            const lfo1ModR = this.#lfoScratch[19];
-            this.#lfoValue(lfo2On ? lfo2Target : 0, lfo2Depth, this.lfoPhase2, this.#lfo2Det, this.#lfo2Gain, this.#lfoScratch, lfo2Wave);
-            const lfo2Filt = this.#lfoScratch[0];
-            const lfo2Master = this.#lfoScratch[1];
-            const lfo2Q = this.#lfoScratch[2];
-            const lfo2Noise = this.#lfoScratch[3];
-            const lfo2FiltEnvAmt = this.#lfoScratch[4];
-            const lfo2SubGain = this.#lfoScratch[5];
-            const lfo2PitchPunch = this.#lfoScratch[6];
-            const lfo2Drive = this.#lfoScratch[7];
-            const lfo2NoiseFreq = this.#lfoScratch[8];
-            const lfo2NoiseQ = this.#lfoScratch[9];
-            const lfo2FmAmount = this.#lfoScratch[10];
-            const lfo2FmAlgo = this.#lfoScratch[11];
-            const lfo2EnvA = this.#lfoScratch[12];
-            const lfo2EnvD = this.#lfoScratch[13];
-            const lfo2EnvS = this.#lfoScratch[14];
-            const lfo2EnvR = this.#lfoScratch[15];
-            const lfo2ModA = this.#lfoScratch[16];
-            const lfo2ModD = this.#lfoScratch[17];
-            const lfo2ModS = this.#lfoScratch[18];
-            const lfo2ModR = this.#lfoScratch[19];
-
-            // Apply LFO to filter frequency
-            let fFreqSample = fFreq + lfo1Filt + lfo2Filt;
-
-            // LFO-modulated scalar params (clamped to valid ranges)
-            const filterEnvAmtMod = Math.max(0, filterEnvAmt + lfo1FiltEnvAmt + lfo2FiltEnvAmt);
-            const subGainMod = Math.max(0, Math.min(1, subGain + lfo1SubGain + lfo2SubGain));
-            const pitchPunchMod = Math.max(0, Math.min(1, pitchPunch + lfo1PitchPunch + lfo2PitchPunch));
-            const driveMod = Math.max(0, Math.min(1, drive + lfo1Drive + lfo2Drive));
-            const fmAmountMod = Math.max(0, Math.min(1, fmAmount + lfo1FmAmount + lfo2FmAmount));
-            const fmAlgoMod = Math.max(0, Math.min(4, Math.round(fmAlgo + lfo1FmAlgo + lfo2FmAlgo)));
-            const Amod = Math.max(0, A + lfo1EnvA + lfo2EnvA);
-            const Dmod = Math.max(0, D + lfo1EnvD + lfo2EnvD);
-            const Smod = Math.max(0, Math.min(1, S + lfo1EnvS + lfo2EnvS));
-            const Rmod = Math.max(0, R + lfo1EnvR + lfo2EnvR);
-            const mAmod = Math.max(0, mA + lfo1ModA + lfo2ModA);
-            const mDmod = Math.max(0, mD + lfo1ModD + lfo2ModD);
-            const mSmod = Math.max(0, Math.min(1, mS + lfo1ModS + lfo2ModS));
-            const mRmod = Math.max(0, mR + lfo1ModR + lfo2ModR);
-
-            // Modulation envelope
-            let mEnv = 0;
-            if (!bypassModEnv && mTgt > 0 && mDepth > 0.001) {
-                if (this.#modEnvSeg > 0 && this.#modEnvSeg < 4 && this.releaseTime > 0 && currentTime >= this.releaseTime) {
-                    this.#modEnvReleaseStartLevel = this.#modEnvLevel;
-                    this.#modEnvSeg = 4;
-                    this.#modEnvSegStart = t;
-                }
-                mEnv = this.#modEnvStep(t, mAmod, mDmod, mSmod, mRmod);
-            }
-
-            // Filter envelope
-            if (!bypassFilterEnv && filterEnvAmtMod > 0.001 && this.#filtEnvSeg > 0) {
-                if (this.#filtEnvSeg === 1) {
-                    const attack = Amod;
-                    if (attack > 0.0001 && t < attack) {
-                        this.#filtEnvLevel = t / attack;
-                    } else {
-                        this.#filtEnvLevel = 1;
-                        this.#filtEnvSeg = 2;
-                    }
-                } else if (this.#filtEnvSeg === 2) {
-                    const dt = t - Amod;
-                    const decay = Dmod;
-                    if (decay > 0.0001 && dt < decay) {
-                        this.#filtEnvLevel = 1 - (dt / decay);
-                    } else {
-                        this.#filtEnvLevel = 0;
-                        this.#filtEnvSeg = 0;
-                    }
-                }
-                const filtEnvMod = (20000 - fFreqSample) * filterEnvAmtMod * this.#filtEnvLevel;
-                fFreqSample += filtEnvMod;
-            }
-
-            // Mod envelope → filter freq target
-            if (mTgt === 1 && mEnv > 0.001) {
-                fFreqSample += (20000 - fFreqSample) * mDepth * mEnv;
-            }
-
-            // Apply LFO to oscillator detune
-            const d1Mod = d1 + this.#lfo1Det[0] + this.#lfo2Det[0];
-            const d2Mod = d2 + this.#lfo1Det[1] + this.#lfo2Det[1];
-            const d3Mod = d3 + this.#lfo1Det[2] + this.#lfo2Det[2];
-
-            // Apply LFO to oscillator gain
-            const g1Mod = g1 + this.#lfo1Gain[0] + this.#lfo2Gain[0];
-            const g2Mod = g2 + this.#lfo1Gain[1] + this.#lfo2Gain[1];
-            const g3Mod = g3 + this.#lfo1Gain[2] + this.#lfo2Gain[2];
-            let g1c = g1Mod < 0 ? 0 : (g1Mod > 1 ? 1 : g1Mod);
-            let g2c = g2Mod < 0 ? 0 : (g2Mod > 1 ? 1 : g2Mod);
-            let g3c = g3Mod < 0 ? 0 : (g3Mod > 1 ? 1 : g3Mod);
-
-            // Apply LFO to master volume
-            const masterMod = master + lfo1Master + lfo2Master;
-            const masterClamped = masterMod > 0 ? masterMod : 0;
-
-            // Apply detune
-            const det1 = d1Mod === 0 ? 1 : Math.exp(d1Mod * LN2_OVER_1200);
-            const det2 = d2Mod === 0 ? 1 : Math.exp(d2Mod * LN2_OVER_1200);
-            const det3 = d3Mod === 0 ? 1 : Math.exp(d3Mod * LN2_OVER_1200);
-            let f1d = f1 * det1;
-            let f2d = f2 * det2;
-            let f3d = f3 * det3;
-
-            // Pitch Punch transient envelope (fast 60ms pitch drop for punchy bass attack)
-            if (pitchPunchMod > 0.001 && t < 0.06) {
-                const punchEnv = 1 - (t / 0.06);
-                const punchRatio = Math.exp(punchEnv * pitchPunchMod * 24 * LN2_OVER_1200);
-                f1d *= punchRatio;
-                f2d *= punchRatio;
-                f3d *= punchRatio;
-            }
-
-            // FM algorithm routing
-            let f1fm = f1d, f2fm = f2d;
-            if (!bypassFm && fmAmountMod > 0.001) {
-                const rawO2 = this.#v(w2, this.phase2, Math.min(0.49, f2d / sr), this.oscCycle2);
-                const rawO3 = this.#v(w3, this.phase3, Math.min(0.49, f3d / sr), this.oscCycle3);
-                const fmDepth = fmAmountMod * 1000;
-                if (fmAlgoMod === 0) {
-                    f1fm = f1d + rawO2 * fmDepth;
-                } else if (fmAlgoMod === 1) {
-                    f1fm = f1d + rawO3 * fmDepth;
-                } else if (fmAlgoMod === 2) {
-                    f1fm = f1d + rawO2 * fmDepth;
-                    f2fm = f2d + rawO3 * fmDepth;
-                } else if (fmAlgoMod === 3) {
-                    f1fm = f1d + (rawO2 + rawO3) * fmDepth;
-                } else if (fmAlgoMod === 4) {
-                    const rawO1 = this.#v(w1, this.phase1, Math.min(0.49, f1d / sr), this.oscCycle1);
-                    f1fm = f1d + rawO2 * fmDepth;
-                    f2fm = f2d + rawO1 * fmDepth;
-                }
-                if (f1fm < 0) f1fm = 0;
-                if (f2fm < 0) f2fm = 0;
-            }
-
-            // Mod envelope → pitch/FM/shape targets
-            if (mTgt > 0 && mEnv > 0.001) {
-                if (mTgt === 2) {
-                    const pitchCt = mDepth * mEnv * 1200;
-                    const pitchRatio = Math.exp(pitchCt * LN2_OVER_1200);
-                    f1fm *= pitchRatio;
-                    f2fm *= pitchRatio;
-                    f3d *= pitchRatio;
-                } else if (mTgt === 3 && !bypassFm) {
-                    const fmMod = fmAmountMod * mDepth * mEnv;
-                    if (fmMod > 0.001) {
-                        const rawO2 = this.#v(w2, this.phase2, Math.min(0.49, f2d / sr), this.oscCycle2);
-                        const rawO3 = this.#v(w3, this.phase3, Math.min(0.49, f3d / sr), this.oscCycle3);
-                        const fmDepthM = fmMod * 1000;
-                        if (fmAlgoMod === 0) { f1fm += rawO2 * fmDepthM; }
-                        else if (fmAlgoMod === 1) { f1fm += rawO3 * fmDepthM; }
-                        else if (fmAlgoMod === 2) { f1fm += rawO2 * fmDepthM; f2fm += rawO3 * fmDepthM; }
-                        else if (fmAlgoMod === 3) { f1fm += (rawO2 + rawO3) * fmDepthM; }
-                        else if (fmAlgoMod === 4) {
-                            const rawO1 = this.#v(w1, this.phase1, Math.min(0.49, f1d / sr), this.oscCycle1);
-                            f1fm += rawO2 * fmDepthM;
-                            f2fm += rawO1 * fmDepthM;
-                        }
-                    }
-                } else if (mTgt === 4) {
-                    g1c = Math.max(0, Math.min(1, g1c + mDepth * mEnv * (1 - g1c)));
-                    g2c = Math.max(0, Math.min(1, g2c + mDepth * mEnv * (1 - g2c)));
-                    g3c = Math.max(0, Math.min(1, g3c + mDepth * mEnv * (1 - g3c)));
-                }
-            }
-
-            // Phase increments with Nyquist bounding & modulo
-            const dt1 = Math.min(0.49, Math.max(0, f1fm / sr));
-            const dt2 = Math.min(0.49, Math.max(0, f2fm / sr));
-            const dt3 = Math.min(0.49, Math.max(0, f3d / sr));
-
-            const adv1 = this.phase1 + dt1;
-            const adv2 = this.phase2 + dt2;
-            const adv3 = this.phase3 + dt3;
-            this.oscCycle1 += adv1 >= 1 ? 1 : 0;
-            this.oscCycle2 += adv2 >= 1 ? 1 : 0;
-            this.oscCycle3 += adv3 >= 1 ? 1 : 0;
-            this.phase1 = adv1 % 1.0;
-            this.phase2 = adv2 % 1.0;
-            this.phase3 = adv3 % 1.0;
-
-            const o1 = this.#v(w1, this.phase1, dt1, this.oscCycle1) * g1c;
-            const o2 = this.#v(w2, this.phase2, dt2, this.oscCycle2) * g2c;
-            const o3 = this.#v(w3, this.phase3, dt3, this.oscCycle3) * g3c;
-
-            // Optional sub-oscillator (pure sine 1 octave below osc1)
-            let sub = 0;
-            if (subGainMod > 0.001) {
-                const subPhase = (this.phase1 * 0.5) % 1.0;
-                sub = sinLookup(subPhase) * subGainMod;
-            }
-
-            const oscSum = (o1 + o2 + o3 + sub) * oscMix;
-
-            // Noise (cheap PRNG)
-            this.#rngState = xorshift32(this.#rngState);
-            let noise = 0;
-            if (!bypassNoise) {
-                const noiseMod = noiseMix + lfo1Noise + lfo2Noise;
-                const noiseClamped = noiseMod < 0 ? 0 : (noiseMod > 1 ? 1 : noiseMod);
-                const noiseRaw = (this.#rngState / 2147483648) * noiseClamped;
-                // Apply LFO to noise filter freq/Q
-                let nfGLocal = nfG;
-                let nfKLocal = nfK;
-                const nfFreqLfo = nfFreq + lfo1NoiseFreq + lfo2NoiseFreq;
-                const nfQLfo = Math.max(0.1, Math.min(20, nfQ + lfo1NoiseQ + lfo2NoiseQ));
-                if (nfFreqLfo !== nfFreq || nfQLfo !== nfQ) {
-                    const nfFClamped = Math.max(20, Math.min(20000, nfFreqLfo));
-                    nfGLocal = Math.tan(PI * Math.min(nfFClamped, sr * 0.25) / sr);
-                    nfKLocal = 1 / nfQLfo;
-                }
-                // Apply noise sub-filter (TPT SVF)
-                const a1 = 1 / (1 + nfGLocal * (nfGLocal + nfKLocal));
-                const a2 = nfGLocal * a1;
-                const a3 = nfGLocal * a2;
-                const v3 = noiseRaw - this.#noiseFilt.z2;
-                const v1 = a1 * this.#noiseFilt.z1 + a2 * v3;
-                const v2 = this.#noiseFilt.z2 + a2 * this.#noiseFilt.z1 + a3 * v3;
-                this.#noiseFilt.z1 = 2 * v1 - this.#noiseFilt.z1;
-                this.#noiseFilt.z2 = 2 * v2 - this.#noiseFilt.z2;
-                if (Math.abs(this.#noiseFilt.z1) < 1e-15 || !Number.isFinite(this.#noiseFilt.z1)) this.#noiseFilt.z1 = 0;
-                if (Math.abs(this.#noiseFilt.z2) < 1e-15 || !Number.isFinite(this.#noiseFilt.z2)) this.#noiseFilt.z2 = 0;
-                // LP + HP = notch, BP = bandpass, raw = bypass
-                if (nfMode === 0) noise = v2;           // lowpass
-                else if (nfMode === 1) noise = noiseRaw - nfKLocal * v1 - v2;  // highpass
-                else if (nfMode === 2) noise = v1;      // bandpass
-                else noise = (noiseRaw - nfKLocal * v1 - v2) + v2;  // notch = HP + LP
-            }
-
-            let dry = oscSum + noise;
-
-            // Analog-style warm drive / saturation for bass
-            if (driveMod > 0.001) {
-                const driveFactor = 1 + driveMod * 3.5;
-                const driven = dry * driveFactor;
-                dry = driven / (1 + Math.abs(driven) * 0.6);
-            }
-
-            // Filter
-            const qMod = fQval + lfo1Q + lfo2Q;
-            const kMod = 1 / (qMod < 0.1 ? 0.1 : (qMod > 20 ? 20 : qMod));
-            const needsFiltRecomp = lfo1Filt !== 0 || lfo2Filt !== 0 || (filterEnvAmtMod > 0.001 && this.#filtEnvSeg > 0) || lfo1Q !== 0 || lfo2Q !== 0 || (mTgt === 1 && mEnv > 0.001);
-
-            let y;
-            if (bypassFilter) {
-                y = dry;
-            } else {
-                if (needsFiltRecomp) {
-                    const fClamped = fFreqSample < 20 ? 20 : (fFreqSample > sr * 0.25 ? sr * 0.25 : fFreqSample);
-                    const gLfo = Math.tan(PI * fClamped / sr);
-                    this.#tptFilt(dry, gLfo, kMod);
-                    if (fSlope >= 24) {
-                        const first = (filtMode === 0) ? this.#filtLP : (filtMode === 1) ? this.#filtHP : (filtMode === 2) ? this.#filtBP : (this.#filtLP + this.#filtHP);
-                        const saved = this.filt;
-                        this.filt = this.filt2;
-                        this.#tptFilt(first, gLfo, kMod);
-                        this.filt = saved;
-                    }
-                } else {
-                    this.#tptFilt(dry, gCoeff, kCoeff);
-                    if (fSlope >= 24) {
-                        const first = (filtMode === 0) ? this.#filtLP : (filtMode === 1) ? this.#filtHP : (filtMode === 2) ? this.#filtBP : (this.#filtLP + this.#filtHP);
-                        const saved = this.filt;
-                        this.filt = this.filt2;
-                        this.#tptFilt(first, gCoeff, kCoeff);
-                        this.filt = saved;
-                    }
-                }
-
-                if (filtMode === 0) y = this.#filtLP;
-                else if (filtMode === 1) y = this.#filtHP;
-                else if (filtMode === 2) y = this.#filtBP;
-                else y = this.#filtLP + this.#filtHP;
-            }
-
-            // Amplitude envelope
-            if (this.#envSegment > 0 && this.#envSegment < 4 && this.releaseTime > 0 && currentTime >= this.releaseTime) {
-                this.releaseStartLevel = this.#envLevel;
-                this.#envSegment = 4;
-                this.#envSegmentStart = t;
-            }
-            const env = this.#envelopeStep(t, Amod, Dmod, Smod, Rmod, V);
-            y *= (bypassEnv ? 1 : env) * masterClamped;
-
-            output[0][i] = y * panL;
-            if (output.length > 1) {
-                output[1][i] = y * panR;
-            }
+            const time = (currentFrame + i) / sampleRate;
+            const t = time - this.startTime;
+            const y = t < 0 ? 0 : this.#renderSample(t, time);
+            left[i] = y * panL;
+            if (right) right[i] = y * panR;
         }
 
         // When pooled (real-time reuse), keep the processor alive so it can
         // handle reset/trigger messages on reuse. When not pooled (offline
         // export), return false when idle so the browser can GC the processor.
-        if (!this.#pooled && this.startTime >= 0 && this.#envSegment === 0) {
-            return false;
-        }
-        return true;
+        return this.#pooled || this.#envSegment !== 0;
     }
 }
 

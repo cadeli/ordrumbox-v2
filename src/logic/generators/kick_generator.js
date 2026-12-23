@@ -8,7 +8,6 @@ import { pickRandom } from '../../core/random.js'
  * @typedef {import('../../model/pattern_schema.js').Pattern} Pattern
  */
 
-
 export default class KickGenerator extends BaseGenerator {
     static KICK_GENERATION_CONFIGS = Object.freeze({
         basic: {

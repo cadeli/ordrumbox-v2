@@ -1,11 +1,6 @@
 import { fixPattern } from '../../patterns/fixer.js'
 import { patternFromFile } from '../../patterns/file_format.js'
-import {
-    areValidNoteKeys,
-    compactArrayToNote,
-    isCompactFormat,
-    NOTE_RECALCULATED,
-} from '../../core/note_schema.js'
+import { areValidNoteKeys, compactArrayToNote, isCompactFormat, NOTE_RECALCULATED } from '../../core/note_schema.js'
 import { reportUserError } from '../../core/notify.js'
 import { toFiniteNumber } from '../../core/numbers.js'
 import { logger } from '../../core/logger.js'
@@ -85,7 +80,8 @@ export function validatePatternJson(data) {
  * Only derived/unsafe keys are excluded.
  */
 function copyTrackProps(track, sourceTrack) {
-    const derivedKeys = new Set(['notes', 'noteKeys'])
+    // addTrack() has named the track, apart from its homonyms
+    const derivedKeys = new Set(['name', 'notes', 'noteKeys'])
 
     for (const [prop, value] of Object.entries(sourceTrack)) {
         if (derivedKeys.has(prop) || UNSAFE_KEYS.has(prop)) continue

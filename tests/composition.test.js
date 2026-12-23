@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import {
-    CHORD_QUALITIES,
-    SEQUENCES,
-    BEATS_PER_MEASURE,
-    getSequence,
-    buildSequenceNotes,
-} from '../src/logic/composition.js'
+import { CHORD_QUALITIES, SEQUENCES, getSequence, buildSequenceNotes } from '../src/logic/composition.js'
+import { BEATS_PER_MEASURE } from '../src/model/song_schema.js'
 
 describe('composition sequences library', () => {
     it('exposes a non-empty standard sequence library', () => {

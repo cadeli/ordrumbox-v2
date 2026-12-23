@@ -121,6 +121,24 @@ export const NOTE_DEFAULTS = {
 }
 
 /**
+ * Numeric range constraints for note properties (a pitch has none).
+ * Used by the MCP tools to clamp values.
+ */
+export const NOTE_VALUE_RANGES = {
+    velocity: { min: 0, max: 1 },
+    pan: { min: -1, max: 1 },
+    pitch: { min: -Infinity, max: Infinity },
+    every: { min: 1, max: 16 },
+    pos: { min: 0, max: 15 },
+    prob: { min: 0, max: 1 },
+    arpTriggerProbability: { min: 0, max: 1 },
+    retriggerCount: { min: 1, max: 16 },
+    rate: { min: 1, max: 16 },
+    euclideanFill: { min: 0, max: 16 },
+    euclideanRotation: { min: 0, max: 15 },
+}
+
+/**
  * Properties that are recalculated on the fly (derived).
  * Never exported or imported in the compact format.
  */
@@ -158,7 +176,9 @@ export function noteToObjectCompact(note, keys = NOTE_KEY_ORDER) {
     if (lastIndex === -1) return []
     const arr = []
     for (let i = 0; i <= lastIndex; i++) {
-        const val = /** @type {Record<string, unknown>} */ (note)[keys[i]] ?? /** @type {Record<string, unknown>} */ (NOTE_DEFAULTS)[keys[i]]
+        const val =
+            /** @type {Record<string, unknown>} */ (note)[keys[i]] ??
+            /** @type {Record<string, unknown>} */ (NOTE_DEFAULTS)[keys[i]]
         arr.push(NOTE_ROUND_2D.has(keys[i]) ? Math.round(Number(val) * 100) / 100 : val)
     }
     return arr
@@ -173,7 +193,7 @@ export function noteToObjectCompact(note, keys = NOTE_KEY_ORDER) {
  * @returns {Object} Note object with all properties
  */
 export function compactArrayToNote(arr, keys = NOTE_KEY_ORDER) {
-    const note = /** @type {Record<string, unknown>} */ ({} )
+    const note = /** @type {Record<string, unknown>} */ ({})
     for (let i = 0; i < arr.length && i < keys.length; i++) {
         note[keys[i]] = arr[i]
     }
@@ -197,41 +217,16 @@ export function detectUsedKeys(notes) {
             if (note[key] !== undefined) extra.add(key)
         }
         for (const key of NOTE_KEY_ORDER) {
-            if (key in note && /** @type {Record<string, unknown>} */ (note)[key] !== /** @type {Record<string, unknown>} */ (NOTE_DEFAULTS)[key]) {
+            if (
+                key in note &&
+                /** @type {Record<string, unknown>} */ (note)[key] !==
+                    /** @type {Record<string, unknown>} */ (NOTE_DEFAULTS)[key]
+            ) {
                 used.add(key)
             }
         }
     }
     return [...NOTE_KEY_ORDER.filter((key) => used.has(key)), ...[...extra].sort()]
-}
-
-/**
- * Canonicalize a `noteKeys` header. With legacy compatibility dropped, this is
- * the identity (kept for callers that still reference it).
- * @param {unknown} keys
- * @returns {string[]}
- */
-export function canonicalNoteKeys(keys) {
-    if (!Array.isArray(keys)) return []
-    return [...keys]
-}
-
-/**
- * No-op: legacy note/pattern key migration is no longer supported.
- * @param {any} _note
- * @returns {boolean}
- */
-export function migrateLegacyNoteKeys(_note) {
-    return false
-}
-
-/**
- * No-op: legacy pattern key migration is no longer supported.
- * @param {any} _pattern
- * @returns {boolean}
- */
-export function migrateLegacyPatternKeys(_pattern) {
-    return false
 }
 
 /**
@@ -300,3 +295,4 @@ export function normalizeNote(note) {
     }
 }
 Object.freeze(NOTE_DEFAULTS)
+Object.freeze(NOTE_VALUE_RANGES)

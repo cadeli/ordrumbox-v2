@@ -15,11 +15,14 @@ function writeMidiTempFile() {
     const midi = buildMidi({
         format: 1,
         division: 96,
+        tempo: 93,
         tracks: [
             {
                 name: 'KICK',
                 channel: 9,
                 program: 0,
+                // GM reset, as most sequencers write it
+                rawEvents: [{ tick: 0, bytes: [0xf0, 0x05, 0x7e, 0x7f, 0x09, 0x01, 0xf7] }],
                 notes: [
                     { tick: 0, note: 36, velocity: 100 },
                     { tick: 96, note: 36, velocity: 80 },
@@ -27,7 +30,16 @@ function writeMidiTempFile() {
                     { tick: 288, note: 36, velocity: 80 },
                 ],
             },
-            { name: 'SNARE', channel: 9, program: 0, notes: [{ tick: 192, note: 38, velocity: 100 }] },
+            {
+                name: 'SNARE',
+                channel: 9,
+                program: 0,
+                // both GM snares, the second one a hair before the fourth beat
+                notes: [
+                    { tick: 96, note: 38, velocity: 100 },
+                    { tick: 286, note: 40, velocity: 100 },
+                ],
+            },
         ],
     })
     const tmpPath = path.join(__dirname, '../test-results', '_test_import.mid')
@@ -64,12 +76,30 @@ test.describe('Tools panel — Import / Export', () => {
         await expect.poll(() => page.evaluate(() => window.__e2e.appState.patterns.length)).toBe(before + 1)
 
         const tracks = await page.evaluate(() =>
-            window.__e2e.appState.patterns.at(-1).tracks.map((t) => ({ name: t.name, notes: t.notes.length })),
+            window.__e2e.appState.patterns
+                .at(-1)
+                .tracks.map((t) => ({ name: t.name, notes: t.notes.map((n) => [n.beat, n.beatStep]) })),
         )
         expect(tracks).toEqual([
-            { name: 'KICK', notes: 4 },
-            { name: 'SNARE', notes: 1 },
+            {
+                name: 'KICK',
+                notes: [
+                    [0, 0],
+                    [1, 0],
+                    [2, 0],
+                    [3, 0],
+                ],
+            },
+            {
+                name: 'SNARE',
+                notes: [
+                    [1, 0],
+                    [3, 0],
+                ],
+            },
         ])
+        // the imported pattern is selected, and plays at the tempo of the file
+        await expect(page.locator('.tb-bpm-toggle')).toContainText('93')
     })
 
     test('MIDI export triggers download with .mid extension', async ({ page }) => {

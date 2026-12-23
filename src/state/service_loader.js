@@ -19,7 +19,32 @@
  * @typedef {import('../logic/services/drumkit_service.js').DrumkitService} DrumkitServiceService
  * @typedef {import('../logic/services/song_service.js').SongService} SongServiceService
  * @typedef {import('../logic/services/demo_service.js').DemoService} DemoServiceService
+ * @typedef {import('../logic/services/audio_import_service.js').default} AudioImportServiceService
+ * @typedef {import('../logic/services/midi_import_service.js').default} MidiImportServiceService
  */
+
+/**
+ * Services built on first use, so their code is only downloaded then.
+ * @type {Readonly<Record<string, (registry: ServiceRegistry) => Promise<object>>>}
+ */
+const LAZY_SERVICES = Object.freeze({
+    autoGenerator: async (registry) => {
+        const { default: AutoGenerator } = await import('../logic/generators/auto_generator.js')
+        return new AutoGenerator({ registry })
+    },
+    autoAssign: async () => {
+        const { default: AutoAssign } = await import('../logic/services/auto_assign.js')
+        return new AutoAssign()
+    },
+    midiManager: async (registry) => {
+        const { default: MidiManager } = await import('../logic/midi/midi_manager.js')
+        return new MidiManager({ getSeq: () => registry.seq, getAudioCtx: () => registry.audioCtx })
+    },
+    wavExporter: async (registry) => {
+        const { default: WavExporter } = await import('../audio/export/wav_exporter.js')
+        return new WavExporter({ getAutoGenerator: () => registry.getAutoGenerator() })
+    },
+})
 
 export class ServiceRegistry {
     static DEFAULTS = {
@@ -40,6 +65,8 @@ export class ServiceRegistry {
         drumkitService: null,
         songService: null,
         demoService: null,
+        audioImportService: null,
+        midiImportService: null,
     }
 
     // Declared for TypeScript consumers (Object.assign is not modelled by tsc).
@@ -77,14 +104,24 @@ export class ServiceRegistry {
     songService
     /** @type {DemoServiceService|null} */
     demoService
+    /** @type {AudioImportServiceService|null} */
+    audioImportService
+    /** @type {MidiImportServiceService|null} */
+    midiImportService
+
+    /**
+     * Lazy services being built. Two callers that race (a double click on "Enable
+     * MIDI") must share one instance: a second one would keep its own MIDI access,
+     * and every note would fire twice.
+     * @type {Map<string, Promise<object>>}
+     */
+    #pending = new Map()
 
     constructor() {
         Object.assign(this, ServiceRegistry.DEFAULTS)
     }
 
     /**
-     * Assign a known service key. Throws on unknown keys so typos
-     /**
      * Assign a known service key. Throws on unknown keys so typos
      * cannot silently create non-resettable properties.
      * @param {string} key
@@ -101,6 +138,44 @@ export class ServiceRegistry {
 
     reset() {
         Object.assign(this, ServiceRegistry.DEFAULTS)
+    }
+
+    /**
+     * @param {string} key - a LAZY_SERVICES key
+     * @returns {Promise<any>} the registered service, built on first use
+     */
+    async #lazy(key) {
+        if (this[key]) return this[key]
+        const inFlight = this.#pending.get(key)
+        if (inFlight) return inFlight
+
+        const build = LAZY_SERVICES[key](this).then((service) => (this[key] ??= service))
+        this.#pending.set(key, build)
+        try {
+            return await build
+        } finally {
+            this.#pending.delete(key)
+        }
+    }
+
+    /** @returns {Promise<AutoGeneratorService>} */
+    getAutoGenerator() {
+        return this.#lazy('autoGenerator')
+    }
+
+    /** @returns {Promise<AutoAssignService>} */
+    getAutoAssign() {
+        return this.#lazy('autoAssign')
+    }
+
+    /** @returns {Promise<MidiManagerService>} */
+    getMidiManager() {
+        return this.#lazy('midiManager')
+    }
+
+    /** @returns {Promise<WavExporterService>} */
+    getWavExporter() {
+        return this.#lazy('wavExporter')
     }
 }
 
@@ -121,87 +196,6 @@ export const getServices = () => services
  */
 export { services as serviceRegistry }
 
-const LAZY_SERVICES = Object.freeze({
-    autoGenerator: () => import('../logic/generators/auto_generator.js'),
-    autoAssign: () => import('../logic/services/auto_assign.js'),
-    midiManager: () => import('../logic/midi/midi_manager.js'),
-    history: () => import('../logic/history_manager.js'),
-})
-
-/**
- * In-flight constructions, keyed like the container. The check-then-await-then-set
- * version below built TWO instances when two callers raced (e.g. double-clicking
- * "Enable MIDI"): both saw null, both awaited the import, the second assignment
- * won and the orphaned instance kept its live MIDI access + input handlers — every
- * note fired twice.
- * Each key resolves to a different concrete service type; the map is typed as
- * `Promise<object>` because the concrete type depends on the key.
- * @type {Map<string, Promise<object>>}
- */
-const pendingServices = new Map()
-
-/**
- * Get or construct a lazy service by key.
- * The concrete return type depends on the key; callers should prefer the
- * typed accessors (getAutoGeneratorService, getAutoAssignService, etc.)
- * which narrow the return type.
- * @param {string} key - a LAZY_SERVICES key (unknown keys throw at runtime)
- * @param {object} [deps]
- * @returns {Promise<object>}
- */
-async function lazyService(key, deps) {
-    const factory = LAZY_SERVICES[key]
-    if (!factory) throw new Error(`Unknown lazy service: ${key}`)
-    if (services[key]) return services[key]
-
-    const inFlight = pendingServices.get(key)
-    if (inFlight) return inFlight
-
-    const build = (async () => {
-        const { default: Cls } = await factory()
-        // Another caller may have won the race while we were importing.
-        if (!services[key]) services[key] = new Cls(deps)
-        return services[key]
-    })()
-    pendingServices.set(key, build)
-    try {
-        return await build
-    } finally {
-        pendingServices.delete(key)
-    }
-}
-
-export const getService = (key) => lazyService(key)
-
-/**
- * @returns {Promise<AutoGeneratorService>}
- */
-export const getAutoGeneratorService = () =>
-    /** @type {Promise<AutoGeneratorService>} */ (lazyService('autoGenerator', {
-        registry: services,
-    }))
-
-/**
- * @returns {Promise<AutoAssignService>}
- */
-export const getAutoAssignService = () =>
-    /** @type {Promise<AutoAssignService>} */ (lazyService('autoAssign'))
-
-/**
- * @returns {Promise<MidiManagerService>}
- */
-export const getMidiManagerService = () =>
-    /** @type {Promise<MidiManagerService>} */ (lazyService('midiManager', {
-        getSeq: () => services.seq,
-        getAudioCtx: () => services.audioCtx,
-    }))
-
-/**
- * @returns {Promise<HistoryService>}
- */
-export const getHistoryService = () =>
-    /** @type {Promise<HistoryService>} */ (lazyService('history'))
-
 /**
  * Eagerly builds and assigns the startup services into the container, in the
  * right dependency order. This is the single composition root for the eager
@@ -209,15 +203,21 @@ export const getHistoryService = () =>
  * @returns {Promise<ServiceRegistry>}
  */
 export async function initServices() {
-    const [{ default: ResourcesLoader }, { default: Commander }, { default: Sequencer }, flatNotesService] =
-        await Promise.all([
-            import('../loader/resources_loader.js'),
-            import('../logic/commands/commander.js'),
-            import('../logic/sequencer.js'),
-            import('../patterns/flat_notes.js'),
-        ])
+    const [
+        { default: ResourcesLoader },
+        { default: HistoryManager },
+        { default: Commander },
+        { default: Sequencer },
+        flatNotesService,
+    ] = await Promise.all([
+        import('../loader/resources_loader.js'),
+        import('../logic/history_manager.js'),
+        import('../logic/commands/commander.js'),
+        import('../logic/sequencer.js'),
+        import('../patterns/flat_notes.js'),
+    ])
     services.resourcesLoader = new ResourcesLoader({ serviceRegistry: services })
-    services.history = await getHistoryService()
+    services.history = new HistoryManager()
     services.cmd = new Commander({
         history: services.history,
         persistPatterns: () => services.resourcesLoader?.persistPatterns?.(),
@@ -226,15 +226,26 @@ export async function initServices() {
     services.seq = new Sequencer({ serviceRegistry: services })
     services.flatNotes = flatNotesService
 
-    const [{ PatternAutoGen }, { DrumkitService }, { SongService }, { DemoService }] = await Promise.all([
+    const [
+        { PatternAutoGen },
+        { DrumkitService },
+        { SongService },
+        { DemoService },
+        { default: AudioImportService },
+        { default: MidiImportService },
+    ] = await Promise.all([
         import('../logic/services/pattern_auto_gen.js'),
         import('../logic/services/drumkit_service.js'),
         import('../logic/services/song_service.js'),
         import('../logic/services/demo_service.js'),
+        import('../logic/services/audio_import_service.js'),
+        import('../logic/services/midi_import_service.js'),
     ])
     services.patternAutoGen = new PatternAutoGen(services)
     services.drumkitService = new DrumkitService(services)
     services.songService = new SongService(services)
     services.demoService = new DemoService(services)
+    services.audioImportService = new AudioImportService({ registry: services })
+    services.midiImportService = new MidiImportService({ registry: services })
     return services
 }

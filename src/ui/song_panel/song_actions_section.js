@@ -1,28 +1,22 @@
-// src/ui/song_panel/actions_section.js
+// src/ui/song_panel/song_actions_section.js
 // Song-level actions: save, load, export, import, rename, arrangement change.
 
 import { appState } from '../../state/app_state.js'
 import { showToast } from '../../core/notify.js'
-import { downloadJson, escapeHtml } from '../components/ui_utils.js'
-import { songMeasureAtTick } from '../../logic/song_playback.js'
+import { downloadJson } from '../components/download.js'
+import { escapeHtml } from '../components/ui_utils.js'
+import { songMeasureAtTick } from '../../patterns/song_playback.js'
 import { TICK } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 import { emitStructureChanged, playbackEvents } from '../../state/event_bus.js'
 import DemoDialog from './demo_dialog.js'
 
-export default class ActionsSection {
+export default class SongActionsSection {
     #editor
 
     /** @param {import('../song_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
-    }
-
-    get songName() {
-        return this.#editor.songName
-    }
-    set songName(v) {
-        this.#editor.songName = v
     }
 
     onArrangementChange() {
@@ -49,9 +43,8 @@ export default class ActionsSection {
         input.select()
 
         const commit = () => {
-            const val = input.value.trim()
-            if (val) editor.songName = val
-            appState.songInfos.name = editor.songName
+            // An empty input keeps the current name
+            appState.songInfos.name = input.value.trim() || editor.songName
             editor.songNameEl.textContent = editor.songName
             input.replaceWith(editor.songNameEl)
         }
@@ -120,7 +113,7 @@ export default class ActionsSection {
                     return
                 }
 
-                editor.songName = await this.#editor.serviceRegistry.songService.applyToAppState(data, choice)
+                await this.#editor.serviceRegistry.songService.applyToAppState(data, choice)
                 emitStructureChanged()
                 editor.sync()
                 showToast(`Song "${editor.songName}" loaded`, 'success')
@@ -159,7 +152,7 @@ export default class ActionsSection {
                 }
 
                 const fallbackName = file.name.replace(/\.\w+$/, '')
-                editor.songName = await this.#editor.serviceRegistry.songService.applyToAppState(data, fallbackName)
+                await this.#editor.serviceRegistry.songService.applyToAppState(data, fallbackName)
                 emitStructureChanged()
                 editor.sync()
                 showToast(`Song "${editor.songName}" imported`, 'success')

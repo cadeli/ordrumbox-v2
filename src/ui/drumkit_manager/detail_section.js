@@ -16,12 +16,23 @@ import { sampleWaveformTheme } from '../theme.js'
 const SOUND_KNOB_DEFS = [
     { key: 'gain', label: 'Gain', min: -24, max: 6, step: 0.1, unit: 'dB', format: (v) => v.toFixed(1) },
     { key: 'tune', label: 'Tune', min: -12, max: 12, step: 0.1, unit: 'st', format: formatSignedDb },
-    { key: 'decay', label: 'Decay', min: 20, max: 5000, step: 10, scale: 'log', unit: '', format: knobFormat({ key: 'decay' }) },
+    {
+        key: 'decay',
+        label: 'Decay',
+        min: 20,
+        max: 5000,
+        step: 10,
+        scale: 'log',
+        unit: '',
+        format: knobFormat({ key: 'decay' }),
+    },
 ]
 
 export default class DetailSection {
     #editor
     #detailEl
+    /** @type {import('../components/or_knob.js').OrKnob[]} */
+    #knobs = []
 
     /** @param {import('../drumkit_manager.js').default} editor @param {HTMLElement} detailEl */
     constructor(editor, detailEl) {
@@ -29,12 +40,8 @@ export default class DetailSection {
         this.#detailEl = detailEl
     }
 
-    get detailEl() {
-        return this.#detailEl
-    }
-
-    get knobDefs() {
-        return SOUND_KNOB_DEFS
+    get knobs() {
+        return this.#knobs
     }
 
     /** @param {string} key */
@@ -47,7 +54,7 @@ export default class DetailSection {
         }
 
         const analysis = this.#editor.serviceRegistry.drumkitService.getAnalysisInfo(sound)
-        const detected = instrumentsManager.findInstrumentFromFileName(sound.display_name ?? sound.url)
+        const detected = instrumentsManager.findInstrumentFromFileName(sound.displayName ?? sound.url)
         const noteStr = analysis?.noteInfo ? formatNote(analysis.noteInfo) : '—'
         const peakDb = analysis?.peakDb != null ? analysis.peakDb.toFixed(1) : '—'
         const rmsDb = analysis?.rmsDb != null ? analysis.rmsDb.toFixed(1) : '—'
@@ -72,7 +79,7 @@ export default class DetailSection {
         this.#detailEl.innerHTML = `
             <div class="dm-detail-header">
                 <button class="dm-play-btn dm-play-large" id="dm-detail-play" title="Audition">\u25B6</button>
-                <span class="dm-detail-filename">${editor.esc(sound.display_name ?? sound.url)}</span>
+                <span class="dm-detail-filename">${editor.esc(sound.displayName ?? sound.url)}</span>
             </div>
             <div class="dm-detail-columns">
                 <div class="dm-detail-left">
@@ -116,7 +123,10 @@ export default class DetailSection {
         })
 
         editor.listen(this.#detailEl.querySelector('#dm-kit-select'), 'change', (e) => {
-            const displayName = this.#editor.serviceRegistry.drumkitService.moveToKit(key, /** @type {HTMLInputElement} */ (e.target).value)
+            const displayName = this.#editor.serviceRegistry.drumkitService.moveToKit(
+                key,
+                /** @type {HTMLInputElement} */ (e.target).value,
+            )
             if (displayName)
                 showToast(
                     `Moved "${displayName}" to kit "${/** @type {HTMLInputElement} */ (e.target).value}"`,
@@ -126,7 +136,10 @@ export default class DetailSection {
         })
 
         editor.listen(this.#detailEl.querySelector('#dm-inst-select'), 'change', (e) => {
-            const displayName = this.#editor.serviceRegistry.drumkitService.setInstrument(key, /** @type {HTMLInputElement} */ (e.target).value)
+            const displayName = this.#editor.serviceRegistry.drumkitService.setInstrument(
+                key,
+                /** @type {HTMLInputElement} */ (e.target).value,
+            )
             if (displayName)
                 showToast(
                     `Set "${displayName}" to instrument "${/** @type {HTMLInputElement} */ (e.target).value}"`,
@@ -152,7 +165,7 @@ export default class DetailSection {
     syncKnobs(sound) {
         const editor = this.#editor
         const values = { gain: sound.gainDb ?? 0, tune: sound.tune ?? 0, decay: sound.decay ?? 0 }
-        editor.knobs = [
+        this.#knobs = [
             ...syncKnobs({
                 container: this.#detailEl,
                 configs: SOUND_KNOB_DEFS.map((def) => ({
@@ -160,7 +173,7 @@ export default class DetailSection {
                     val: values[def.key],
                     onChange: (v) => editor.onKnobChange(sound, def.key, v),
                 })),
-                prev: new Map(editor.knobs.map((k) => [k.key, k])),
+                prev: new Map(this.#knobs.map((k) => [k.key, k])),
             }).values(),
         ]
     }

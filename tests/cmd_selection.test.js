@@ -20,6 +20,7 @@ const { mocks } = vi.hoisted(() => ({
 
 vi.mock('../src/state/service_loader.js', () => ({
     serviceRegistry: {
+        getAutoAssign: async () => ({ autoAssignSounds: mocks.autoAssignSounds }),
         seq: { setBpm: mocks.setBpm },
         patterns: { applyFlatNotes: mocks.applyFlatNotes },
         audioEngine: { invalidateCache: mocks.invalidateCache },
@@ -28,9 +29,6 @@ vi.mock('../src/state/service_loader.js', () => ({
             loadSamplesForPatterns: mocks.loadSamplesForPatterns,
         },
     },
-    getAutoAssignService: vi.fn().mockResolvedValue({
-        autoAssignSounds: mocks.autoAssignSounds,
-    }),
 }))
 
 vi.mock('../src/core/logger.js', () => ({

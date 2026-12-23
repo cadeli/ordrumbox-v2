@@ -1,12 +1,13 @@
 import { getTracksArray } from '../core/tracks.js'
 import Engine from '../audio/engine.js'
+import MidiOut from './midi/midi_out.js'
+import { instrumentsManager } from './services/instruments_manager/index.js'
 import StallDetector from '../audio/stall_detector.js'
 import Transport from './transport/transport.js'
 import { TICK, PLAYBACK_MODE } from '../core/constants.js'
-import { measureToTick, resolveSongSources, songPatterns, songTempo } from './song_playback.js'
+import { measureToTick, resolveSongSources, songPatterns, songTempo } from '../patterns/song_playback.js'
 import { appState } from '../state/app_state.js'
 import { playbackEvents } from '../state/event_bus.js'
-import { getAutoAssignService, getAutoGeneratorService } from '../state/service_loader.js'
 import { soundRegistry } from '../state/sound_registry.js'
 import { logger } from '../core/logger.js'
 import { reportUserError, showToast } from '../core/notify.js'
@@ -92,7 +93,12 @@ export default class Sequencer {
         if (this.serviceRegistry.audioEngine) return
         this.serviceRegistry.audioEngine = new Engine({
             audioCtx: this.serviceRegistry.audioCtx,
-            midiManager: this.serviceRegistry.midiManager,
+            midiOut: new MidiOut({
+                audioCtx: this.serviceRegistry.audioCtx,
+                getMidiManager: () => this.serviceRegistry.midiManager,
+                getSounds: () => this.soundRegistry.sounds,
+                instrumentsManager,
+            }),
             transport: this.serviceRegistry.transport,
             resourcesLoader: this.serviceRegistry.resourcesLoader,
             getBpm: () => this.serviceRegistry.transport?.bpm ?? 120,
@@ -103,9 +109,8 @@ export default class Sequencer {
             getPlaybackMode: () => this.appState.playMode,
             getSongs: () => this.appState.songs ?? [],
             getSelectedSongIdx: () => this.appState.selectedSongIdx ?? 0,
-            getAutoGenerator: getAutoGeneratorService,
+            getAutoGenerator: () => this.serviceRegistry.getAutoGenerator(),
             TICK,
-            secondsPerTick: this.appState.secondsPerTick,
         })
         this.playbackEvents.on(EVENTS.PATTERN_CHANGE, (changedTracks) => {
             if (this.serviceRegistry.audioEngine) {
@@ -207,7 +212,7 @@ export default class Sequencer {
         const bpm = this.currentPlaybackTempo() ?? selectedPattern.bpm
         this.serviceRegistry.transport.setBpm(bpm)
         this.#anchoredSongMode = this.isSongMode
-        const autoAssign = await getAutoAssignService()
+        const autoAssign = await this.serviceRegistry.getAutoAssign()
         // A song sounds every pattern its clips reference, not only the selected
         // one. In pattern mode the selected pattern is the one that gets its
         // tracks assigned; here the others would keep sampleId 'NOT_DEFINED'
@@ -390,7 +395,7 @@ export default class Sequencer {
      */
     #prepareSong = async () => {
         try {
-            const autoAssign = await getAutoAssignService()
+            const autoAssign = await this.serviceRegistry.getAutoAssign()
             for (const pattern of this.patternsToPlay(this.appState.selectedPattern)) {
                 await autoAssign.autoAssignSounds(pattern)
                 await this.serviceRegistry.audioEngine?.syncAllTracks(pattern)
@@ -460,7 +465,7 @@ export default class Sequencer {
                 logger.error('Sequencer', 'simpleBeep: resources not loaded', e)
                 return
             }
-            const autoAssign = await getAutoAssignService()
+            const autoAssign = await this.serviceRegistry.getAutoAssign()
             autoAssign.autoAssignTrackSounds(track)
         }
         if (this.serviceRegistry.audioEngine?.mixer) {

@@ -17,7 +17,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { importPatternFromJson } from '../src/logic/commands/pattern_import.js'
 import MidiExporter from '../src/logic/midi/midi_exporter.js'
-import { C3_MIDI_NOTE } from '../src/logic/midi/midi_exporter.js'
+import { C3_MIDI_NOTE } from '../src/logic/midi/midi_mapping.js'
 import InstrumentsManager from '../src/logic/services/instruments_manager/index.js'
 import { parseMidi, findAllNotes, extractProgramChanges } from '../src/logic/midi/midi_parser.js'
 import { TICK } from '../src/core/constants.js'

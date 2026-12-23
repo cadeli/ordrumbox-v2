@@ -58,9 +58,14 @@ export class OrKnob extends BaseControl {
         this.#boundOnStart = this.#onStart.bind(this)
     }
 
-    /** Returns 0–100 percentage of current value within range. */
+    /** @returns {boolean} whether the user is dragging the knob */
+    get isAdjusting() {
+        return this.#dragging
+    }
+
+    /** Returns 0–100 percentage of the displayed value within range. */
     #pct() {
-        const value = this.getValue()
+        const value = this.displayedValue
         if (this.#useLog) {
             const logPos = (Math.log10(Math.max(this.min, value)) - this.#logMin) / this.#logRange
             return clamp(logPos * 100, 0, 100)
@@ -95,7 +100,7 @@ export class OrKnob extends BaseControl {
                 <div class="or-knob-disc"></div>
             </div>
             <span class="or-knob-label">${_escHtml(this.label)}</span>
-            <span class="ne-val" data-key="${this.key}">${this.formatValue(this.getValue())}</span>
+            <span class="ne-val" data-key="${this.key}">${this.formatValue(this.displayedValue)}</span>
         </div>`
     }
 
@@ -125,7 +130,7 @@ export class OrKnob extends BaseControl {
         const val = document.createElement('span')
         val.className = 'ne-val'
         val.dataset.key = this.key
-        val.textContent = this.formatValue(this.getValue())
+        val.textContent = this.formatValue(this.displayedValue)
 
         div.append(knob, label, val)
         this.#bind(div)
@@ -172,6 +177,7 @@ export class OrKnob extends BaseControl {
         if (this.#dragging) return // compatibility mousedown of a pointer drag
         if (e.button !== 0) return // primary button only
         e.preventDefault()
+        this.clearModulated()
         this.#dragging = true
         this.#dragStartY = e.clientY
         this.#dragStartVal = this.getValue()

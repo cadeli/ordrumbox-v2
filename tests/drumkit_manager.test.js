@@ -71,7 +71,7 @@ beforeEach(async () => {
 function makeSound(overrides = {}) {
     return {
         url: 'http://example.com/kick.wav',
-        display_name: 'Kick 1',
+        displayName: 'Kick 1',
         key: 'KICK',
         kitName: 'Default',
         gainDb: 0,
@@ -93,21 +93,21 @@ function setupSounds() {
         'http://example.com/kick.wav': makeSound(),
         'http://example.com/snare.wav': makeSound({
             url: 'http://example.com/snare.wav',
-            display_name: 'Snare 1',
+            displayName: 'Snare 1',
             key: 'SNARE',
         }),
         'http://example.com/hihat.wav': makeSound({
             url: 'http://example.com/hihat.wav',
-            display_name: 'HiHat 1',
+            displayName: 'HiHat 1',
             key: 'HIHAT',
         }),
     }
     soundRegistry.sounds = sounds
 
     mockDrumkitService.getCurrentKitSounds.mockReturnValue([
-        { url: 'http://example.com/kick.wav', display_name: 'Kick 1', key: 'KICK', kitName: 'Default' },
-        { url: 'http://example.com/snare.wav', display_name: 'Snare 1', key: 'SNARE', kitName: 'Default' },
-        { url: 'http://example.com/hihat.wav', display_name: 'HiHat 1', key: 'HIHAT', kitName: 'Default' },
+        { url: 'http://example.com/kick.wav', displayName: 'Kick 1', key: 'KICK', kitName: 'Default' },
+        { url: 'http://example.com/snare.wav', displayName: 'Snare 1', key: 'SNARE', kitName: 'Default' },
+        { url: 'http://example.com/hihat.wav', displayName: 'HiHat 1', key: 'HIHAT', kitName: 'Default' },
     ])
     mockDrumkitService.exportCurrentKit.mockReturnValue({ name: 'Default', sounds: [] })
     mockDrumkitService.getAnalysisInfo.mockReturnValue({
@@ -371,17 +371,16 @@ describe('DrumkitManager E2E', () => {
             setupSounds()
             const manager = createManager()
             manager.sync()
-            manager.selectedSoundKey = 'http://example.com/nonexistent.wav'
+            manager.selectSound('http://example.com/nonexistent.wav')
 
             manager.sync()
 
             expect(manager.selectedSoundKey).toBe('http://example.com/kick.wav')
         })
 
-        it('selects first kit sound if selectedSoundKey is null', () => {
+        it('selects first kit sound when none is selected yet', () => {
             setupSounds()
             const manager = createManager()
-            manager.selectedSoundKey = null
             manager.sync()
 
             expect(manager.selectedSoundKey).toBe('http://example.com/kick.wav')

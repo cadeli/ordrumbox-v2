@@ -6,7 +6,7 @@
 import { showToast } from '../../core/notify.js'
 import { logger } from '../../core/logger.js'
 import { sampleWaveformTheme } from '../theme.js'
-import { analyzeSample, clearAnalysisCache, drawDecayMarker, drawEnvelope } from '../../audio/sample_analyzer.js'
+import { analyzeSample, drawDecayMarker, drawEnvelope } from '../../audio/sample_analyzer.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
 
 export default class SampleBar {
@@ -94,22 +94,11 @@ export default class SampleBar {
         try {
             const arrayBuffer = await file.arrayBuffer()
             const buffer = await ctx.decodeAudioData(arrayBuffer)
-            const sampleId = track.sampleId ?? ''
-            const oldSound = this.#editor.soundRegistry.sounds[sampleId]
-            if (oldSound) {
-                clearAnalysisCache(oldSound.buffer)
-                oldSound.buffer = buffer
-                oldSound.display_name = file.name
-                oldSound.duration = Math.floor(buffer.duration * 1000)
-            } else {
-                this.#editor.soundRegistry.sounds[sampleId] = {
-                    url: sampleId,
-                    key: sampleId,
-                    display_name: file.name,
-                    buffer,
-                    duration: Math.floor(buffer.duration * 1000),
-                    isLoad: true,
-                }
+            const { drumkitService, cmd } = this.#editor.serviceRegistry
+            // a track without a loaded sample gets the file as a new sample of the kit
+            if (!(await drumkitService.replaceSample(track.sampleId, file, buffer))) {
+                const { fileName } = await drumkitService.addSample(file, buffer)
+                cmd.changeTrackSound(track, fileName)
             }
             this.#editor.sync()
             emitTrackChanged(this.#editor.track, this.#editor.playbackEvents)

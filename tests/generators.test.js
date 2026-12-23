@@ -177,12 +177,6 @@ describe('Generators', () => {
             expect(Math.min(...velocities)).toBeLessThan(0.5)
         })
 
-        it('roll sets loop point correctly', () => {
-            const track = makeTrack('SNARE', [], { beatCount: 4, stepsPerBeat: 4 })
-            new SnareGenerator().generateNewSnare(track, 'roll')
-            expect(track.loopAtStep).toBe(4) // one beat of 4 steps
-        })
-
         it('syncopated produces notes only within loop point (beat < 2)', () => {
             const track = makeTrack('SNARE', [], { beatCount: 4, stepsPerBeat: 4 })
             new SnareGenerator().generateNewSnare(track, 'syncopated')
@@ -544,7 +538,7 @@ describe('Generators', () => {
         it('resolvePhrasePitch: reuse returns cached pitch', () => {
             const gen = new PercGenerator()
             const cached = { 0: 12 }
-            const result = gen.resolvePhrasePitch({ source: 'reuse', reuseIndex: 0 }, [0, 4, 7], cached, 0)
+            const result = gen.resolvePhrasePitch({ source: 'reuse', reuseIdx: 0 }, [0, 4, 7], cached, 0)
             expect(result).toBe(12)
         })
 
@@ -674,7 +668,7 @@ describe('Generators', () => {
             const pattern = cmd.addPattern('T')
             const track = cmd.addTrack(pattern, 'SNARE', 4)
             track.beatCount = 4
-            track.auto_density = 1 // the first section is an intro, sparse enough to be empty
+            track.autoDensity = 1 // the first section is an intro, sparse enough to be empty
             const autoGen = new AutoGenerator({ registry: serviceRegistry })
             await autoGen.changeTrack(0, pattern, track)
             expect(track.notes.length).toBeGreaterThan(0)
@@ -792,7 +786,7 @@ describe('Generators', () => {
             expect(bass, 'a BASS track was generated').toBeTruthy()
             const list = SongStructure.BASS_VARIANTS_BY_GENRE.house
             const pick = list[1] ?? list[0]
-            bass.auto_variant = pick
+            bass.autoVariant = pick
 
             const spy = vi.spyOn(autoGen.bassGen, 'generateNewBass')
             try {
@@ -812,7 +806,7 @@ describe('Generators', () => {
 
             const bass = bassOf(pattern)
             expect(bass, 'a BASS track was generated').toBeTruthy()
-            bass.auto_variant = ''
+            bass.autoVariant = ''
 
             const spy = vi.spyOn(autoGen.bassGen, 'generateNewBass')
             try {
@@ -847,9 +841,9 @@ describe('Generators', () => {
             const tracks = Object.values(pattern.tracks)
             expect(tracks.length).toBeGreaterThan(0)
             for (const track of tracks) {
-                expect(track.auto_variation, track.name).toBeGreaterThan(0)
-                expect(track.auto_variation, track.name).toBeLessThanOrEqual(100)
-                expect(track.auto_variation2, track.name).toBeGreaterThan(0)
+                expect(track.autoHitVariation, track.name).toBeGreaterThan(0)
+                expect(track.autoHitVariation, track.name).toBeLessThanOrEqual(100)
+                expect(track.autoNoteVariation, track.name).toBeGreaterThan(0)
             }
         })
 
@@ -862,7 +856,7 @@ describe('Generators', () => {
             const kick = Object.values(pattern.tracks).find((t) => detectTrackType(t.name) === 'KICK')
             expect(bass).toBeDefined()
             expect(kick).toBeDefined()
-            expect(bass.auto_variation).toBeGreaterThan(kick.auto_variation)
+            expect(bass.autoHitVariation).toBeGreaterThan(kick.autoHitVariation)
         })
 
         it('the manual Var Pos / Var Prop sliders are never touched by the generator', async () => {
@@ -884,9 +878,9 @@ describe('Generators', () => {
             await autoGen.generatePattern()
 
             const track = Object.values(pattern.tracks)[0]
-            track.auto_variation = 77
+            track.autoHitVariation = 77
             await autoGen.generateTrack(track, 'basic', 1, pattern, { root: 0, scale: null })
-            expect(track.auto_variation).toBe(77)
+            expect(track.autoHitVariation).toBe(77)
         })
 
         it('an auto variation of 0 is a real off, not an unset value', async () => {
@@ -895,9 +889,9 @@ describe('Generators', () => {
             await autoGen.generatePattern()
 
             const track = Object.values(pattern.tracks)[0]
-            track.auto_variation = 0
+            track.autoHitVariation = 0
             await autoGen.generateTrack(track, 'basic', 1, pattern, { root: 0, scale: null })
-            expect(track.auto_variation).toBe(0)
+            expect(track.autoHitVariation).toBe(0)
         })
     })
 

@@ -345,7 +345,7 @@ describe('drum taxonomy', () => {
 
     it('the pan index of a name is the one getPanFromTrackName uses', () => {
         for (const [name, kind] of Object.entries(TRACK_KINDS)) {
-            expect(getPanFromTrackName(name), name).toBe(computeTrackPan(kind.panIndex))
+            expect(getPanFromTrackName(name), name).toBe(computeTrackPan(kind.panIdx))
         }
     })
 
@@ -359,7 +359,7 @@ describe('drum taxonomy', () => {
         expect(detectTrackType('CHH')).toBe('HAT')
         expect(detectTrackType('OHH')).toBe('HAT')
         expect(TRACK_KINDS.CHH.type).toBe(TRACK_KINDS.OHH.type)
-        expect(TRACK_KINDS.CHH.panIndex).not.toBe(TRACK_KINDS.OHH.panIndex)
+        expect(TRACK_KINDS.CHH.panIdx).not.toBe(TRACK_KINDS.OHH.panIdx)
     })
 
     it('unknown names still fall through to the substring rules', () => {

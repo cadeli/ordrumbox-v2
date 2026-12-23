@@ -97,7 +97,9 @@ describe('DemoService', () => {
     })
 
     it('leaves no synth track of any demo without a sound this app has', async () => {
-        const sampleUrls = new Set(soundRegistry.drumkitList.flatMap(({ instruments }) => instruments.map(({ url }) => url)))
+        const sampleUrls = new Set(
+            soundRegistry.drumkitList.flatMap(({ instruments }) => instruments.map(({ url }) => url)),
+        )
         for (const { file, patterns } of await service.listStyles()) await service.addPatterns(file, ids(patterns))
 
         const tracks = appState.patterns.flatMap((pattern) => Object.values(pattern.tracks))

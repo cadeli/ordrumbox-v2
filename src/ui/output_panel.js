@@ -1,4 +1,6 @@
 import { soundRegistry } from '../state/sound_registry.js'
+import { playbackEvents } from '../state/event_bus.js'
+import { EVENTS } from '../core/events.js'
 import { bindTabToggles } from './components/ui_utils.js'
 import BasePanel from './base_panel.js'
 
@@ -111,10 +113,13 @@ export default class OutputPanel extends BasePanel {
         this.canvas.height = SPECTRUM_HEIGHT
 
         bindTabToggles(this.container)
-        this.#restoreMasterSettings()
     }
 
-    #restoreMasterSettings() {
+    /**
+     * Shows the saved master settings. They load after the panels are built, so
+     * this runs on every show(), not once at creation.
+     */
+    sync() {
         const m = soundRegistry.settings.master
         if (!m) return
 
@@ -125,9 +130,7 @@ export default class OutputPanel extends BasePanel {
         this.#filters.setLowcutVal(m.lowcut)
         this.#filters.setHicutVal(m.hicut)
 
-        if (m.compBypass) {
-            this.#compressor.setCompBypass(true)
-        }
+        this.#compressor.setCompBypass(Boolean(m.compBypass))
 
         for (const key of Object.keys(this.#compressor.compKnobs ?? {})) {
             if (key in m && this.#compressor.compKnobs?.[key]) {
@@ -137,7 +140,12 @@ export default class OutputPanel extends BasePanel {
         this.#compressor.drawCompCurve()
     }
 
-    subscribe() {}
+    subscribe() {
+        this.sub(playbackEvents, EVENTS.MASTER_VOLUME_CHANGE, (volume) => {
+            this.#master.masterVol?.setValue(volume)
+            this.persistMaster('volume', volume)
+        })
+    }
 
     onDestroy() {
         if (this.#saveTimer) clearTimeout(this.#saveTimer)

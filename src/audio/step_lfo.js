@@ -1,6 +1,6 @@
 // src/audio/step_lfo.js — Per-step LFO modulation push to mixer strips.
 
-import { computeTrackLfoValues } from '../logic/lfo_engine.js'
+import { computeTrackLfoValues } from './lfo_engine.js'
 import { clamp } from '../core/numbers.js'
 import { getTracksArray } from '../core/tracks.js'
 

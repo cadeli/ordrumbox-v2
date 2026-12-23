@@ -64,20 +64,20 @@ const TRACK_KEYS = [
     'variation',
     'variation2',
     'probability',
-    'prob_pitch',
-    'prob_velocity',
-    'prob_silence',
-    'prob_fill',
-    'prob_ghost',
-    'prob_retrig',
-    'prob_euclid',
-    'prob_note',
-    'prob_note_depth',
-    'prob_arp',
-    'pitch_range',
-    'pitch_scale_lock',
-    'auto_variant',
-    'auto_density',
+    'autoPitchChance',
+    'autoVelocityChance',
+    'autoSilenceChance',
+    'autoFillChance',
+    'autoGhostChance',
+    'autoRetriggerChance',
+    'autoEuclideanChance',
+    'autoNoteProbabilityChance',
+    'autoNoteProbabilityRange',
+    'autoArpChance',
+    'pitchRange',
+    'pitchScaleLock',
+    'autoVariant',
+    'autoDensity',
     'filterType',
     'filterFreq',
     'filterFreqLfo',
@@ -367,46 +367,46 @@ test.describe.serial('Full session lifecycle', () => {
 
             const groove = page.locator('#te-panel [data-gen-panel="groove"]')
             await expect(groove).toBeVisible()
-            await fillInput(groove.locator('input[data-key="prob_pitch"]'), 70)
-            await fillInput(groove.locator('input[data-key="prob_velocity"]'), 30)
-            await fillInput(groove.locator('input[data-key="prob_silence"]'), 60)
-            await fillInput(groove.locator('input[data-key="prob_fill"]'), 45)
-            await fillInput(groove.locator('input[data-key="prob_ghost"]'), 25)
-            await fillInput(groove.locator('input[data-key="pitch_range"]'), 18)
-            await groove.locator('button[data-key="pitch_scale_lock"]').click()
-            await expectVal(() => trackField(page, 0, 'pitch_scale_lock'), true)
+            await fillInput(groove.locator('input[data-key="autoPitchChance"]'), 70)
+            await fillInput(groove.locator('input[data-key="autoVelocityChance"]'), 30)
+            await fillInput(groove.locator('input[data-key="autoSilenceChance"]'), 60)
+            await fillInput(groove.locator('input[data-key="autoFillChance"]'), 45)
+            await fillInput(groove.locator('input[data-key="autoGhostChance"]'), 25)
+            await fillInput(groove.locator('input[data-key="pitchRange"]'), 18)
+            await groove.locator('button[data-key="pitchScaleLock"]').click()
+            await expectVal(() => trackField(page, 0, 'pitchScaleLock'), true)
 
             await page.locator('#te-panel [data-gen-tab="engine"]').click()
             const engine = page.locator('#te-panel [data-gen-panel="engine"]')
-            await fillInput(engine.locator('input[data-key="prob_retrig"]'), 55)
-            await fillInput(engine.locator('input[data-key="prob_euclid"]'), 65)
-            await fillInput(engine.locator('input[data-key="prob_note"]'), 35)
-            await fillInput(engine.locator('input[data-key="prob_note_depth"]'), 40)
-            await fillInput(engine.locator('input[data-key="prob_arp"]'), 75)
-            await engine.locator('select[data-key="auto_variant"]').selectOption('fill')
-            await fillInput(engine.locator('input[data-key="auto_density"]'), 0.4)
+            await fillInput(engine.locator('input[data-key="autoRetriggerChance"]'), 55)
+            await fillInput(engine.locator('input[data-key="autoEuclideanChance"]'), 65)
+            await fillInput(engine.locator('input[data-key="autoNoteProbabilityChance"]'), 35)
+            await fillInput(engine.locator('input[data-key="autoNoteProbabilityRange"]'), 40)
+            await fillInput(engine.locator('input[data-key="autoArpChance"]'), 75)
+            await engine.locator('select[data-key="autoVariant"]').selectOption('fill')
+            await fillInput(engine.locator('input[data-key="autoDensity"]'), 0.4)
 
             const expected = {
                 variation: 40,
                 variation2: 65,
                 probability: 0.7,
-                prob_pitch: 70,
-                prob_velocity: 30,
-                prob_silence: 60,
-                prob_fill: 45,
-                prob_ghost: 25,
-                pitch_range: 18,
-                prob_retrig: 55,
-                prob_euclid: 65,
-                prob_note: 35,
-                prob_note_depth: 40,
-                prob_arp: 75,
-                auto_density: 0.4,
+                autoPitchChance: 70,
+                autoVelocityChance: 30,
+                autoSilenceChance: 60,
+                autoFillChance: 45,
+                autoGhostChance: 25,
+                pitchRange: 18,
+                autoRetriggerChance: 55,
+                autoEuclideanChance: 65,
+                autoNoteProbabilityChance: 35,
+                autoNoteProbabilityRange: 40,
+                autoArpChance: 75,
+                autoDensity: 0.4,
             }
             for (const [key, value] of Object.entries(expected)) {
                 await expectNumber(() => trackField(page, 0, key), value)
             }
-            await expectVal(() => trackField(page, 0, 'auto_variant'), 'fill')
+            await expectVal(() => trackField(page, 0, 'autoVariant'), 'fill')
         })
 
         await test.step('phase 3g — grid row controls: volume, mute, solo', async () => {

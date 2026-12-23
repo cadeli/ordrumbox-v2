@@ -19,4 +19,3 @@ export const KEYS_COLUMN_WIDTH = 80
 export function midiName(midi) {
     return `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`
 }
-

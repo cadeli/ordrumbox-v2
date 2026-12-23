@@ -223,7 +223,11 @@ export default class ViewSwitch {
         // batch) lives in logic/services/pattern_auto_gen.js — shared with
         // the pattern settings panel.
         this.#life.listen(this.#drumBtn, 'click', () => this.#toolbar.serviceRegistry.patternAutoGen.toggleDrums())
-        this.#life.listen(this.#bassBtn, 'click', () => this.#toolbar.serviceRegistry.patternAutoGen.toggleMelodic('BASS'))
-        this.#life.listen(this.#chordsBtn, 'click', () => this.#toolbar.serviceRegistry.patternAutoGen.toggleMelodic('PIANO'))
+        this.#life.listen(this.#bassBtn, 'click', () =>
+            this.#toolbar.serviceRegistry.patternAutoGen.toggleMelodic('BASS'),
+        )
+        this.#life.listen(this.#chordsBtn, 'click', () =>
+            this.#toolbar.serviceRegistry.patternAutoGen.toggleMelodic('PIANO'),
+        )
     }
 }

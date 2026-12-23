@@ -136,13 +136,15 @@ export class DemoService {
 
         if (song) cmd.setSelectedSongIdx(appState.songs.findIndex(({ id }) => id === song.id))
         // the samples of every pattern, not only of the selected one: a song plays them all
-        await resourcesLoader.loadSamplesForPatterns(patterns.map(({ id }) => appState.patterns.find((p) => p.id === id)))
+        await resourcesLoader.loadSamplesForPatterns(
+            patterns.map(({ id }) => appState.patterns.find((p) => p.id === id)),
+        )
         await cmd.setSelectedPatternIdx(appState.patterns.findIndex(({ id }) => id === patterns[0].id))
         cmd.resetPage()
         emitStructureChanged()
     }
 
-    /** One undo step for the whole demo. By id: a restored snapshot replaces the pattern objects. */
+    /** One undo step for the whole demo. */
     #record(label, addedPatterns, addedSongs) {
         const { cmd, resourcesLoader } = this.#registry
         const patternIds = new Set(addedPatterns.map(({ id }) => id))
@@ -158,7 +160,11 @@ export class DemoService {
             undo: () => {
                 removeByIds(appState.patterns, patternIds)
                 removeByIds(appState.songs, songIds)
-                appState.selectedPatternIdx = clamp(appState.selectedPatternIdx, 0, Math.max(0, appState.patterns.length - 1))
+                appState.selectedPatternIdx = clamp(
+                    appState.selectedPatternIdx,
+                    0,
+                    Math.max(0, appState.patterns.length - 1),
+                )
                 appState.selectedSongIdx = clamp(appState.selectedSongIdx, 0, Math.max(0, appState.songs.length - 1))
                 resourcesLoader.persistPatterns()
                 emitStructureChanged()

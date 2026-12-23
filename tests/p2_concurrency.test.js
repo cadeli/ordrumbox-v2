@@ -65,8 +65,6 @@ describe('P2 — concurrency regressions', () => {
 
     describe('recordTransaction awaits an async body before snapshotting', () => {
         it('redo restores the state the async tail wrote', async () => {
-            // #restoreState re-creates the pattern objects, so assertions must
-            // read through appState rather than keep a stale reference.
             cmd.addPattern('Song')
             appState.patterns[0].extra = 'before'
             const mark = history.pastLength
@@ -114,16 +112,9 @@ describe('P2 — concurrency regressions', () => {
     })
 
     describe('lazy services are built once', () => {
-        it('two concurrent getService calls share one instance', async () => {
-            const { getMidiManagerService } = await import('../src/state/service_loader.js')
-            const [a, b] = await Promise.all([getMidiManagerService(), getMidiManagerService()])
+        it('two concurrent calls share one instance', async () => {
+            const [a, b] = await Promise.all([serviceRegistry.getMidiManager(), serviceRegistry.getMidiManager()])
             expect(a).toBe(b)
-        })
-
-        it('returns the already-registered instance without rebuilding', async () => {
-            const { getHistoryService } = await import('../src/state/service_loader.js')
-            serviceRegistry.history = history
-            expect(await getHistoryService()).toBe(history)
         })
     })
 

@@ -152,7 +152,8 @@ export default class TransportControls {
 
         this.#startBtn.textContent = data.isRunning ? '■' : '▶'
         this.#startBtn.classList.toggle('running', data.isRunning)
-        this.#startBtn.title = data.playMode === PLAYBACK_MODE.SONG ? 'Start / Stop the song' : 'Start / Stop the pattern'
+        this.#startBtn.title =
+            data.playMode === PLAYBACK_MODE.SONG ? 'Start / Stop the song' : 'Start / Stop the pattern'
         for (const btn of this.#modeRow.querySelectorAll('button')) {
             const isOn = btn.dataset.mode === data.playMode
             btn.classList.toggle('active', isOn)

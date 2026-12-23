@@ -2,6 +2,9 @@ import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
 import { buildSw } from './scripts/sw_build.mjs'
 
+/** @type {string} set once the config is resolved, --outDir included */
+let outDir
+
 export default defineConfig({
     root: '.',
     base: './',
@@ -11,8 +14,11 @@ export default defineConfig({
         {
             name: 'ordrumbox-sw',
             apply: 'build',
+            configResolved(config) {
+                outDir = config.build.outDir
+            },
             closeBundle() {
-                buildSw({ root: import.meta.dirname })
+                buildSw({ root: import.meta.dirname, distDir: outDir })
             },
         },
     ],

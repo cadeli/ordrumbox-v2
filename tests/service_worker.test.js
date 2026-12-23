@@ -138,6 +138,7 @@ describe('service worker (sw.js)', () => {
             `${ORIGIN}/assets/data/kits.json`,
             `${ORIGIN}/assets/data/library.json`,
             `${ORIGIN}/assets/data/scales.json`,
+            `${ORIGIN}/assets/data/settings.json`,
             `${ORIGIN}/assets/data/synth_presets.json`,
         ]
         expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
@@ -149,6 +150,7 @@ describe('service worker (sw.js)', () => {
             './assets/data/kits.json',
             './assets/data/library.json',
             './assets/data/scales.json',
+            './assets/data/settings.json',
             './assets/data/synth_presets.json',
         ])
         expect(env.caches.open.mock.calls.every(([name]) => name === CACHE_NAME)).toBe(true)
