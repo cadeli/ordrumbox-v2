@@ -183,8 +183,8 @@ describe('PatternSettingsPanel', () => {
                 { name: 'Pattern 2', beatCount: 4, tracks: [] },
             ]
             panel.syncSelects()
-            const opts = panel.patternSelect.querySelectorAll('option')
-            expect(opts.length).toBe(2)
+            const opts = [...panel.patternSelect.options].map(({ textContent }) => textContent)
+            expect(opts).toEqual(['Pattern 1', 'Pattern 2', 'More patterns…'])
         })
     })
 

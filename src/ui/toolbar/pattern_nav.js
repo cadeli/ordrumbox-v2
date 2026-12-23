@@ -30,13 +30,16 @@ export default class PatternNav {
     /** @type {HTMLSpanElement} */
     #kitLabel
     #getCmd
+    #getDemoService
 
     /**
      * @param {object} [deps]
      * @param {() => import('../../logic/commands/commander.js').default} [deps.getCmd]
+     * @param {() => import('../../logic/services/demo_service.js').DemoService} [deps.getDemoService]
      */
-    constructor({ getCmd = () => null } = {}) {
+    constructor({ getCmd = () => null, getDemoService = () => null } = {}) {
         this.#getCmd = getCmd
+        this.#getDemoService = getDemoService
     }
 
     get patternSelect() {
@@ -142,7 +145,11 @@ export default class PatternNav {
         this.#life.reset()
 
         this.#life.listen(this.#patternSelect, 'change', () =>
-            onPatternSelectChange(this.#patternSelect, this.#getCmd()),
+            onPatternSelectChange(this.#patternSelect, this.#getCmd(), {
+                serviceRegistry: { cmd: this.#getCmd(), demoService: this.#getDemoService() },
+                listen: (...args) => this.#life.listen(...args),
+                sync: () => rebuildPatternSelect(this.#patternSelect),
+            }),
         )
 
         this.#life.listen(this.#drumkitSelect, 'change', () =>

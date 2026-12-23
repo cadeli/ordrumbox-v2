@@ -51,15 +51,18 @@ export default class PatternSettingsPanel {
     }
 
     #getCmd
+    #getDemoService
     #getPatternAutoGen
 
     /**
      * @param {object} [deps]
      * @param {() => import('../logic/commands/commander.js').default} [deps.getCmd]
+     * @param {() => import('../logic/services/demo_service.js').DemoService} [deps.getDemoService]
      * @param {() => import('../logic/services/pattern_auto_gen.js').PatternAutoGen} [deps.getPatternAutoGen]
      */
-    constructor({ getCmd = () => null, getPatternAutoGen = () => null } = {}) {
+    constructor({ getCmd = () => null, getDemoService = () => null, getPatternAutoGen = () => null } = {}) {
         this.#getCmd = getCmd
+        this.#getDemoService = getDemoService
         this.#getPatternAutoGen = getPatternAutoGen
         this.container = null
         this.#isOpen = false
@@ -216,7 +219,11 @@ export default class PatternSettingsPanel {
 
     #bindPatternSelect() {
         this.#life.listen(this.#patternSelect, 'change', () =>
-            onPatternSelectChange(this.#patternSelect, this.#getCmd()),
+            onPatternSelectChange(this.#patternSelect, this.#getCmd(), {
+                serviceRegistry: { cmd: this.#getCmd(), demoService: this.#getDemoService() },
+                listen: (...args) => this.#life.listen(...args),
+                sync: () => rebuildPatternSelect(this.#patternSelect),
+            }),
         )
     }
 

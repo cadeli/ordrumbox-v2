@@ -44,12 +44,13 @@ afterEach(() => {
 })
 
 describe('rebuildPatternSelect', () => {
-    it('fills one option per pattern with its name', () => {
+    it('fills one option per pattern with its name, then "More patterns…"', () => {
         appState.patterns = [makePattern('Alpha'), makePattern('Beta')]
         const select = makeSelect()
         rebuildPatternSelect(select)
         const opts = select.querySelectorAll('option')
-        expect(opts.length).toBe(2)
+        expect(opts.length).toBe(3)
+        expect(opts[2].textContent).toBe('More patterns…')
         expect(opts[0].value).toBe('0')
         expect(opts[0].textContent).toBe('Alpha')
         expect(opts[1].textContent).toBe('Beta')
@@ -70,7 +71,7 @@ describe('rebuildPatternSelect', () => {
         expect(select.selectedIndex).toBe(1)
     })
 
-    it('clamps an out-of-range index to the last option', () => {
+    it('clamps an out-of-range index to the last pattern', () => {
         appState.patterns = [makePattern('P1'), makePattern('P2')]
         appState.selectedPatternIdx = 99
         const select = makeSelect()
@@ -78,12 +79,13 @@ describe('rebuildPatternSelect', () => {
         expect(select.selectedIndex).toBe(1)
     })
 
-    it('empties the select when there is no pattern', () => {
+    it('leaves "More patterns…" unselected when there is no pattern, so that it can be picked', () => {
         appState.patterns = []
         const select = makeSelect()
         select.innerHTML = '<option>stale</option>'
         rebuildPatternSelect(select)
-        expect(select.options.length).toBe(0)
+        expect([...select.options].map(({ textContent }) => textContent)).toEqual(['More patterns…'])
+        expect(select.selectedIndex).toBe(-1)
     })
 
     it('keeps two instances in step when rebuilt from the same state', () => {

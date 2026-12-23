@@ -75,3 +75,19 @@ test('every demo is added at once from the Pattern view, and is still there afte
     await bootApp(page)
     expect(await libraryState()).toEqual({ count: demoCount, silentTracks: [] })
 })
+
+test('"More patterns…" in the pattern list opens the demo browser and keeps the selection', async ({ page }) => {
+    await bootApp(page)
+    const list = page.locator('#tb select').filter({ hasText: 'More patterns…' })
+    const selected = () => list.evaluate((select) => /** @type {any} */ (select).selectedOptions[0].textContent)
+    const before = await selected()
+
+    await list.click()
+    await page.locator('.od-select-option', { hasText: 'More patterns…' }).click()
+    await expect(page.locator('.sg-demos')).toBeVisible()
+    expect(await selected()).toBe(before)
+
+    await page.locator('[data-demo-pattern="techno-acid"]').click()
+    await page.locator('[data-demo-close]').click()
+    expect(await selected()).toBe('Techno Acid')
+})
