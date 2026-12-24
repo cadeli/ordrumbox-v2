@@ -9,7 +9,9 @@ import { cacheGeneratedSounds } from '../../cache/idb_cache.js'
 import { getLfoWaveformValue, syncToHz } from '../../audio/math.js'
 import { SYNTH_DEFAULTS } from '../../audio/synth_defaults.js'
 import { WAVE_TYPES } from '../../audio/fx_values.js'
-import { LFO_TARGET_SCALE, CARD_BYPASS_FLAGS } from './synth_editor_constants.js'
+import { modulationScale } from '../../audio/synth_patch.js'
+import { lfoRoutes, withoutPitchPunch } from '../../audio/legacy_modulation.js'
+import { CARD_BYPASS_FLAGS } from './synth_editor_constants.js'
 
 export default class SynthPresetModel {
     #soundRegistry
@@ -105,6 +107,7 @@ export default class SynthPresetModel {
     hydrate() {
         if (!this.#draft) return
         try {
+            this.#draft = withoutPitchPunch(this.#draft)
             for (const [key, defaultValue] of Object.entries(SYNTH_DEFAULTS)) {
                 if (this.#isPlainObject(defaultValue)) {
                     if (!this.#isPlainObject(this.#draft[key])) {
@@ -220,29 +223,24 @@ export default class SynthPresetModel {
     }
 
     /**
-     * Computes the LFO modulation amount for a synth LFO config.
-     * Mirrors the worklet's #lfoValue() + getLfoWaveformValue() math.
-     * @param {{target?: string, wave?: string, freq?: number, depth?: number, sync?: boolean}} lfo  LFO config
+     * What the LFOs add to each control right now, whichever way the draft routes them:
+     * the same math as the worklet's.
      * @param {number} [audioTime]  AudioContext.currentTime (defaults to the audio context time)
-     * @returns {number} modulation amount in the target's display units
+     * @returns {Map<string, number>} by control path, in the control's unit
      */
-    computeLfoMod(lfo, audioTime = this.#serviceRegistry?.audioCtx?.currentTime ?? 0) {
-        const target = lfo.target
-        const scale = LFO_TARGET_SCALE[target]
-        if (!scale) return 0
-
-        // Same frequency resolution as WorkletSynthVoice (tempo sync wins over freq)
-        const freq = syncToHz(lfo.sync, this.#serviceRegistry?.transport?.bpm) ?? lfo.freq ?? 0
-        const depth = lfo.depth ?? 0
-        if (freq <= 0 || depth <= 0) return 0
-
-        const waveName = lfo.wave ?? 'sine'
-        const waveIdx = WAVE_TYPES.indexOf(waveName)
-        // Not wrapped: getLfoWaveformValue() wraps internally and S&H needs the cycle index.
-        const phase = audioTime * freq
-        const raw = getLfoWaveformValue(phase, waveIdx >= 0 ? waveIdx : 0)
-
-        return raw * depth * scale
+    lfoModulations(audioTime = this.#serviceRegistry?.audioCtx?.currentTime ?? 0) {
+        const amounts = new Map()
+        for (const { lfo: key, target, amount } of lfoRoutes(this.#draft)) {
+            const lfo = this.#draft[key] ?? {}
+            // Same frequency resolution as synthPatch() (tempo sync wins over freq)
+            const freq = syncToHz(lfo.sync, this.#serviceRegistry?.transport?.bpm) ?? lfo.freq ?? 0
+            if (freq <= 0 || this.#draft[CARD_BYPASS_FLAGS[key]]) continue
+            const wave = Math.max(0, WAVE_TYPES.indexOf(lfo.wave ?? 'sine'))
+            // Not wrapped: getLfoWaveformValue() wraps internally and S&H needs the cycle index.
+            const value = getLfoWaveformValue(audioTime * freq, wave) * amount * modulationScale(target)
+            amounts.set(target, (amounts.get(target) ?? 0) + value)
+        }
+        return amounts
     }
 
     /** @returns {boolean} true if value is a plain object (not array, not null). */

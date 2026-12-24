@@ -9,8 +9,8 @@ import AboutPanel from '../ui/about_panel.js'
 import DrumkitManager from '../ui/drumkit_manager.js'
 import SongPanel from '../ui/song_panel.js'
 import ViewManager from '../ui/view_manager.js'
-import MobileTabBar from '../ui/mobile_tab_bar.js'
-import PatternSettingsPanel from '../ui/pattern_settings_panel.js'
+import MobileShell from '../ui/mobile/mobile_shell.js'
+import { isClassicUi } from '../core/constants.js'
 import { getServices } from '../state/service_loader.js'
 
 /**
@@ -30,8 +30,7 @@ import { getServices } from '../state/service_loader.js'
  *   aboutPanel: import('../ui/about_panel.js').default,
  *   drumkitManager: import('../ui/drumkit_manager.js').default,
  *   songPanel: import('../ui/song_panel.js').default,
- *   mobileTabBar: import('../ui/mobile_tab_bar.js').default,
- *   patternSettingsPanel: import('../ui/pattern_settings_panel.js').default,
+ *   mobileShell: import('../ui/mobile/mobile_shell.js').default,
  *   viewManager: import('../ui/view_manager.js').default,
  * }}
  */
@@ -66,23 +65,22 @@ export function createAndInitPanels() {
     drumkitManager.init()
     songPanel.init()
 
-    const mobileTabBar = new MobileTabBar()
-    mobileTabBar.init()
-    const patternSettingsPanel = new PatternSettingsPanel({
-        getCmd: () => services.cmd,
-        getDemoService: () => services.demoService,
-        getPatternAutoGen: () => services.patternAutoGen,
+    // the shell shows the two grids itself, unless the former panels were asked for
+    const isClassic = isClassicUi()
+    const mobileShell = new MobileShell({
+        serviceRegistry: services,
+        panels: isClassic ? {} : { grid: patternPanel, song: songPanel },
     })
-    patternSettingsPanel.init()
+    mobileShell.init()
 
     const appContent = document.createElement('div')
     appContent.id = 'app-content'
-    appContent.appendChild(patternPanel.container)
+    if (isClassic) appContent.appendChild(patternPanel.container)
     // The song view sits among the workspace panels, BEFORE the overlay ones.
     // #te-panel and the synth editor are position:fixed overlays; with equal
     // z-index the later sibling paints on top, so appending the song panel last
     // made it cover their controls (nothing in it was clickable).
-    appContent.appendChild(songPanel.container)
+    if (isClassic) appContent.appendChild(songPanel.container)
     appContent.appendChild(pianoRollPanel.container)
     appContent.appendChild(trackEditor.container)
     appContent.appendChild(trackEditor.synthEditor.panel)
@@ -90,15 +88,13 @@ export function createAndInitPanels() {
     const mountTarget = document.getElementById('app-main') ?? document.body
     mountTarget.appendChild(appContent)
 
-    patternPanel.container.style.display = 'flex'
+    if (isClassic) patternPanel.container.style.display = 'flex'
 
     const viewManager = new ViewManager({
         trackEditor,
         synthEditor: trackEditor.synthEditor,
         pianoRollPanel,
-        noteEditor,
         toolsPanel,
-        patternSettingsPanel,
         outputPanel,
         drumkitManager,
         songPanel,
@@ -119,8 +115,7 @@ export function createAndInitPanels() {
         aboutPanel,
         drumkitManager,
         songPanel,
-        mobileTabBar,
-        patternSettingsPanel,
+        mobileShell,
         viewManager,
     }
 }

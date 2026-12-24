@@ -304,8 +304,7 @@
         color: var(--muted);
         letter-spacing: 0;
     }
-    #tb .tb-page-label,
-    #tb .tb-pattern-name-mobile {
+    #tb .tb-page-label {
         color: var(--ink);
     }
     #tb .tb-brand {
@@ -1246,7 +1245,7 @@
         background-position-y: calc(var(--pose, 2) * -140px);
     }
 
-    /* ---- 14. Messages, bursts, mobile bar ---- */
+    /* ---- 14. Messages, bursts ---- */
     #odbox-toast-container > div {
         background: var(--card) !important;
         border: var(--outline) !important;
@@ -1263,59 +1262,5 @@
     }
     .click-burst {
         box-shadow: none;
-    }
-    #mobile-tab-bar {
-        background: var(--card);
-        border-top: 2px solid var(--ink);
-    }
-    #mobile-tab-bar .mtb-btn {
-        margin: 2px;
-        border-radius: 7px;
-        color: var(--muted);
-    }
-    #mobile-tab-bar .mtb-btn.active {
-        background: var(--lit);
-        color: var(--ink);
-    }
-    #pattern-settings-panel {
-        background: var(--ground);
-        border-bottom: none;
-    }
-
-    /* ---- 15. Small screens ---- */
-    &.is-compact {
-        /* the toolbar keeps to two rows */
-        #tb select {
-            padding-left: 5px;
-            padding-right: 14px;
-            background-position: right 4px center;
-        }
-        #tb .tb-sep {
-            display: none;
-        }
-        /* a panel alone on the screen has its own ground */
-        #output-panel {
-            --ground: #e2cfff;
-        }
-        #dm-panel {
-            --ground: #d6f06a;
-        }
-        #output-panel > .ne-tab-panel {
-            margin-right: 0;
-        }
-        .op-dj {
-            top: auto;
-            right: calc(50% - 63px);
-            bottom: 70px;
-        }
-        @media (orientation: landscape) {
-            #output-panel > .ne-tab-panel {
-                margin-right: 150px;
-            }
-            .op-dj {
-                right: 12px;
-                bottom: 8px;
-            }
-        }
     }
 }

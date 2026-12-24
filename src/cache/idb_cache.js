@@ -1,5 +1,5 @@
 import { idbGet, idbPut, idbDelete, idbClearStore, idbGetAllEntries } from '../core/idb.js'
-import { APP_VERSION, ASSETS_REVISION } from '../core/constants.js'
+import { APP_VERSION, ASSETS_REVISION, PRESETS_REVISION } from '../core/constants.js'
 import { logger } from '../core/logger.js'
 
 const PATTERNS_STORE = 'patterns'
@@ -46,6 +46,7 @@ function wrapWithMeta(value, storeName) {
         size: measureBytes(value),
         version: APP_VERSION,
         assetsRevision: ASSETS_REVISION,
+        presetsRevision: PRESETS_REVISION,
         store: storeName,
     }
 }
@@ -54,7 +55,7 @@ function wrapWithMeta(value, storeName) {
  * Entries never expire: these stores hold the user's own work (patterns, edited kits
  * and presets, imported samples), often its only copy. What a newer release must
  * refresh is decided by its reader: ASSETS_REVISION for the shipped kits and samples,
- * the app version for the synth presets.
+ * the app version and PRESETS_REVISION for the synth presets.
  */
 function unwrap(entry) {
     if (!entry || typeof entry !== 'object' || !('data' in entry)) return entry
@@ -166,12 +167,13 @@ export async function cacheGeneratedSounds(json) {
 
 /**
  * @param {{ anyVersion?: boolean }} [options] anyVersion also returns the presets cached
- *   by another app version, which is where the user's own presets are found
+ *   by another release, which is where the user's own presets are found
  */
 export async function getCachedGeneratedSounds({ anyVersion = false } = {}) {
     try {
         const entry = (await idbGet(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY)) ?? null
-        if (!anyVersion && entry && entry.version !== APP_VERSION) return null
+        const isCurrent = entry?.version === APP_VERSION && entry.presetsRevision === PRESETS_REVISION
+        if (!anyVersion && !isCurrent) return null
         return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached generated sounds', e)

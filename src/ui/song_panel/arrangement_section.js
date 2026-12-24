@@ -62,11 +62,11 @@ export default class ArrangementSection {
         // Leaving the view must not leave a loop running on a hidden panel, and
         // coming back must not resume a stale position.
         this.#panel.sub(playbackEvents, EVENTS.VIEW_CHANGED, () => {
-            if (appState.currentView === 'song') this.startCursorLoop()
+            if (this.#panel.isVisible) this.startCursorLoop()
             else this.stopCursorLoop()
         })
         this.#panel.sub(playbackEvents, EVENTS.PLAY_MODE_CHANGE, () => {
-            if (appState.currentView === 'song') this.startCursorLoop()
+            if (this.#panel.isVisible) this.startCursorLoop()
         })
     }
 

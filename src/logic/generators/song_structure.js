@@ -1,3 +1,4 @@
+import { TRACK_COUNT } from '../../core/constants.js'
 import { toFiniteNumber } from '../../core/numbers.js'
 import { detectTrackType } from '../../core/drum_taxonomy.js'
 import { pickRandom } from '../../core/random.js'
@@ -286,6 +287,24 @@ export default class SongStructure {
         'harmonic minor',
     ])
 
+    /** The tempos each style is played at, in BPM. */
+    static TEMPOS = Object.freeze({
+        techno: [126, 134],
+        house: [120, 126],
+        drumandbass: [168, 176],
+        hiphop: [84, 96],
+        rock: [112, 132],
+        funk: [98, 110],
+        disco: [114, 122],
+        reggae: [72, 82],
+    })
+
+    /** @param {string} genre @returns {number} a tempo that suits a style */
+    static randomTempo = (genre) => {
+        const [slowest, fastest] = SongStructure.TEMPOS[genre] ?? [110, 125]
+        return slowest + Math.floor(Math.random() * (fastest - slowest + 1))
+    }
+
     static poolFor = (trackName, trackType) => {
         const key = String(trackName ?? '').toUpperCase()
         if (SongStructure.VARIANT_POOLS[key]) return SongStructure.VARIANT_POOLS[key]
@@ -355,6 +374,22 @@ export default class SongStructure {
     getRandomGenre = () => {
         const genres = SongStructure.GENRES
         return pickRandom(genres)
+    }
+
+    /**
+     * The tracks of a structure that a pattern has room for: the core ones and the bass
+     * first, in the order of the structure.
+     * @param {Record<string, string>} structure
+     * @returns {Array<[string, string]>}
+     */
+    static fitted(structure) {
+        const entries = Object.entries(structure)
+        const isKey = (/** @type {[string, string]} */ [name]) =>
+            name === 'BASS' || SongStructure.CORE_TRACKS.includes(name)
+        const kept = new Set(
+            [...entries.filter(isKey), ...entries.filter((entry) => !isKey(entry))].slice(0, TRACK_COUNT),
+        )
+        return entries.filter((entry) => kept.has(entry))
     }
 
     generateStructure = (genre) => {

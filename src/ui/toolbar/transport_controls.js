@@ -3,7 +3,7 @@
 
 import { playbackEvents, emitPageChanged } from '../../state/event_bus.js'
 import { appState } from '../../state/app_state.js'
-import { MAX_BEATS, isMobileViewport, PLAYBACK_MODE } from '../../core/constants.js'
+import { MAX_BEATS, PLAYBACK_MODE } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 import { Lifecycle } from '../../core/lifecycle.js'
 
@@ -204,12 +204,11 @@ export default class TransportControls {
 
     /**
      * Chooses what plays, and shows the view of that mode: the Song view, or the
-     * grid in its place. Another view stays open; the mobile layout has no Song view.
+     * grid in its place. Another view stays open.
      * @param {string} mode
      */
     #chooseMode(mode) {
         this.#toolbar.serviceRegistry.cmd.setPlayMode(mode)
-        if (isMobileViewport()) return
         if (mode === PLAYBACK_MODE.SONG) playbackEvents.emit(EVENTS.SONG_TOGGLE)
         else if (appState.currentView === 'song') playbackEvents.emit(EVENTS.EDIT_TOGGLE)
     }

@@ -3,6 +3,8 @@
 // shortcuts (Ctrl+C/V) and by the track/cell context menus.
 
 import { showToast } from '../../core/notify.js'
+import { TRACK_COUNT } from '../../core/constants.js'
+import { isTrackListFull } from '../../core/tracks.js'
 import { notesAtStep } from '../../core/notes.js'
 import { EVENTS } from '../../core/events.js'
 import { notesLabel, beatLabel } from '../components/labels.js'
@@ -94,6 +96,10 @@ export default class ClipboardSection {
     pasteTrack(pattern, tracks) {
         const editor = this.#editor
         if (!this.#content || this.#content.type !== 'track') return
+        if (isTrackListFull(pattern)) {
+            showToast(`A pattern has ${TRACK_COUNT} tracks at most`, 'warning')
+            return
+        }
         const insertAfter =
             editor.gridSelection.rowIdx !== -1
                 ? editor.gridSelection.rowIdx

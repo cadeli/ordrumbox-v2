@@ -8,10 +8,10 @@ const RELEASE_FLAG = 'const RELEASE_BUILD = false'
 const RELEASE_FLAG_STAMPED = 'const RELEASE_BUILD = true'
 const BUNDLE_LIST = 'const BUNDLE_FILES = []'
 /**
- * What the app needs to start, with the two images of the splash: a first visit shows them
- * before the worker is there to cache them. Kits, data and other images are cached when used.
+ * What the app needs to start, with its characters and the logo of the splash: a first visit
+ * shows some of them before the worker is there to cache them. Kits, data and other images are cached when used.
  */
-const BUNDLE_FILE = /\.(js|css|woff2)$|\/(dj|logo2)\.[\w-]{8}\.png$/
+const BUNDLE_FILE = /\.(js|css|woff2)$|\/(dj|drummer|guitarist|crew|logo2)\.[\w-]{8}\.png$/
 
 export function computeBuildId(content) {
     return createHash('sha256').update(content).digest('hex').slice(0, 8)

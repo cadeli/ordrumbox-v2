@@ -26,12 +26,12 @@ describe('getLfoWaveformValue', () => {
         expect(getLfoWaveformValue(0.75, 0)).toBeCloseTo(0, 5)
     })
 
-    it('triangle at phase=0.5 → p=0.25 → midpoint = 2', () => {
-        expect(getLfoWaveformValue(0.5, 1)).toBeCloseTo(2, 5)
-    })
-
-    it('triangle at phase=0.75 → p=0.5 → third = 1', () => {
-        expect(getLfoWaveformValue(0.75, 1)).toBeCloseTo(1, 5)
+    it('triangle rises to its peak, falls to its trough and comes back without a jump', () => {
+        const wave = Array.from({ length: 400 }, (_, i) => getLfoWaveformValue(i / 200, 1))
+        expect(Math.max(...wave)).toBeCloseTo(1, 1)
+        expect(Math.min(...wave)).toBeCloseTo(-1, 1)
+        const jumps = wave.slice(1).map((v, i) => Math.abs(v - wave[i]))
+        expect(Math.max(...jumps)).toBeLessThan(0.03)
     })
 
     it('sawtooth at phase=0.5 → p=0.25 → 0.25*2−1 = −0.5', () => {

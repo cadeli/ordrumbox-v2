@@ -17,8 +17,6 @@ import SynthEditor from './synth_editor.js'
 import { OrTab } from './components/or_tab.js'
 import { setViewBtn, setPatternPanelHidden } from './components/ui_utils.js'
 import BasePanel from './base_panel.js'
-import { isMobileViewport } from '../core/constants.js'
-import { isMobileLandscape, applyLayout, removeLayout } from './mobile_track_layout.js'
 
 // ── Section imports ───────────────────────────────────────────────────
 import GenerationSection from './track_editor/generation_section.js'
@@ -300,9 +298,6 @@ export default class TrackEditor extends BasePanel {
     }
 
     subscribe() {
-        this.sub(this.#playbackEvents, EVENTS.ORIENTATION_CHANGE, () => {
-            if (this.container) this.#syncMobileLayout()
-        })
         this.sub(this.#playbackEvents, EVENTS.TRACK_SELECT, (data) => {
             if (!data) return
             if (this.isVisible) {
@@ -356,7 +351,7 @@ export default class TrackEditor extends BasePanel {
     show({ track, trackIdx }) {
         this.#track = track
         this.#selectedTrackIdx = trackIdx
-        this.#applyContainerDisplay()
+        this.container.style.display = 'block'
         this.sync()
         void this.synthEditor.ensureGeneratedSoundsLoaded()
         if (this.#serviceRegistry.transport?.isRunning) this.#lfoWatch.start()
@@ -394,13 +389,11 @@ export default class TrackEditor extends BasePanel {
         this.#rebuildControls()
 
         if (this.synthEditor?.panel?.style?.display !== 'block') {
-            this.#applyContainerDisplay()
+            this.container.style.display = 'block'
         }
 
         // 7. Waveform
         this.#sampleBar.draw(this.#track)
-
-        this.#syncMobileLayout()
     }
 
     /** Rebuild the key → control registry. Gen sliders win over FX knobs. */
@@ -412,30 +405,6 @@ export default class TrackEditor extends BasePanel {
         for (const [key, slider] of this.#loopSection.controls) {
             if (!this.#controls.has(key)) this.#controls.set(key, slider)
         }
-    }
-
-    /**
-     * Panel display mode. The landscape grid lives in the stylesheet, so the
-     * inline style has to step aside there — an inline 'flex' beats every
-     * grid rule and collapses the 3 columns back into one clipped column.
-     */
-    #applyContainerDisplay() {
-        if (isMobileLandscape()) {
-            this.container.style.display = ''
-            return
-        }
-        this.container.style.display = isMobileViewport() ? 'flex' : 'block'
-    }
-
-    /** Apply mobile-specific layout if on a mobile viewport. */
-    #syncMobileLayout() {
-        if (isMobileLandscape()) {
-            applyLayout(this.container)
-            if (this.#track) this.showNoteEditorForTrack(this.#track, this.#selectedTrackIdx)
-        } else {
-            removeLayout(this.container)
-        }
-        this.#applyContainerDisplay()
     }
 
     /** @param {string} key @param {number} value */
@@ -498,7 +467,6 @@ export default class TrackEditor extends BasePanel {
      */
     hide() {
         if (!this.isVisible) return
-        if (this.container) removeLayout(this.container)
         super.hide()
         this.synthEditor.reset()
         setPatternPanelHidden(false)

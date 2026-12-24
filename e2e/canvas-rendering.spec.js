@@ -14,7 +14,7 @@ async function dismissWaitingScreen(page) {
 }
 
 test('spectrum analyzer draws non-empty pixels during playback', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?ui=classic')
     await dismissWaitingScreen(page)
 
     await page.locator('button.tb-start').click()

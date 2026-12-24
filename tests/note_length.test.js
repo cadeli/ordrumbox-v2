@@ -24,8 +24,11 @@ describe('synth voice', () => {
         const voice = new WorkletSynthVoice({ currentTime: 0 }, { voicesInput: {} }, { vco1: { gain: 1 } })
         await voice.setup({ fpitch: 1, pan: 0, track: { stepsPerBeat }, note: { velocity: 1, lengthSteps } }, 0)
         voice.start(1)
-        const lastRelease = () => postMessage.mock.calls.map(([m]) => m).findLast(({ type }) => type === 'release')
-        return { voice, releaseTime: () => lastRelease().releaseTime }
+        const messages = () => postMessage.mock.calls.map(([message]) => message)
+        const releaseTime = () =>
+            messages().findLast(({ type }) => type === 'release')?.time ??
+            messages().find(({ type }) => type === 'note').releaseTime
+        return { voice, releaseTime }
     }
 
     it.each([

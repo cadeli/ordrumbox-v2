@@ -2,7 +2,9 @@
 // Mouse interactions on the grid: click routing, volume sliders, hover tooltip.
 
 import { notesAtStep } from '../../core/notes.js'
-import { getTracksArray } from '../../core/tracks.js'
+import { TRACK_COUNT } from '../../core/constants.js'
+import { showToast } from '../../core/notify.js'
+import { getTracksArray, isTrackListFull } from '../../core/tracks.js'
 import { EVENTS } from '../../core/events.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
 import { emitNotePicked } from '../components/note_edit.js'
@@ -183,6 +185,10 @@ export default class PointerSection {
         if (target.closest('#pp-add-track')) {
             const pattern = this.#editor.appState.selectedPattern
             if (!pattern) return
+            if (isTrackListFull(pattern)) {
+                showToast(`A pattern has ${TRACK_COUNT} tracks at most`, 'warning')
+                return
+            }
             const names = new Set(getTracksArray(pattern).map((t) => t.name))
             let trackNumber = names.size + 1
             while (names.has(`T${trackNumber}`)) trackNumber++

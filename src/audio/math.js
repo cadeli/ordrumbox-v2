@@ -1,6 +1,6 @@
 import { logger } from '../core/logger.js'
-import { TICK, C3_FREQ, MIN_NOTE_RATIO } from '../core/constants.js'
-import { clamp, toFiniteNumber } from '../core/numbers.js'
+import { TICK, MIN_NOTE_RATIO } from '../core/constants.js'
+import { toFiniteNumber } from '../core/numbers.js'
 import { WAVE_TYPES } from './fx_values.js'
 
 /** Beats in one LFO cycle: `freq` counts cycles per 4 beats. */
@@ -13,18 +13,6 @@ export function safeDisconnect(node) {
     } catch (e) {
         logger.debug('Math', 'safeDisconnect: node already disconnected', e)
     }
-}
-
-/**
- * @param {number} detuneSemitones  detune in SEMITONES, clamped to +-1 (the
- *   worklet's own oscNDetune is in cents and is a different quantity — do not
- *   feed one to the other)
- */
-export function computeOscFrequency(noteRatio, octave = 0, detuneSemitones = 0) {
-    const nRatio = computeNoteRatio(noteRatio)
-    const oct = clamp(toFiniteNumber(octave, 0), -4, 4)
-    const det = clamp(toFiniteNumber(detuneSemitones, 0), -1, 1)
-    return C3_FREQ * nRatio * Math.pow(2, oct + det)
 }
 
 export function computeNoteRatio(fpitch) {
@@ -94,7 +82,7 @@ export function getLfoWaveformValue(phase, wave) {
     const p = phase - 0.25 - Math.floor(phase - 0.25)
 
     if (wave < 0.5) return Math.sin(2 * Math.PI * p) // Sine
-    if (wave < 1.5) return p < 0.25 ? p * 4 - 1 : p < 0.75 ? 3 - p * 4 : p * 4 - 5 // Tri
+    if (wave < 1.5) return p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4 // Tri
     if (wave < 2.5) return p * 2 - 1 // Saw
     if (wave < 3.5) return p < 0.5 ? 1 : -1 // Square
 
@@ -105,13 +93,6 @@ export function getLfoWaveformValue(phase, wave) {
     rng ^= rng >> 17
     rng ^= rng << 5
     return (rng | 0) / 2147483648
-}
-
-export function computeAccent(noteVelo, accentAmount = 0.5) {
-    const isAccented = noteVelo > 0.5
-    const accentMultiplier = isAccented ? 1 + accentAmount * 0.5 : 1
-    const accentFilterBoost = isAccented ? accentAmount * 2000 : 0
-    return { isAccented, accentMultiplier, accentFilterBoost }
 }
 
 const SYNC_NOTE_HZ = {

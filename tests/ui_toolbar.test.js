@@ -203,7 +203,6 @@ describe('Toolbar destroy()', () => {
 
         expect(document.getElementById('tb')).toBeNull()
         expect(toolbar.container).toBeNull()
-        expect(() => toolbar.checkOverflow()).not.toThrow()
     })
 
     it('stops reacting to bus events once destroyed', () => {

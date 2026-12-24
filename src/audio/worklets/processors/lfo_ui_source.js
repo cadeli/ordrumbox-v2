@@ -9,7 +9,7 @@ function toFinite(val, fallback) {
 function lfoWf(phase, wave) {
     const p = (phase - 0.25) - Math.floor(phase - 0.25);
     if (wave < 0.5) return Math.sin(2 * Math.PI * p);
-    if (wave < 1.5) return p < 0.25 ? p * 4 - 1 : (p < 0.75 ? 3 - p * 4 : p * 4 - 5);
+    if (wave < 1.5) return p < 0.25 ? p * 4 : (p < 0.75 ? 2 - p * 4 : p * 4 - 4);
     if (wave < 2.5) return p * 2 - 1;
     if (wave < 3.5) return p < 0.5 ? 1 : -1;
     const c = Math.floor(phase);

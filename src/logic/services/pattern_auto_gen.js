@@ -8,9 +8,11 @@
 // a single NOTE_CHANGE + PATTERN_CHANGE batch.
 
 import { appState } from '../../state/app_state.js'
-import { playbackEvents } from '../../state/event_bus.js'
+import { emitStructureChanged, playbackEvents } from '../../state/event_bus.js'
 import { DRUM_TYPES, detectTrackType } from '../../core/drum_taxonomy.js'
-import { filterEmptyMelodicTracks } from '../../core/tracks.js'
+import { filterEmptyMelodicTracks, makeRoomForTrack } from '../../core/tracks.js'
+import SongStructure from '../generators/song_structure.js'
+import { pickRandom } from '../../core/random.js'
 import { showToast } from '../../core/notify.js'
 import { EVENTS } from '../../core/events.js'
 
@@ -32,6 +34,16 @@ export class PatternAutoGen {
      */
     constructor(registry) {
         this.#registry = registry
+    }
+
+    /** @returns {readonly string[]} the styles a beat can be asked in */
+    get styles() {
+        return SongStructure.GENRES
+    }
+
+    /** @returns {readonly string[]} the scales its melodies can follow */
+    get scales() {
+        return SongStructure.SCALES
     }
 
     /**
@@ -83,6 +95,36 @@ export class PatternAutoGen {
     }
 
     /**
+     * A whole new beat on the selected pattern, mixed, in one undo step.
+     * @param {{genre?: string, keyOffset?: number, scale?: string}} [wishes] what is left out is drawn
+     * @returns {Promise<boolean>} whether the beat was made
+     */
+    async makeBeat(wishes = {}) {
+        const { cmd } = this.#registry
+        try {
+            await cmd.recordTransaction('Beat by the DJ', async () => {
+                const autoGen = await this.#registry.getAutoGenerator()
+                const genre = wishes.genre ?? pickRandom(SongStructure.GENRES)
+                cmd.setPatternBpm(appState.selectedPattern, SongStructure.randomTempo(genre))
+                this.#registry.seq?.applyTempo()
+                await autoGen.generatePattern({
+                    genre,
+                    keyOffset: wishes.keyOffset ?? SongStructure.randomKeyOffset(),
+                    scale: wishes.scale ?? SongStructure.randomScale(),
+                })
+                const autoMixer = await this.#registry.getAutoMixer()
+                await autoMixer.mixSelectedPattern()
+            })
+            return true
+        } catch (err) {
+            showToast('Auto-generation failed: ' + err.message, 'error')
+            return false
+        } finally {
+            emitStructureChanged([])
+        }
+    }
+
+    /**
      * ↻ Drum — regenerates the percussion family over the EXISTING tracks;
      * it never creates one and empties melodic leftovers are filtered out.
      */
@@ -119,6 +161,7 @@ export class PatternAutoGen {
 
             let track = pattern.tracks?.find((t) => detectTrackType(t.name) === trackType)
             if (!track) {
+                if (!makeRoomForTrack(pattern)) throw new Error('all the tracks of this pattern are taken')
                 if (!pattern._autoGenGenre) pattern._autoGenGenre = autoGen.structureGen.getRandomGenre()
                 const genre = pattern._autoGenGenre
                 const firstElement = autoGen.structureGen.getElement(0)

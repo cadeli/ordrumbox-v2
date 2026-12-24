@@ -31,7 +31,7 @@ const COMBOS = [
 test.describe('E2E-D : stepsPerBeat × beatCount page matrix', () => {
     for (const { stepsPerBeat, beatCount } of COMBOS) {
         test(`spb=${stepsPerBeat} beats=${beatCount} → toolbar pages = rendered pages`, async ({ page }) => {
-            await page.goto('/')
+            await page.goto('/?ui=classic')
             await page.locator('#waiting-screen-start-btn').click()
             await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
             await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })

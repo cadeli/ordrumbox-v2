@@ -21,7 +21,7 @@ import { clamp } from '../core/numbers.js'
  * @property {AutomationPoint[]} points - by step, one per step at most
  */
 
-/** What a lane can set. The last five have no control in this app: kept, not heard. */
+/** What a lane can set. The last three have no control in this app: kept, not heard. */
 export const AUTOMATION_TARGETS = Object.freeze([
     'mute',
     'solo',

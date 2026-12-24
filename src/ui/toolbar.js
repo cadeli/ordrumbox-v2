@@ -1,7 +1,6 @@
 import { appState } from '../state/app_state.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { injectUiCss } from './components/ui_utils.js'
-import { isMobileViewport } from '../core/constants.js'
 import { DRUM_TYPES, detectTrackType } from '../core/drum_taxonomy.js'
 import { getTracksArray } from '../core/tracks.js'
 import { Lifecycle } from '../core/lifecycle.js'
@@ -30,9 +29,6 @@ export default class Toolbar {
     #initialized = false
     #nextUndoDesc
     #nextRedoDesc
-    #ro
-    #overflowTimer
-    #checkOverflow
     #serviceRegistry
 
     constructor({ serviceRegistry: sr = null } = {}) {
@@ -156,14 +152,6 @@ export default class Toolbar {
         return this.#overflow.aboutBtn
     }
 
-    get settingsBtn() {
-        return this.#overflow.settingsBtn
-    }
-
-    get patternNameMobile() {
-        return this.#overflow.patternNameMobile
-    }
-
     injectCSS() {
         injectUiCss()
     }
@@ -179,7 +167,6 @@ export default class Toolbar {
         this.bindEvents()
         this.sync()
         this.#bindSyncEvents()
-        this.#setupOverflowObserver()
         this.#life.listen(document, 'keydown', (e) => this.#handleKeyboard(/** @type {KeyboardEvent} */ (e)))
     }
 
@@ -196,10 +183,6 @@ export default class Toolbar {
      */
     destroy() {
         this.#life.destroy()
-        this.#ro?.disconnect()
-        this.#ro = null
-        if (this.#overflowTimer) clearTimeout(this.#overflowTimer)
-        this.#overflowTimer = null
         this.#transport.destroy()
         this.#patternNav.destroy()
         this.#viewSwitch.destroy()
@@ -264,11 +247,6 @@ export default class Toolbar {
                 chords: tracks.some((t) => isAutoOn(t) && detectTrackType(t.name) === 'PIANO'),
             },
         })
-
-        this.#overflow.sync({
-            patternName: pat?.name ?? `Pattern ${appState.selectedPatternIdx + 1}`,
-            hasPattern: Boolean(pat),
-        })
     }
 
     /** @param {KeyboardEvent} e */
@@ -287,18 +265,17 @@ export default class Toolbar {
         this.container.id = 'tb'
 
         const brand = document.createElement('span')
-        brand.className = 'tb-brand tb-hide-mobile'
+        brand.className = 'tb-brand'
         brand.textContent = 'orDrumbox'
 
         const { startBtn, modeWrap, bpmWrap, beatsWrap } = this.#transport.createDOM()
         const { patWrap, pageWrap, kitWrap } = this.#patternNav.createDOM()
         const { genWrap, undoWrap, viewWrap } = this.#viewSwitch.createDOM()
-        const { toolsBtn, aboutBtn, settingsBtn } = this.#overflow.createDOM()
+        const { toolsBtn, aboutBtn } = this.#overflow.createDOM()
 
         this.container.appendChild(brand)
         this.container.appendChild(startBtn)
         this.container.appendChild(modeWrap)
-        this.container.appendChild(this.#overflow.patternNameMobile)
         this.container.appendChild(bpmWrap)
         this.container.appendChild(patWrap)
         this.container.appendChild(pageWrap)
@@ -314,7 +291,6 @@ export default class Toolbar {
         this.container.appendChild(viewWrap)
         this.container.appendChild(toolsBtn)
         this.container.appendChild(aboutBtn)
-        this.container.appendChild(settingsBtn)
         document.body.appendChild(this.container)
     }
 
@@ -323,25 +299,5 @@ export default class Toolbar {
         this.#patternNav.bindEvents()
         this.#viewSwitch.bindEvents()
         this.#overflow.bindEvents()
-    }
-
-    #setupOverflowObserver() {
-        const isMobile = () => isMobileViewport()
-        const check = () => {
-            if (!this.container) return
-            const overflowing = isMobile() && this.container.scrollWidth > this.container.clientWidth + 1
-            this.container.classList.toggle('tb-overflow', overflowing)
-        }
-        if (typeof ResizeObserver !== 'undefined') {
-            this.#ro = new ResizeObserver(check)
-            this.#ro.observe(this.container)
-        }
-        this.#life.listen(window, 'resize', check)
-        this.#checkOverflow = check
-        this.#overflowTimer = setTimeout(check, 0)
-    }
-
-    checkOverflow() {
-        this.#checkOverflow?.()
     }
 }

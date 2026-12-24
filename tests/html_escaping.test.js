@@ -13,7 +13,6 @@ import { DrumkitService } from '../src/logic/services/drumkit_service.js'
 import { escapeHtml, renderOptions } from '../src/ui/components/ui_utils.js'
 import SoundSection from '../src/ui/track_editor/sound_section.js'
 import DrumkitManager from '../src/ui/drumkit_manager.js'
-import MobileTabBar from '../src/ui/mobile_tab_bar.js'
 
 const MALICIOUS = '" onmouseover="window.__pwned=1'
 const SOUND_URL = 'kits/evil/pwn.wav'
@@ -119,15 +118,5 @@ describe('HTML escaping in innerHTML fragments', () => {
         expect(html).toContain('&quot;')
         expect(html).not.toContain('onmouseover="window.__pwned=1"')
         dm.destroy()
-    })
-
-    it('mobile tab bar builds its labels with textContent (no HTML interpolation)', () => {
-        const bar = new MobileTabBar()
-        bar.init()
-        const btns = bar.container.querySelectorAll('.mtb-btn')
-        expect(btns.length).toBeGreaterThan(0)
-        expect(btns[0].innerHTML).not.toContain('<span>')
-        expect(btns[0].textContent.length).toBeGreaterThan(0)
-        bar.destroy()
     })
 })

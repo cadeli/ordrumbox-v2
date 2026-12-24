@@ -562,6 +562,9 @@ export const tools = [
                         delayTime: num('delayTime', 'Delay time (beat multiplier, e.g. 1 = one beat)'),
                         delayDepth: num('delayDepth', 'Delay wet/dry mix'),
                         delayOn: bool('Delay enabled'),
+                        echoSend: num('echoSend', 'Level sent to the shared echo'),
+                        reverbSend: num('reverbSend', 'Level sent to the shared reverb'),
+                        saturationSend: num('saturationSend', 'Level sent to the shared saturation'),
                         saturationType: {
                             type: 'string',
                             enum: ['soft', 'hard', 'tape'],

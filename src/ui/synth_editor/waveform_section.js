@@ -5,6 +5,8 @@ import { WAVE_BUFFER } from './synth_editor_constants.js'
 import { color, rgba } from '../theme.js'
 import { clamp } from '../../core/numbers.js'
 import { getLfoWaveformValue } from '../../audio/math.js'
+import { waveShape } from '../../audio/wavetables.js'
+import { isRouted, lfoRoutes } from '../../audio/legacy_modulation.js'
 
 const FM_DEPTH_SCALE = 0.08
 
@@ -51,22 +53,10 @@ export default class WaveformSection {
         this.#updateModuleTrace()
     }
 
-    /** Returns wave value [-1,1] for a given normalized phase [0,1). */
-    #waveAtPhase(wave, p, cycle = 0) {
-        switch (wave) {
-            case 'sine':
-                return Math.sin(2 * Math.PI * p)
-            case 'square':
-                return Math.sin(2 * Math.PI * p) >= 0 ? 1 : -1
-            case 'sawtooth':
-                return 2 * p - 1
-            case 'triangle':
-                return 4 * Math.abs(p - 0.5) - 1
-            case 'random':
-                return getLfoWaveformValue(cycle + p, 4)
-            default:
-                return Math.sin(2 * Math.PI * p)
-        }
+    /** Returns the value [-1,1] of an oscillator for a given normalized phase [0,1). */
+    #waveAtPhase({ wave, width }, p, cycle = 0) {
+        // random holds one value a cycle: its number counts, not only its phase
+        return wave === 'random' ? getLfoWaveformValue(cycle + p, 4) : waveShape(wave, p, width)
     }
 
     /** @param {CanvasRenderingContext2D} ctx @param {number} w @param {number} mid */
@@ -80,29 +70,15 @@ export default class WaveformSection {
         // the length of the scratch buffer, NOT a sample rate (no time axis here)
         const sampleCount = WAVE_BUFFER.length
 
-        const lfo1 = draft.bypassLfo1 ? null : draft.lfo
-        const lfo2 = draft.bypassLfo2 ? null : draft.lfo2
-        const lfo1Mod = lfo1 ? this.#model.computeLfoMod(lfo1) : 0
-        const lfo2Mod = lfo2 ? this.#model.computeLfoMod(lfo2) : 0
+        const moved = this.#model.lfoModulations()
+        const modulation = (i, key) => moved.get(`vco${i + 1}.${key}`) ?? 0
 
         const freqMult = vcos.map((v, i) => {
-            let octave = v.octave
-            let detune = v.detune
-            const vcoKey = `vco${i + 1}`
-            if (draft.lfo?.target === `${vcoKey}.octave`) octave += lfo1Mod
-            if (draft.lfo2?.target === `${vcoKey}.octave`) octave += lfo2Mod
-            if (draft.lfo?.target === `${vcoKey}.detune`) detune += lfo1Mod
-            if (draft.lfo2?.target === `${vcoKey}.detune`) detune += lfo2Mod
-            return Math.pow(2, octave) * Math.pow(2, detune / 1200)
+            const octave = v.octave + v.semitone / 12 + modulation(i, 'octave')
+            return Math.pow(2, octave + (v.detune + modulation(i, 'detune')) / 1200)
         })
 
-        const gainMod = vcos.map((v, i) => {
-            let g = v.gain
-            const vcoKey = `vco${i + 1}`
-            if (draft.lfo?.target === `${vcoKey}.gain`) g += lfo1Mod
-            if (draft.lfo2?.target === `${vcoKey}.gain`) g += lfo2Mod
-            return clamp(g, 0, 1)
-        })
+        const gainMod = vcos.map((v, i) => clamp(v.gain + modulation(i, 'gain'), 0, 1))
 
         const baseInc = cycles / sampleCount
         const inc = freqMult.map((fm) => baseInc * fm)
@@ -110,8 +86,8 @@ export default class WaveformSection {
         const phase = [0, 0, 0]
         const cycle = [0, 0, 0]
         for (let i = 0; i < sampleCount; i++) {
-            const rawO2 = this.#waveAtPhase(vcos[1].wave, phase[1], cycle[1])
-            const rawO3 = this.#waveAtPhase(vcos[2].wave, phase[2], cycle[2])
+            const rawO2 = this.#waveAtPhase(vcos[1], phase[1], cycle[1])
+            const rawO3 = this.#waveAtPhase(vcos[2], phase[2], cycle[2])
 
             let f1 = inc[0],
                 f2 = inc[1]
@@ -132,7 +108,7 @@ export default class WaveformSection {
                         f1 += (rawO2 + rawO3) * fmDepth
                         break
                     case 4: {
-                        const rawO1 = this.#waveAtPhase(vcos[0].wave, phase[0], cycle[0])
+                        const rawO1 = this.#waveAtPhase(vcos[0], phase[0], cycle[0])
                         f1 += rawO2 * fmDepth
                         f2 += rawO1 * fmDepth
                         break
@@ -153,10 +129,13 @@ export default class WaveformSection {
             phase[1] -= step1
             phase[2] -= step2
 
-            const val0 = this.#waveAtPhase(vcos[0].wave, phase[0], cycle[0])
-            const val1 = this.#waveAtPhase(vcos[1].wave, phase[1], cycle[1])
-            const val2 = this.#waveAtPhase(vcos[2].wave, phase[2], cycle[2])
-            const sub = (draft.subGain ?? 0) > 0 ? this.#waveAtPhase('sine', (phase[0] * 0.5) % 1) * draft.subGain : 0
+            const val0 = this.#waveAtPhase(vcos[0], phase[0], cycle[0])
+            const val1 = this.#waveAtPhase(vcos[1], phase[1], cycle[1])
+            const val2 = this.#waveAtPhase(vcos[2], phase[2], cycle[2])
+            const sub =
+                (draft.subGain ?? 0) > 0
+                    ? waveShape(draft.vco1?.subWave ?? 'sine', (phase[0] * 0.5) % 1) * draft.subGain
+                    : 0
 
             let sample = val0 * gainMod[0] + val1 * gainMod[1] + val2 * gainMod[2] + sub
             const drive = draft.filter?.drive ?? draft.drive ?? 0
@@ -197,7 +176,9 @@ export default class WaveformSection {
                 wave: v.wave ?? 'sine',
                 gain: v.gain ?? (n === 1 ? 1 : 0),
                 octave: v.octave ?? 0,
+                semitone: v.semitone ?? 0,
                 detune: v.detune ?? 0,
+                width: v.width ?? 0.5,
             }
         })
     }
@@ -206,9 +187,6 @@ export default class WaveformSection {
         const d = this.#model.draft
         if (!d) return []
         const vcos = this.#buildVcoArray()
-        const lfo1Target = d.lfo?.target ?? 'NOT'
-        const lfo2Target = d.lfo2?.target ?? 'NOT'
-        const modTgt = d.modEnvelope?.target ?? 'off'
         const filtEnvAmt = d.filterEnv?.filterEnvelopeAmount ?? d.filter?.filterEnvelopeAmount ?? 0
         const mods = [
             { label: 'VCO1', active: vcos[0].gain > 0.01 },
@@ -216,10 +194,10 @@ export default class WaveformSection {
             { label: 'VCO3', active: vcos[2].gain > 0.01 },
             { label: 'Flt', active: !d.bypassFilter },
             { label: 'Env', active: !d.bypassEnv },
-            { label: 'LFO1', active: !d.bypassLfo1 && lfo1Target !== 'NOT' && (d.lfo?.depth ?? 0) > 0 },
-            { label: 'LFO2', active: !d.bypassLfo2 && lfo2Target !== 'NOT' && (d.lfo2?.depth ?? 0) > 0 },
+            { label: 'LFO1', active: !d.bypassLfo1 && isRouted(d, 'lfo1') },
+            { label: 'LFO2', active: !d.bypassLfo2 && isRouted(d, 'lfo2') },
             { label: 'FM', active: !d.bypassFm && (d.fm?.amount ?? 0) > 0.001 },
-            { label: 'Mod', active: !d.bypassModEnv && modTgt !== 'off' },
+            { label: 'Mod', active: !d.bypassModEnv && isRouted(d, 'modEnv') },
             { label: 'Ns', active: !d.bypassNoise && (d.noise?.mix ?? 0) > 0.001 },
             { label: 'FltEnv', active: !d.bypassFilterEnv && filtEnvAmt > 0.001 },
         ]
@@ -305,12 +283,9 @@ export default class WaveformSection {
         let fc = clamp(flt.freq ?? 400, 20, 20000)
         let Q = clamp(flt.Q ?? 1, 0.1, 24)
 
-        const lfo1 = draft.bypassLfo1 ? null : draft.lfo
-        const lfo2 = draft.bypassLfo2 ? null : draft.lfo2
-        if (lfo1?.target === 'filter.freq') fc += this.#model.computeLfoMod(lfo1)
-        if (lfo2?.target === 'filter.freq') fc += this.#model.computeLfoMod(lfo2)
-        if (lfo1?.target === 'filter.Q') Q += this.#model.computeLfoMod(lfo1)
-        if (lfo2?.target === 'filter.Q') Q += this.#model.computeLfoMod(lfo2)
+        const moved = this.#model.lfoModulations()
+        fc += moved.get('filter.freq') ?? 0
+        Q += moved.get('filter.Q') ?? 0
         fc = clamp(fc, 20, 20000)
         Q = clamp(Q, 0.1, 24)
 
@@ -380,14 +355,11 @@ export default class WaveformSection {
             }
         }
 
-        const lfo1raw = draft.lfo ?? {}
-        const lfo2raw = draft.lfo2 ?? {}
-        const isLfo1Filter = lfo1raw.target === 'filter.freq' && !draft.bypassLfo1 && (lfo1raw.depth ?? 0) > 0
-        const isLfo2Filter = lfo2raw.target === 'filter.freq' && !draft.bypassLfo2 && (lfo2raw.depth ?? 0) > 0
-
-        if (isLfo1Filter || isLfo2Filter) {
-            const lfoDepth = Math.max(isLfo1Filter ? (lfo1raw.depth ?? 0) : 0, isLfo2Filter ? (lfo2raw.depth ?? 0) : 0)
-            const modHz = lfoDepth * 1000
+        const swings = lfoRoutes(draft).filter(
+            ({ lfo, target }) => target === 'filter.freq' && !draft[lfo === 'lfo' ? 'bypassLfo1' : 'bypassLfo2'],
+        )
+        if (swings.length > 0) {
+            const modHz = Math.max(...swings.map(({ amount }) => Math.abs(amount))) * 1000
             const fcMin = Math.max(20, fc - modHz)
             const fcMax = Math.min(20000, fc + modHz)
 

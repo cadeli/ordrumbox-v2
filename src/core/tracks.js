@@ -1,5 +1,6 @@
 import { createStepSignatureMap, getNoteAbsoluteStep } from './notes.js'
 import { isMelodicTrack } from './drum_taxonomy.js'
+import { TRACK_COUNT } from './constants.js'
 
 /**
  * Returns the tracks of a pattern as an array, regardless of
@@ -13,6 +14,46 @@ export function getTracksArray(pattern) {
     return /** @type {import('../model/track_schema.js').Track[]} */ (
         Array.isArray(pattern.tracks) ? pattern.tracks : Object.values(pattern.tracks)
     )
+}
+
+/** @param {{notes?: any}} track */
+const isEmpty = (track) => Object.keys(track?.notes ?? {}).length === 0
+
+/** Whether a pattern has all its tracks. @param {{tracks?: object|object[]}} pattern */
+export const isTrackListFull = (pattern) => getTracksArray(pattern).length >= TRACK_COUNT
+
+/**
+ * Places of the tracks to show. A pattern may come with more than TRACK_COUNT of them (a
+ * demo, a MIDI file, an older one): its last empty tracks are then left out, never one
+ * that has notes, since it is heard.
+ *
+ * @param {Array<{notes?: any}>} tracks
+ * @param {number} [keptIdx] the last empty track to leave out: the one being edited
+ * @returns {number[]}
+ */
+export function shownTrackIdxs(tracks, keptIdx = -1) {
+    const shown = tracks.map((_, trackIdx) => trackIdx)
+    for (let i = tracks.length - 1; i >= 0 && shown.length > TRACK_COUNT; i--) {
+        if (i !== keptIdx && isEmpty(tracks[i])) shown.splice(i, 1)
+    }
+    if (shown.length > TRACK_COUNT && isEmpty(tracks[keptIdx])) return shown.filter((i) => i !== keptIdx)
+    return shown
+}
+
+/**
+ * Makes room for one more track, at the expense of the last empty one when there are
+ * already TRACK_COUNT.
+ *
+ * @param {{tracks?: any}} pattern
+ * @returns {boolean} false when every track has notes
+ */
+export function makeRoomForTrack(pattern) {
+    if (!isTrackListFull(pattern)) return true
+    const tracks = getTracksArray(pattern)
+    const emptyIdx = tracks.map(isEmpty).lastIndexOf(true)
+    if (tracks.length > TRACK_COUNT || emptyIdx < 0) return false
+    pattern.tracks = tracks.filter((_, i) => i !== emptyIdx)
+    return true
 }
 
 /**

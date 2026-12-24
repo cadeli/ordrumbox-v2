@@ -1,0 +1,76 @@
+{
+    "instrument": "BASS",
+    "style": "electro",
+    "masterVolume": 0.8,
+    "vco1": {
+        "gain": 0.8,
+        "octave": -1,
+        "detune": 0,
+        "wave": "square"
+    },
+    "vco2": {
+        "gain": 0.3,
+        "octave": -1,
+        "detune": 0,
+        "wave": "sawtooth"
+    },
+    "vco3": {
+        "gain": 0,
+        "octave": -2,
+        "detune": 0,
+        "wave": "sine"
+    },
+    "subGain": 0.2,
+    "pitchPunch": 0,
+    "filter": {
+        "type": "lowpass",
+        "freq": 250,
+        "Q": 2.0,
+        "drive": 0.05,
+        "slope": 24
+    },
+    "filterEnv": {
+        "filterEnvelopeAmount": 0.15,
+        "attack": 0.002,
+        "decay": 0.18,
+        "sustain": 0.15,
+        "release": 0.08
+    },
+    "fm": {
+        "amount": 0,
+        "algo": 0
+    },
+    "noise": {
+        "mix": 0,
+        "filterType": "highpass",
+        "filterFreq": 1000,
+        "filterQ": 1
+    },
+    "envelope": {
+        "attack": 0.003,
+        "decay": 0.3,
+        "sustain": 0.75,
+        "release": 0.08
+    },
+    "lfo": {
+        "wave": "sine",
+        "freq": 0,
+        "sync": "off"
+    },
+    "lfo2": {
+        "wave": "sine",
+        "freq": 0,
+        "sync": "off"
+    },
+    "modEnvelope": {
+        "attack": 0.005,
+        "decay": 0.12,
+        "sustain": 0,
+        "release": 0.1
+    },
+    "voice": {
+        "mode": "mono",
+        "glide": 0.0,
+        "accent": 0.0
+    }
+}

@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 test.describe('E2E-A : Cold start → first sound', () => {
     test('loadSong + init + first tick triggers at least one flatNote', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
 
         const startBtn = page.locator('#waiting-screen-start-btn')
         await expect(startBtn).toBeVisible()
@@ -35,7 +35,7 @@ test.describe('E2E-A : Cold start → first sound', () => {
     })
 
     test('audio context transitions to "running" after Start click', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
 
         const startBtn = page.locator('#waiting-screen-start-btn')
         await startBtn.click()
@@ -65,7 +65,7 @@ test.describe('E2E-A : Cold start → first sound', () => {
     })
 
     test('tracks have sampleIds assigned (auto-assign on first start)', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
 
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })

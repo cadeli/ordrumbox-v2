@@ -191,7 +191,7 @@ test.describe.serial('Full session lifecycle', () => {
         page.on('console', (message) => pageLogs.push(message.text()))
         // T2 asserts the boot auto-assign report, which is an info-level log of
         // the AutoAssign tag — opened here with ?log= (survives the reload).
-        await bootApp(page, '?log=AutoAssign:info')
+        await bootApp(page, '?ui=classic&log=AutoAssign:info')
         dialogs = installDialogHandler(page)
     })
 
@@ -763,7 +763,7 @@ test.describe.serial('Full session lifecycle', () => {
             await knobSet(dialogs, ss, 'envelope.release', 0.25)
             await knobSet(dialogs, ss, 'masterVolume', 0.9)
             await knobSet(dialogs, ss, 'subGain', 0.3)
-            await knobSet(dialogs, ss, 'pitchPunch', 0.5)
+            await knobSet(dialogs, ss, 'pitchEnv.amount', 12)
 
             await expectNumber(() => synthField(page, 'BASS_ANALOG', 'envelope', 'attack'), 0.02)
             await expectNumber(() => synthField(page, 'BASS_ANALOG', 'envelope', 'decay'), 0.15)
@@ -771,7 +771,7 @@ test.describe.serial('Full session lifecycle', () => {
             await expectNumber(() => synthField(page, 'BASS_ANALOG', 'envelope', 'release'), 0.25)
             await expectNumber(() => synthField(page, 'BASS_ANALOG', 'masterVolume'), 0.9)
             await expectNumber(() => synthField(page, 'BASS_ANALOG', 'subGain'), 0.3)
-            await expectNumber(() => synthField(page, 'BASS_ANALOG', 'pitchPunch'), 0.5)
+            await expectNumber(() => synthField(page, 'BASS_ANALOG', 'pitchEnv', 'amount'), 12)
         })
 
         await test.step('phase 8 — back to the grid, persist and snapshot', async () => {

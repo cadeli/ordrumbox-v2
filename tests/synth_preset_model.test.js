@@ -2,7 +2,7 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SynthPresetModel from '../src/ui/synth_editor/synth_preset_model.js'
-import WorkletSynthVoice from '../src/audio/voices/worklet_synth_voice.js'
+import { playSynth } from './helpers/synth_note.js'
 import { cacheGeneratedSounds } from '../src/cache/idb_cache.js'
 
 vi.mock('../src/cache/idb_cache.js', () => ({
@@ -93,23 +93,14 @@ describe('loadPreset', () => {
                 modEnvelope: { target: 'pitch' },
             },
         ],
-    ])('opening %s does not change what it plays', (_name, preset) => {
-        const heard = (sound) => {
-            const postMessage = vi.fn()
-            const voice = new WorkletSynthVoice(/** @type {any} */ ({}), /** @type {any} */ ({}), sound)
-            voice.workletNode = { port: { postMessage } }
-            voice.updateGeneratedSound(sound)
-            const params = { ...postMessage.mock.calls[0][0] }
-            // the pitch of a silent oscillator is not heard
-            for (const n of [1, 2, 3]) if (!params[`osc${n}Gain`]) delete params[`osc${n}Freq`]
-            return params
-        }
+    ])('opening %s does not change what it plays', async (_name, preset) => {
+        const heard = async (sound) => (await playSynth(sound, { seconds: 0.1 })).left
         const { model } = makeModel({ P: preset })
-        const before = heard(preset)
+        const before = await heard(preset)
 
         model.loadPreset('P')
 
-        expect(heard(model.draft)).toEqual(before)
+        expect(await heard(model.draft)).toEqual(before)
     })
 
     it('returns false for a missing key and keeps the session', () => {
@@ -254,29 +245,30 @@ describe('revert / clearSession', () => {
     })
 })
 
-describe('computeLfoMod', () => {
-    it('returns 0 for NOT target, zero depth or zero freq', () => {
-        const { model } = makeModel()
-        expect(model.computeLfoMod({ target: 'NOT', wave: 'sine', freq: 1, depth: 1 }, 0)).toBe(0)
-        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0 }, 0)).toBe(0)
-        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 0, depth: 1 }, 0)).toBe(0)
+describe('lfoModulations', () => {
+    const modulations = (preset, time) => {
+        const { model } = makeModel({ P: makeSound(preset) })
+        model.loadPreset('P')
+        return Object.fromEntries(model.lfoModulations(time))
+    }
+    const lfo = { wave: 'square', freq: 1 }
+
+    it('moves nothing without a target, a depth or a rate', () => {
+        expect(modulations({ lfo: { ...lfo, target: 'NOT', depth: 1 } }, 0)).toEqual({})
+        expect(modulations({ lfo: { ...lfo, target: 'vco1.octave', depth: 0 } }, 0)).toEqual({})
+        expect(modulations({ lfo: { ...lfo, freq: 0, target: 'vco1.octave', depth: 1 } }, 0)).toEqual({})
+        expect(modulations({ lfo: { ...lfo, target: 'vco1.octave', depth: 1 }, bypassLfo1: true }, 0)).toEqual({})
     })
 
-    it('scales a sine modulation by depth and the target scale', () => {
-        const { model } = makeModel()
-        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(
-            -0.5,
-            5,
-        )
-        expect(model.computeLfoMod({ target: 'filter.freq', wave: 'sine', freq: 1, depth: 0.5 }, 0)).toBeCloseTo(
-            -500,
-            5,
-        )
-    })
-
-    it('falls back to the audio context time when no time is given', () => {
-        const { model } = makeModel()
-        // serviceRegistry.audioCtx.currentTime = 0, freq=1 → same as time 0
-        expect(model.computeLfoMod({ target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0.5 })).toBeCloseTo(-0.5, 5)
+    it('adds up what the target and the matrix route, in the unit of each control', () => {
+        const matrix = {
+            ...{ source1: 'lfo1', target1: 'filter.freq', amount1: 0.25 },
+            ...{ source2: 'lfo1', target2: 'vco1.octave', amount2: 0.5 },
+        }
+        const now = modulations({ lfo: { ...lfo, target: 'filter.freq', depth: 0.5 }, matrix }, 0)
+        expect(Math.abs(now['filter.freq'])).toBeCloseTo(750, 5)
+        expect(Math.abs(now['vco1.octave'])).toBeCloseTo(0.5, 5)
+        const later = modulations({ lfo: { ...lfo, target: 'filter.freq', depth: 0.5 } }, 0.5)
+        expect(Math.sign(later['filter.freq'])).toBe(-Math.sign(now['filter.freq']))
     })
 })

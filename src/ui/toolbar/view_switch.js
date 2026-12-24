@@ -112,7 +112,7 @@ export default class ViewSwitch {
 
         // ── Undo/Redo buttons ────────────────────────────────────
         const undoWrap = document.createElement('div')
-        undoWrap.className = 'tb-group tb-undo-group tb-hide-mobile'
+        undoWrap.className = 'tb-group tb-undo-group'
         const undoLabel = document.createElement('span')
         undoLabel.className = 'tb-label'
         undoLabel.textContent = 'History'
@@ -135,7 +135,7 @@ export default class ViewSwitch {
 
         // ── View buttons ────────────────────────────────────────
         const viewWrap = document.createElement('div')
-        viewWrap.className = 'tb-group tb-hide-mobile'
+        viewWrap.className = 'tb-group'
         const viewLabel = document.createElement('span')
         viewLabel.className = 'tb-label'
         viewLabel.textContent = 'View'

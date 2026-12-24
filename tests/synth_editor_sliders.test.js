@@ -339,61 +339,6 @@ describe('SynthEditor — LFO animation', () => {
         trackEditor.setTrack(mockTrack, 0)
     })
 
-    it('_computeLfoModreturns correct modulation for vco1.octave target', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0.5 }
-
-        // At t=0, freq=1: phase=(0*1)%1=0
-        // getLfoWaveformValue(0, 0=sine): p=(0-0.25)-floor(-0.25)=0.75, sin(2pi*0.75)=-1
-        // raw = -1 * 0.5 = -0.5, scale=1 -> -0.5
-        const mod = se.model.computeLfoMod(lfo, 0)
-        expect(mod).toBeCloseTo(-0.5, 5)
-    })
-
-    it('_computeLfoModreturns modulation scaled by depth and target scale', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'vco1.octave', wave: 'sine', freq: 1, depth: 1.0 }
-
-        serviceRegistry.audioCtx = { currentTime: 0.25 }
-        // phase = 0.25*1 % 1 = 0.25
-        // getLfoWaveformValue(0.25, 0=sine): p=(0.25-0.25)=0, sin(0)=0
-        // raw = 0 * 1.0 = 0, scale=1 → 0
-        const mod = se.model.computeLfoMod(lfo, 0.25)
-        expect(mod).toBe(0)
-    })
-
-    it('_computeLfoModreturns 0 when target is NOT', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'NOT', wave: 'sine', freq: 1, depth: 1.0 }
-        expect(se.model.computeLfoMod(lfo, 0)).toBe(0)
-    })
-
-    it('_computeLfoModreturns 0 when depth is 0', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'vco1.octave', wave: 'sine', freq: 1, depth: 0 }
-        expect(se.model.computeLfoMod(lfo, 0)).toBe(0)
-    })
-
-    it('_computeLfoModreturns 0 when freq is 0', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'vco1.octave', wave: 'sine', freq: 0, depth: 1.0 }
-        expect(se.model.computeLfoMod(lfo, 0)).toBe(0)
-    })
-
-    it('_computeLfoModapplies correct scale for filter.freq target', async () => {
-        await trackEditor.synthEditor.showPanel()
-        const se = trackEditor.synthEditor
-        const lfo = { target: 'filter.freq', wave: 'sine', freq: 1, depth: 0.5 }
-
-        // phase = 0.25 → sine = 0 → mod = 0 * 0.5 * 1000 = 0
-        expect(se.model.computeLfoMod(lfo, 0.25)).toBe(0)
-    })
-
     it('_updateLfoKnobs updates vco1.octave knob when LFO targets it', async () => {
         await trackEditor.synthEditor.showPanel()
         const se = trackEditor.synthEditor

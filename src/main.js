@@ -1,5 +1,6 @@
 import './ui/styles.css'
 import './ui/cartoon.css'
+import './ui/mobile/mobile.css'
 import './ui/toast.js'
 import './bootstrap/services.js'
 import { createAndInitPanels } from './bootstrap/panels.js'
@@ -13,8 +14,14 @@ import { getServices } from './state/service_loader.js'
 import { soundRegistry } from './state/sound_registry.js'
 import { playbackEvents } from './state/event_bus.js'
 import { EVENTS } from './core/events.js'
+import { DEFAULT_COLOR_SCHEME, usesShell } from './core/constants.js'
 
 const services = getServices()
+
+/** The stored scheme, except in the shell, which only exists in Cartoon. */
+function showColorScheme() {
+    applyColorScheme(usesShell() ? DEFAULT_COLOR_SCHEME : soundRegistry.settings.colorScheme)
+}
 
 /**
  * Kicks the settings fetch before anything else (loadSettings is single-flight,
@@ -29,9 +36,7 @@ const services = getServices()
 function primeColorScheme() {
     void services.resourcesLoader
         .loadSettings()
-        .then(() => {
-            applyColorScheme(soundRegistry.settings.colorScheme)
-        })
+        .then(showColorScheme)
         .catch(() => {
             // loadSettings() logs its own failures and falls back to defaults;
             // this only keeps a hypothetical rejection from going unhandled —
@@ -46,9 +51,8 @@ export function init() {
     // The 'c' shortcut cycles soundRegistry.settings.colorScheme and emits;
     // keyboard_shortcuts.js must not import ui/, so the scheme is applied
     // here, next to primeColorScheme().
-    playbackEvents.on(EVENTS.COLOR_SCHEME_CHANGE, (scheme) => {
-        applyColorScheme(scheme)
-    })
+    playbackEvents.on(EVENTS.COLOR_SCHEME_CHANGE, showColorScheme)
+    playbackEvents.on(EVENTS.VIEW_CHANGED, showColorScheme)
     initGlobalListeners({
         getCmd: () => services.cmd,
         getSeq: () => services.seq,

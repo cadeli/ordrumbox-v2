@@ -1,6 +1,7 @@
 import { appState } from '../../state/app_state.js'
 import { clamp } from '../../core/numbers.js'
 import { detectTrackType } from '../../core/drum_taxonomy.js'
+import { isTrackListFull, shownTrackIdxs } from '../../core/tracks.js'
 import CowbellGenerator from './cowbell_generator.js'
 import BassGenerator from './bass_generator.js'
 import ClapGenerator from './clap_generator.js'
@@ -134,13 +135,15 @@ export default class AutoGenerator {
             )
 
             if (!pattern.tracks || pattern.tracks.length === 0) {
-                for (const [trackName, config] of Object.entries(structure)) {
+                for (const [trackName, config] of SongStructure.fitted(structure)) {
                     const track = this.#registry.cmd.addTrack(pattern, trackName)
                     logger.info(AutoGenerator.TAG, `  track=${trackName}, variant=${config}`)
                     await this.generateTrack(track, config, this.#randomDensity(track), pattern, harmony)
                 }
             } else {
-                for (const track of pattern.tracks) {
+                // a track left out of the desk is not filled behind the user's back
+                for (const trackIdx of shownTrackIdxs(pattern.tracks)) {
+                    const track = pattern.tracks[trackIdx]
                     const config = this.#findTrackConfig(structure, track)
                     if (config) {
                         logger.info(AutoGenerator.TAG, `  track=${track.name}, variant=${config}`)
@@ -150,7 +153,7 @@ export default class AutoGenerator {
             }
 
             const hasBassTrack = pattern.tracks.some((t) => detectTrackType(t.name) === 'BASS')
-            if (!hasBassTrack) {
+            if (!hasBassTrack && !isTrackListFull(pattern)) {
                 const bassTrack = this.#registry.cmd.addTrack(pattern, 'BASS')
                 bassTrack.useSoftSynth = false
                 bassTrack.useAutoAssignSound = true

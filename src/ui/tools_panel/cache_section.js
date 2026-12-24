@@ -4,7 +4,6 @@ import { showToast } from '../../core/notify.js'
 import { logger } from '../../core/logger.js'
 import { escapeHtml } from '../components/ui_utils.js'
 import { idbGet } from '../../core/idb.js'
-import { isMobileViewport } from '../../core/constants.js'
 import {
     getCacheStats,
     getCachedDrumkits,
@@ -137,7 +136,6 @@ export default class CacheSection {
                 songs: 'SONG',
                 generated_sounds: 'SYN',
             }
-            const isDesktop = !isMobileViewport()
 
             listEl.innerHTML = sorted
                 .map((e) => {
@@ -146,7 +144,7 @@ export default class CacheSection {
                     const size = formatBytes(e.size)
                     const kitName = e.type === 'samples' ? (urlToKit[e.key] ?? '') : ''
                     const tooltip = e.type === 'samples' && kitName ? `${e.key}\nDrumkit: ${kitName}` : e.key
-                    const canView = isDesktop && e.type !== 'samples'
+                    const canView = e.type !== 'samples'
                     return (
                         `<div class="tp-cache-item" title="${escapeHtml(tooltip)}">` +
                         `<span class="tp-cache-item-label">${label}</span>` +

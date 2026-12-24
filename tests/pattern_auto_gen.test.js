@@ -1,7 +1,7 @@
 // tests/pattern_auto_gen.test.js
 //
-// The orchestration formerly copy-pasted between ViewSwitch (toolbar) and
-// PatternSettingsPanel: the toggle shell, the drum flow and the melodic
+// The orchestration behind the generation buttons, of the toolbar and of the
+// mobile shell: the toggle shell, the drum flow and the melodic
 // track-creation flow all live in logic/services/pattern_auto_gen.js now.
 
 /** @vitest-environment jsdom */
@@ -56,6 +56,7 @@ vi.mock('../src/core/drum_taxonomy.js', () => ({
 
 vi.mock('../src/core/tracks.js', () => ({
     filterEmptyMelodicTracks: vi.fn((tracks) => tracks),
+    makeRoomForTrack: vi.fn(() => true),
 }))
 
 vi.mock('../src/core/notify.js', () => ({

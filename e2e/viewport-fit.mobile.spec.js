@@ -30,13 +30,11 @@ async function measureShell(page) {
             }
         }
         const doc = document.documentElement
-        const tabbarH = Math.round(parseFloat(getComputedStyle(doc).getPropertyValue('--tabbar-h')))
         return {
             vw: window.innerWidth,
             vh: window.innerHeight,
-            app: box(document.getElementById('app-main')),
-            tabBar: box(document.getElementById('mobile-tab-bar')),
-            tabbarH,
+            app: box(document.getElementById('mobile-shell')),
+            tabBar: box(document.querySelector('.mb-tabs')),
             scrollWidth: doc.scrollWidth,
             scrollHeight: doc.scrollHeight,
             appVh: getComputedStyle(doc).getPropertyValue('--app-vh').trim(),
@@ -61,15 +59,8 @@ for (const [orientation, size] of Object.entries(SIZES)) {
         expect(m.scrollWidth).toBeLessThanOrEqual(m.vw)
         expect(m.scrollHeight).toBeLessThanOrEqual(m.vh)
 
-        // The bottom tab bar sits exactly on the visible bottom edge, full
-        // width, and is exactly as tall as the --tabbar-h the panels clear
-        expect(m.tabbarH).toBeGreaterThan(0)
-        expect(m.tabBar).toEqual({
-            x: 0,
-            y: m.vh - m.tabbarH,
-            width: m.vw,
-            height: m.tabbarH,
-            bottom: m.vh,
-        })
+        // The tabs sit exactly on the visible bottom edge, full width, tall enough for a thumb
+        expect(m.tabBar).toMatchObject({ x: 0, width: m.vw, bottom: m.vh })
+        expect(m.tabBar.height).toBeGreaterThanOrEqual(44)
     })
 }

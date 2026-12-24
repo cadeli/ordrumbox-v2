@@ -5,7 +5,6 @@ import Mixer from '../src/audio/mixer.js'
 import { appState } from '../src/state/app_state.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
-import * as AudioMath from '../src/audio/math.js'
 import { makeParam, makeNode, installWorkletMocks } from './helpers/worklet_mocks.js'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -106,13 +105,6 @@ describe('Audio Graph Validity', () => {
                 const last = strip.stripNode.parameters.get('satDrive').setTargetAtTime.mock.calls.at(-1)[0]
                 expect(Number.isFinite(last)).toBe(true)
             }
-        })
-    })
-
-    describe('AudioMath Safety', () => {
-        it('computeOscFrequency always returns a finite number', () => {
-            expect(Number.isFinite(AudioMath.computeOscFrequency(1, NaN, Infinity))).toBe(true)
-            expect(Number.isFinite(AudioMath.computeOscFrequency(NaN, 0, 0))).toBe(true)
         })
     })
 

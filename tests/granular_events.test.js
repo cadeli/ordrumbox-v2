@@ -13,7 +13,6 @@ import TrackEditor from '../src/ui/track_editor.js'
 import PianoRollPanel from '../src/ui/piano_roll_panel.js'
 import SongPanel from '../src/ui/song_panel.js'
 import Toolbar from '../src/ui/toolbar.js'
-import PatternSettingsPanel from '../src/ui/pattern_settings_panel.js'
 import { applyFlatNotes } from '../src/patterns/flat_notes.js'
 import { EVENTS } from '../src/core/events.js'
 
@@ -232,22 +231,6 @@ describe('Granular patternChange events', () => {
             pp.init()
             pp.show()
             const spy = vi.spyOn(pp, 'sync')
-            playbackEvents.emit(EVENTS.PATTERN_STRUCTURE_CHANGE)
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('pattern_settings_panel responds to patternMetaChange', () => {
-            const psp = new PatternSettingsPanel()
-            psp.init()
-            const spy = vi.spyOn(psp, 'sync')
-            playbackEvents.emit(EVENTS.PATTERN_META_CHANGE)
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('pattern_settings_panel responds to patternStructureChange', () => {
-            const psp = new PatternSettingsPanel()
-            psp.init()
-            const spy = vi.spyOn(psp, 'sync')
             playbackEvents.emit(EVENTS.PATTERN_STRUCTURE_CHANGE)
             expect(spy).toHaveBeenCalled()
         })

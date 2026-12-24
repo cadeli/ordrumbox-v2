@@ -1,8 +1,7 @@
 import { playbackEvents } from '../state/event_bus.js'
 import { appState } from '../state/app_state.js'
 import { setViewMode, setPatternPanelHidden } from './components/ui_utils.js'
-import { isMobileViewport } from '../core/constants.js'
-import { removeLayout } from './mobile_track_layout.js'
+import { usesShell } from '../core/constants.js'
 import { EVENTS } from '../core/events.js'
 import { Lifecycle } from '../core/lifecycle.js'
 
@@ -11,18 +10,17 @@ import { Lifecycle } from '../core/lifecycle.js'
  *
  * `activePanel`: the one central panel the view keeps open (null = the
  * pattern grid is the workspace). `hidePattern`: the pattern grid is pushed
- * out. `hideTrackMobile`: the track editor is dropped on mobile viewports
- * (desktop always keeps it — the flag is only read under isMobileViewport()).
+ * out. `shell` is the only view wherever
+ * `usesShell()`: `mobile/mobile_shell.js` covers the screen, and every panel is closed under it.
  *
- * @type {Record<string, { activePanel: 'synth'|'proll'|'song'|null, hidePattern: boolean, hideTrackMobile: boolean }>}
+ * @type {Record<string, { activePanel: 'synth'|'proll'|'song'|null, hidePattern: boolean }>}
  */
 const VIEW_DEFS = {
-    edit: { activePanel: null, hidePattern: false, hideTrackMobile: false },
-    synth: { activePanel: 'synth', hidePattern: true, hideTrackMobile: true },
-    proll: { activePanel: 'proll', hidePattern: true, hideTrackMobile: true },
-    song: { activePanel: 'song', hidePattern: true, hideTrackMobile: false },
-    mobileSeq: { activePanel: null, hidePattern: false, hideTrackMobile: true },
-    mobileTrack: { activePanel: null, hidePattern: true, hideTrackMobile: false },
+    edit: { activePanel: null, hidePattern: false },
+    synth: { activePanel: 'synth', hidePattern: true },
+    proll: { activePanel: 'proll', hidePattern: true },
+    song: { activePanel: 'song', hidePattern: true },
+    shell: { activePanel: null, hidePattern: true },
 }
 
 /**
@@ -40,8 +38,6 @@ export default class ViewManager {
     #trackEditor
     #synthEditor
     #pianoRollPanel
-    #noteEditor
-    #patternSettingsPanel
     #outputPanel
     #songPanel
     #currentView
@@ -55,9 +51,7 @@ export default class ViewManager {
      *   trackEditor: import('./track_editor.js').default,
      *   synthEditor: import('./synth_editor.js').default,
      *   pianoRollPanel: import('./piano_roll_panel.js').default,
-     *   noteEditor: import('./note_editor.js').default,
      *   toolsPanel: import('./tools_panel.js').default,
-     *   patternSettingsPanel: import('./pattern_settings_panel.js').default,
      *   outputPanel: import('./output_panel.js').default,
      *   drumkitManager: import('./drumkit_manager.js').default,
      *   songPanel: import('./song_panel.js').default,
@@ -69,9 +63,7 @@ export default class ViewManager {
         trackEditor,
         synthEditor,
         pianoRollPanel,
-        noteEditor,
         toolsPanel,
-        patternSettingsPanel,
         outputPanel,
         drumkitManager,
         songPanel,
@@ -81,8 +73,6 @@ export default class ViewManager {
         this.#trackEditor = trackEditor
         this.#synthEditor = synthEditor
         this.#pianoRollPanel = pianoRollPanel
-        this.#noteEditor = noteEditor
-        this.#patternSettingsPanel = patternSettingsPanel
         this.#outputPanel = outputPanel
         this.#songPanel = songPanel
         this.#currentView = null
@@ -104,13 +94,13 @@ export default class ViewManager {
     init() {
         this.#life.reset()
 
-        // View switches (synth, edit, proll, mobile)
+        // View switches
         this.#life.sub(playbackEvents, EVENTS.SYNTH_TOGGLE, () => this.#switchTo('synth'))
         this.#life.sub(playbackEvents, EVENTS.EDIT_TOGGLE, () => this.#switchTo('edit'))
         this.#life.sub(playbackEvents, EVENTS.PROLL_TOGGLE, () => this.#switchTo('proll'))
         this.#life.sub(playbackEvents, EVENTS.SONG_TOGGLE, () => this.#switchTo('song'))
-        this.#life.sub(playbackEvents, EVENTS.MOBILE_SEQ_TOGGLE, () => this.#switchTo('mobileSeq'))
-        this.#life.sub(playbackEvents, EVENTS.MOBILE_TRACK_TOGGLE, () => this.#switchTo('mobileTrack'))
+        this.#life.listen(window, 'resize', () => this.#followViewport())
+        this.#life.sub(playbackEvents, EVENTS.ORIENTATION_CHANGE, () => this.#followViewport())
 
         // Slot panels — one listener per event, all routed through #toggleSlotPanel
         for (const [name, { event, panel }] of this.#slots) {
@@ -135,22 +125,14 @@ export default class ViewManager {
     #toggleSlotPanel(show, name, panel) {
         if (!panel) return
         if (show) {
+            // the shell has none of them
+            if (usesShell()) return
             this.#hideOtherSlotPanels(name)
-            if (isMobileViewport()) {
-                this.#currentView = name
-                this.#synthEditor.closePanelAndCommit()
-                this.#trackEditor.hide()
-                setPatternPanelHidden(true)
-            } else {
-                this.#ensureEditorsVisible()
-                if (this.#outputPanel?.isVisible && name !== 'master') this.#outputPanel.hide()
-            }
+            this.#ensureEditorsVisible()
+            if (this.#outputPanel?.isVisible && name !== 'master') this.#outputPanel.hide()
             panel.show()
         } else {
             panel.hide()
-            if (isMobileViewport() && this.#currentView === name) {
-                this.#currentView = 'mobileSeq'
-            }
             if (name !== 'master') this.#outputPanel?.show()
         }
     }
@@ -164,22 +146,22 @@ export default class ViewManager {
 
     // ── View switching ────────────────────────────────────────────────────
 
-    /** @param {import('./components/ui_utils.js').ViewName} view */
-    #switchTo(view) {
+    /** The window went from one kind of screen to the other: a tablet turned, a window resized. */
+    #followViewport() {
+        // nothing to follow until a first view was chosen
+        if (!this.#currentView || usesShell() === (this.#currentView === 'shell')) return
+        this.#switchTo('edit')
+        this.#toggleSlotPanel(true, 'master', this.#outputPanel)
+    }
+
+    /** @param {import('./components/ui_utils.js').ViewName} wanted what the shell shows as its one view */
+    #switchTo(wanted) {
+        const view = usesShell() ? 'shell' : wanted
         if (view === this.#currentView) return
-        const prev = this.#currentView
         this.#currentView = view
         this.#getResourcesLoader()?.saveSession?.()
 
-        this.#patternSettingsPanel?.hide?.()
-
-        if (prev === 'mobileTrack') {
-            removeLayout(this.#trackEditor.container)
-            this.#noteEditor?.hide()
-        }
-        if (isMobileViewport() && this.#slots.has(prev)) {
-            this.#hideOtherSlotPanels(null)
-        }
+        if (view === 'shell') this.#hideOtherSlotPanels(null)
 
         const def = VIEW_DEFS[view]
 
@@ -187,7 +169,7 @@ export default class ViewManager {
         if (def.activePanel !== 'proll') this.#pianoRollPanel.hide()
         if (def.activePanel !== 'song') this.#songPanel?.hide()
 
-        if (isMobileViewport() && def.hideTrackMobile) {
+        if (view === 'shell') {
             this.#trackEditor.hide()
         } else {
             this.#ensureEditorsVisible()
@@ -216,7 +198,7 @@ export default class ViewManager {
                 this.#trackEditor.sync()
             }
         }
-        this.#trackEditor.container?.style.setProperty('display', isMobileViewport() ? 'flex' : 'block')
+        this.#trackEditor.container?.style.setProperty('display', 'block')
         this.#trackEditor.container?.classList.add('pp-split')
     }
 

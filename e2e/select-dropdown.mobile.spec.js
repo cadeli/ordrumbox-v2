@@ -14,6 +14,22 @@ async function tapCenter(page, locator) {
     await page.touchscreen.tap(x + width / 2, y + height / 2)
 }
 
+/** Waits until the list no longer glides: the row a finger aims at must not move away. */
+async function settle(popup) {
+    let last = -1
+    await expect
+        .poll(
+            async () => {
+                const top = await popup.evaluate((el) => el.scrollTop)
+                const isStill = top === last
+                last = top
+                return isStill
+            },
+            { intervals: [150] },
+        )
+        .toBe(true)
+}
+
 /** Swipes up from the lower part of the popup, with real touch events. */
 async function swipeUp(page) {
     const { x, y, width, height } = await page.locator(POPUP).boundingBox()
@@ -47,6 +63,7 @@ for (const [name, find] of Object.entries(LISTS)) {
         await swipeUp(page)
         await expect.poll(() => popup.evaluate((el) => el.scrollTop)).toBeGreaterThan(20)
         expect(await select.inputValue()).toBe(before)
+        await settle(popup)
 
         // the address bar of a phone slides: the page is resized and scrolled
         await page.evaluate(() => {
@@ -61,6 +78,9 @@ for (const [name, find] of Object.entries(LISTS)) {
         })
         const row = popup.locator('.od-select-option:not(.is-selected)').nth(4)
         const picked = await row.getAttribute('data-index')
+        // the swipe may have taken it off the list's window
+        await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await settle(popup)
         await tapCenter(page, row)
         await expect(popup).toHaveCount(0)
         await expect(select).toHaveValue(picked)

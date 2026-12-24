@@ -4,6 +4,7 @@ import { playbackEvents } from '../state/event_bus.js'
 import { fixPatterns, fixSongs } from '../patterns/fixer.js'
 import { kitsFromFile, libraryFromFile } from '../patterns/file_format.js'
 import { mergeKits } from '../patterns/kit_merge.js'
+import { mergePresets } from '../patterns/preset_merge.js'
 import { idbGet, idbPut } from '../core/idb.js'
 import {
     cachePatterns,
@@ -21,6 +22,7 @@ import {
     DEFAULT_COLOR_SCHEME,
     FORMER_DEFAULT_COLOR_SCHEME,
     MASTER_BUS_DEFAULTS,
+    RETURNS_DEFAULTS,
     SESSION_DEFAULTS,
     normalizeColorScheme,
     PLAYBACK_MODE,
@@ -238,9 +240,9 @@ export default class ResourcesLoader {
         const gen = ++this.#loadGeneration
         let generatedSounds = await getCachedGeneratedSounds()
         if (!generatedSounds) {
-            // another app version may ship new presets: add them to the user's own
+            // another release may ship new presets: they go with the user's own
             const previous = await getCachedGeneratedSounds({ anyVersion: true })
-            generatedSounds = { ...(await this.loadJsonResource(file)), ...previous }
+            generatedSounds = mergePresets(await this.loadJsonResource(file), previous)
             try {
                 await cacheGeneratedSounds(generatedSounds)
             } catch {
@@ -276,12 +278,14 @@ export default class ResourcesLoader {
             // Saved with the settings: tells a scheme the user chose from a default stored before this one
             colorSchemeDefault: DEFAULT_COLOR_SCHEME,
             master: { ...MASTER_BUS_DEFAULTS },
+            returns: { ...RETURNS_DEFAULTS },
             session: { ...SESSION_DEFAULTS },
         }
         try {
             const raw = await idbGet('settings', ResourcesLoader.SETTINGS_KEY)
             if (raw) {
                 if (raw.master) raw.master = { ...MASTER_BUS_DEFAULTS, ...raw.master }
+                if (raw.returns) raw.returns = { ...RETURNS_DEFAULTS, ...raw.returns }
                 if (raw.session) raw.session = { ...raw.session }
                 if (isFormerDefaultScheme(raw)) raw.colorScheme = DEFAULT_COLOR_SCHEME
                 Object.assign(soundRegistry.settings, defaults, raw)
@@ -295,6 +299,7 @@ export default class ResourcesLoader {
         try {
             const settings = await this.loadJsonResource(ResourcesLoader.SETTINGS_URL)
             if (settings.master) settings.master = { ...MASTER_BUS_DEFAULTS, ...settings.master }
+            if (settings.returns) settings.returns = { ...RETURNS_DEFAULTS, ...settings.returns }
             Object.assign(soundRegistry.settings, defaults, settings)
             soundRegistry.settings.colorScheme = normalizeColorScheme(soundRegistry.settings.colorScheme)
             if ('colorScheme' in settings) {

@@ -16,9 +16,7 @@
  *   Bottom-slot  : 75% × 300px @ top:≥518 — about / output / dm / pp / tools
  *
  * ── Mobile layout (768×480) ────────────────────────────────────────
- *   Pattern panel: full width, below toolbar
- *   Track editor : full width, replaces pattern panel
- *   Slot panels  : full width, replaces pattern panel
+ *   None of them: the shell is the only view (e2e/mobile-shell.mobile.spec.js)
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { appState } from '../src/state/app_state.js'
@@ -34,13 +32,11 @@ import AboutPanel from '../src/ui/about_panel.js'
 import SongPanel from '../src/ui/song_panel.js'
 import DrumkitManager from '../src/ui/drumkit_manager.js'
 import PatternPanel from '../src/ui/pattern_panel.js'
-import PatternSettingsPanel from '../src/ui/pattern_settings_panel.js'
 import ViewManager from '../src/ui/view_manager.js'
 import { EVENTS } from '../src/core/events.js'
 
 const DESKTOP = { width: 1200, height: 800 }
 const MOBILE = { width: 768, height: 480 }
-const MOBILE_LANDSCAPE = { width: 800, height: 375 }
 
 const TOOLBAR_H = 64
 const MAIN_H = 450
@@ -190,9 +186,6 @@ function setupApp(viewport) {
     const toolsPanel = new ToolsPanel({ serviceRegistry })
     toolsPanel.init()
 
-    const patternSettingsPanel = new PatternSettingsPanel()
-    patternSettingsPanel.init()
-
     const outputPanel = new OutputPanel()
     outputPanel.init()
 
@@ -211,7 +204,6 @@ function setupApp(viewport) {
         pianoRollPanel: mockPianoRollPanel,
         noteEditor,
         toolsPanel,
-        patternSettingsPanel,
         outputPanel,
         drumkitManager,
         songPanel,
@@ -232,7 +224,6 @@ function setupApp(viewport) {
         aboutPanel,
         songPanel,
         drumkitManager,
-        patternSettingsPanel,
     }
     liveApps.push(app)
     return app
@@ -480,14 +471,10 @@ describe('Panel visibility matrix — Desktop (1200×800)', () => {
     })
 })
 
-// ══════════════════════════════════════════════════════════════════
-// MOBILE
-// ══════════════════════════════════════════════════════════════════
-
-describe('Panel visibility matrix — Mobile (768×480)', () => {
+describe('Panel visibility matrix — Song view (1200×800)', () => {
     let ctx
     beforeEach(() => {
-        ctx = setupApp(MOBILE)
+        ctx = setupApp(DESKTOP)
     })
 
     // The song panel moved from the slot-panel registry (opened by the
@@ -540,65 +527,47 @@ describe('Panel visibility matrix — Mobile (768×480)', () => {
             }
         })
     })
-
-    describe('PatternSettingsPanel auto-hides on view switch', () => {
-        it('hides when switching tabs', () => {
-            ctx.patternSettingsPanel.show()
-            expect(ctx.patternSettingsPanel.isOpen).toBe(true)
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(ctx.patternSettingsPanel.isOpen).toBe(false)
-        })
-    })
 })
 
 // ══════════════════════════════════════════════════════════════════
-// MOBILE LANDSCAPE
+// MOBILE
 // ══════════════════════════════════════════════════════════════════
 
-describe('Panel visibility matrix — Mobile landscape (800×375)', () => {
+describe('Panel visibility matrix — Mobile (768×480)', () => {
     let ctx
+    const isAnyPanelShown = () =>
+        [ctx.trackEditor, ctx.toolsPanel, ctx.outputPanel, ctx.songPanel, ctx.aboutPanel].some(
+            ({ isVisible }) => isVisible,
+        ) || !document.getElementById('pattern-panel').classList.contains('ui-hidden')
+
     beforeEach(() => {
-        ctx = setupApp(MOBILE_LANDSCAPE)
+        ctx = setupApp(MOBILE)
     })
 
-    describe('sequential view cycling', () => {
-        it('seq → tools → synth → track → seq', () => {
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(ctx.viewManager.currentView).toBe('mobileSeq')
-            expect(document.getElementById('pattern-panel').classList.contains('ui-hidden')).toBe(false)
-
-            playbackEvents.emit(EVENTS.TOOLS_TOGGLE, true)
-            expect(ctx.viewManager.currentView).toBe('tools')
-            expect(ctx.toolsPanel.isVisible).toBe(true)
-
-            playbackEvents.emit(EVENTS.SYNTH_TOGGLE)
-            expect(ctx.viewManager.currentView).toBe('synth')
-            expect(ctx.toolsPanel.isVisible).toBe(false)
-            expect(document.getElementById('soft-synth-panel')?.style.display).toBe('block')
-
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(ctx.viewManager.currentView).toBe('mobileTrack')
-            expect(document.getElementById('soft-synth-panel')?.style.display).toBe('none')
-            expect(ctx.trackEditor.isVisible).toBe(true)
-
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(ctx.viewManager.currentView).toBe('mobileSeq')
-            expect(ctx.trackEditor.isVisible).toBe(false)
-            expect(document.getElementById('pattern-panel').classList.contains('ui-hidden')).toBe(false)
-        })
+    it('leaves the screen to the shell, whatever is asked for', () => {
+        for (const event of [EVENTS.EDIT_TOGGLE, EVENTS.SYNTH_TOGGLE, EVENTS.SONG_TOGGLE]) {
+            playbackEvents.emit(event)
+            expect(ctx.viewManager.currentView).toBe('shell')
+        }
+        playbackEvents.emit(EVENTS.TOOLS_TOGGLE, true)
+        playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
+        expect(isAnyPanelShown()).toBe(false)
     })
 
-    describe('landscape class', () => {
-        it('applied on mobileTrack', () => {
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(ctx.trackEditor.container.classList.contains('te-mobile-landscape')).toBe(true)
-        })
+    it('gives the panels back when the window grows, and takes them away when it shrinks', () => {
+        const resize = (size) => {
+            Object.assign(window, { innerWidth: size.width, innerHeight: size.height })
+            window.dispatchEvent(new Event('resize'))
+        }
+        playbackEvents.emit(EVENTS.EDIT_TOGGLE)
 
-        it('removed on mobileSeq', () => {
-            playbackEvents.emit(EVENTS.MOBILE_TRACK_TOGGLE)
-            expect(ctx.trackEditor.container.classList.contains('te-mobile-landscape')).toBe(true)
-            playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-            expect(ctx.trackEditor.container.classList.contains('te-mobile-landscape')).toBe(false)
-        })
+        resize(DESKTOP)
+        expect(ctx.viewManager.currentView).toBe('edit')
+        expect(ctx.trackEditor.isVisible).toBe(true)
+        expect(ctx.outputPanel.isVisible).toBe(true)
+
+        resize(MOBILE)
+        expect(ctx.viewManager.currentView).toBe('shell')
+        expect(isAnyPanelShown()).toBe(false)
     })
 })

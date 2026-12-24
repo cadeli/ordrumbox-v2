@@ -22,7 +22,7 @@ test.describe('Slot panels — mutual exclusion via real clicks', () => {
             if (msg.type() === 'error') consoleErrors.push(msg.text())
         })
 
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
 
         await page.locator('.tb-about').click()
@@ -43,7 +43,7 @@ test.describe('Slot panels — mutual exclusion via real clicks', () => {
 
 test.describe('Toolbar view buttons — real click → panel visible', () => {
     test('Track Editor button shows #te-panel', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
         await page.waitForSelector('.tb-view-btn', { timeout: 5000 })
 
@@ -55,7 +55,7 @@ test.describe('Toolbar view buttons — real click → panel visible', () => {
     })
 
     test('Soft Synth toggle shows/hides #soft-synth-panel', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
         await page.waitForSelector('.tb-view-btn', { timeout: 5000 })
 
@@ -73,7 +73,7 @@ test.describe('Toolbar view buttons — real click → panel visible', () => {
 
 test.describe('About panel content', () => {
     test('about panel has visible version text', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
 
         await page.locator('.tb-about').click()

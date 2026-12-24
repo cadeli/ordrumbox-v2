@@ -16,8 +16,17 @@ const TAG = 'fx_values'
  * copy causes.
  */
 
-/** Oscillator and LFO waveforms. `random` is a deterministic sample & hold. */
+/** Waveforms an LFO has, and the first of the oscillators'. `random` is a deterministic sample & hold. */
 export const WAVE_TYPES = ['sine', 'triangle', 'sawtooth', 'square', 'random']
+
+/** Oscillator waveforms read from a wavetable (`wavetables.js`), their width moving through it. */
+export const TABLE_WAVES = [
+    ...['vowel', 'organ', 'resonant', 'metal', 'digital', 'hardsync'],
+    ...['crash', 'cowbell', 'tom', 'hitom', 'ride'],
+]
+
+/** Every oscillator waveform, by code: the same list as the Rust app's. */
+export const OSC_WAVES = [...WAVE_TYPES, 'fold', 'warp', 'skew', ...TABLE_WAVES]
 
 /**
  * Filter types exposed by the track editor. The worklet also implements `notch`
@@ -26,10 +35,10 @@ export const WAVE_TYPES = ['sine', 'triangle', 'sawtooth', 'square', 'random']
 export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass']
 
 /** Every filter type the synth voice worklet can render, UI-exposed or not. */
-const ALL_FILTER_TYPES = [...FILTER_TYPES, 'notch']
+export const ALL_FILTER_TYPES = [...FILTER_TYPES, 'notch']
 
 /** name → the integer the synth-voice worklet expects. */
-export const WAVE_TO_INT = Object.fromEntries(WAVE_TYPES.map((name, i) => [name, i]))
+export const WAVE_TO_INT = Object.fromEntries(OSC_WAVES.map((name, i) => [name, i]))
 export const FILTER_TO_INT = Object.fromEntries(ALL_FILTER_TYPES.map((name, i) => [name, i]))
 
 /** Delay time multipliers, in beats: 1/16 … 4. */
@@ -56,6 +65,8 @@ export function getDelayTimeInSeconds(delayTimeValue, bpm) {
     return (60 / bpm) * num
 }
 Object.freeze(WAVE_TYPES)
+Object.freeze(TABLE_WAVES)
+Object.freeze(OSC_WAVES)
 Object.freeze(FILTER_TYPES)
 Object.freeze(WAVE_TO_INT)
 Object.freeze(FILTER_TO_INT)

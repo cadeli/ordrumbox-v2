@@ -1,6 +1,6 @@
 import { showToast } from '../core/notify.js'
 import { clamp, toFiniteNumber } from '../core/numbers.js'
-import { isMobileViewport } from '../core/constants.js'
+import { isMobileViewport, usesShell } from '../core/constants.js'
 import { isLandscape, watchOrientation } from '../core/device.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { logger } from '../core/logger.js'
@@ -50,6 +50,7 @@ export function initGlobalListeners(deps) {
     // ORIENTATION_CHANGE (debounced, flip only) drives layout re-application.
     const syncDeviceClasses = () => {
         document.documentElement.classList.toggle('is-compact', isMobileViewport())
+        document.documentElement.classList.toggle('has-shell', usesShell())
         document.documentElement.dataset.orientation = isLandscape() ? 'landscape' : 'portrait'
     }
     syncDeviceClasses()

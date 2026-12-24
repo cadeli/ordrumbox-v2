@@ -11,6 +11,9 @@
  * @typedef {import('../logic/generators/auto_generator.js').default} AutoGeneratorService
  * @typedef {import('../logic/services/auto_assign.js').default} AutoAssignService
  * @typedef {import('../audio/export/wav_exporter.js').default} WavExporterService
+ * @typedef {import('../logic/services/auto_mixer.js').default} AutoMixerService
+ * @typedef {import('../logic/services/synth_breeder.js').default} SynthBreederService
+ * @typedef {import('../audio/synth_level_meter.js').default} SynthLevelMeterService
  * @typedef {import('../audio/engine.js').default} AudioEngineService
  * @typedef {import('../logic/transport/transport.js').default} TransportService
  * @typedef {import('../ui/view_manager.js').default} ViewManagerService
@@ -44,6 +47,21 @@ const LAZY_SERVICES = Object.freeze({
         const { default: WavExporter } = await import('../audio/export/wav_exporter.js')
         return new WavExporter({ getAutoGenerator: () => registry.getAutoGenerator() })
     },
+    autoMixer: async (registry) => {
+        const [{ default: AutoMixer }, { default: SongStructure }] = await Promise.all([
+            import('../logic/services/auto_mixer.js'),
+            import('../logic/generators/song_structure.js'),
+        ])
+        return new AutoMixer({ registry, genreOf: SongStructure.resolveGenreFromTags })
+    },
+    synthBreeder: async (registry) => {
+        const { default: SynthBreeder } = await import('../logic/services/synth_breeder.js')
+        return new SynthBreeder({ registry })
+    },
+    synthLevelMeter: async () => {
+        const { default: SynthLevelMeter } = await import('../audio/synth_level_meter.js')
+        return new SynthLevelMeter()
+    },
 })
 
 export class ServiceRegistry {
@@ -56,6 +74,9 @@ export class ServiceRegistry {
         autoGenerator: null,
         autoAssign: null,
         wavExporter: null,
+        autoMixer: null,
+        synthBreeder: null,
+        synthLevelMeter: null,
         audioCtx: null,
         audioEngine: null,
         transport: null,
@@ -86,6 +107,12 @@ export class ServiceRegistry {
     autoAssign
     /** @type {WavExporterService|null} */
     wavExporter
+    /** @type {AutoMixerService|null} */
+    autoMixer
+    /** @type {SynthBreederService|null} */
+    synthBreeder
+    /** @type {SynthLevelMeterService|null} */
+    synthLevelMeter
     /** @type {AudioContext|null} */
     audioCtx
     /** @type {AudioEngineService|null} */
@@ -176,6 +203,21 @@ export class ServiceRegistry {
     /** @returns {Promise<WavExporterService>} */
     getWavExporter() {
         return this.#lazy('wavExporter')
+    }
+
+    /** @returns {Promise<AutoMixerService>} */
+    getAutoMixer() {
+        return this.#lazy('autoMixer')
+    }
+
+    /** @returns {Promise<SynthBreederService>} */
+    getSynthBreeder() {
+        return this.#lazy('synthBreeder')
+    }
+
+    /** @returns {Promise<SynthLevelMeterService>} */
+    getSynthLevelMeter() {
+        return this.#lazy('synthLevelMeter')
     }
 }
 

@@ -17,7 +17,7 @@ async function dismissWaitingScreen(page) {
 
 test.describe('Playback and AudioContext', () => {
     test.beforeEach(async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
     })
 
@@ -55,7 +55,7 @@ test.describe('Playback and AudioContext', () => {
 
 test.describe('Drumkit loading', () => {
     test('changing drumkit loads new samples without 404', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await dismissWaitingScreen(page)
 
         const failedRequests = []

@@ -21,6 +21,9 @@ import Defaults from '../patterns/defaults.js'
  * @property {number}  [delayTime]
  * @property {number}  [delayDepth]
  * @property {number}  [delayFeedback]
+ * @property {number}  [echoSend]
+ * @property {number}  [reverbSend]
+ * @property {number}  [saturationSend]
  * @property {number}  [velocity]
  * @property {number}  [velocityLfo]
  * @property {number}  [pan]
@@ -31,7 +34,7 @@ import Defaults from '../patterns/defaults.js'
  * Apply track/params properties to a Web Audio strip.
  *
  * Single source of truth for mapping track properties to strip method calls
- * (filter, saturation, reverb, delay, velocity, pan, mute).
+ * (filter, saturation, reverb, delay, sends, velocity, pan, mute).
  *
  * LFO values are pre-computed in JS and pushed to strip parameters
  * at each step boundary by the engine — not handled here.
@@ -71,6 +74,10 @@ export function applyTrackToStrip(strip, track, time, opts) {
             time,
             track.delayFeedback,
         )
+    }
+
+    if (track.echoSend !== undefined || track.reverbSend !== undefined || track.saturationSend !== undefined) {
+        strip.updateSends(track, time)
     }
 
     if (!skipVelocityPan) {

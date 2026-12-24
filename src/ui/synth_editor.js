@@ -19,6 +19,7 @@ import WaveformSection from './synth_editor/waveform_section.js'
 import PresetSection from './synth_editor/preset_section.js'
 import SynthPresetModel from './synth_editor/synth_preset_model.js'
 import { SYNTH_PARAM_META, CARD_BYPASS_FLAGS } from './synth_editor/synth_editor_constants.js'
+import { isRouted, lfoRoutes } from '../audio/legacy_modulation.js'
 import { EVENTS } from '../core/events.js'
 
 export { LFO_TARGET_SCALE } from './synth_editor/synth_editor_constants.js'
@@ -231,15 +232,11 @@ export default class SynthEditor {
     #updateLfoIndicators() {
         const draft = this.#model.draft
         if (!draft) return
-        const lfo1 = draft.lfo ?? {}
-        const lfo2 = draft.lfo2 ?? {}
-        const activeTargets = new Set()
-        if (lfo1.target && lfo1.target !== 'NOT' && (lfo1.depth ?? 0) > 0 && !draft.bypassLfo1) {
-            activeTargets.add(lfo1.target)
-        }
-        if (lfo2.target && lfo2.target !== 'NOT' && (lfo2.depth ?? 0) > 0 && !draft.bypassLfo2) {
-            activeTargets.add(lfo2.target)
-        }
+        const activeTargets = new Set(
+            lfoRoutes(draft)
+                .filter(({ lfo }) => !draft[CARD_BYPASS_FLAGS[lfo]])
+                .map(({ target }) => target),
+        )
         for (const [path, knob] of this.#knobMap) {
             knob.setHasLfo?.(activeTargets.has(path))
         }
@@ -283,17 +280,10 @@ export default class SynthEditor {
         if (!audioCtx) return
         const now = audioCtx.currentTime
 
-        const lfo1 = draft.bypassLfo1 ? null : draft.lfo
-        const lfo2 = draft.bypassLfo2 ? null : draft.lfo2
+        const moved = this.#model.lfoModulations(now)
 
         for (const [path, knob] of this.#knobMap) {
-            let totalMod = 0
-            if (lfo1?.target === path && (lfo1.depth ?? 0) > 0) {
-                totalMod += this.#model.computeLfoMod(lfo1, now)
-            }
-            if (lfo2?.target === path && (lfo2.depth ?? 0) > 0) {
-                totalMod += this.#model.computeLfoMod(lfo2, now)
-            }
+            const totalMod = moved.get(path) ?? 0
             if (totalMod !== 0) {
                 const base = this.#getValue(path) ?? 0
                 const meta = SYNTH_PARAM_META[path]
@@ -362,9 +352,6 @@ export default class SynthEditor {
             const flag = CARD_BYPASS_FLAGS[groupName]
             if (flag) {
                 this.#model.draft[flag] = this.#model.cardBypassed[groupName]
-                if (groupName === 'envelope' && !this.#model.cardBypassed[groupName]) {
-                    this.#model.draft._resetEnv = true
-                }
             }
         }
 
@@ -466,6 +453,8 @@ export default class SynthEditor {
         const group = pathString.slice(0, dot)
         const key = pathString.slice(dot + 1)
         const changed = []
+        // by its own target, aimed but not deep enough yet to be heard, or by the matrix
+        const isLfoRouted = (lfo) => (d[lfo]?.target ?? 'NOT') !== 'NOT' || isRouted(d, lfo === 'lfo' ? 'lfo1' : 'lfo2')
 
         if ((group === 'vco2' || group === 'vco3') && VCO_ENABLE_KEYS.has(key) && (d[group]?.gain ?? 0) === 0) {
             d[group].gain = 0.5
@@ -482,7 +471,7 @@ export default class SynthEditor {
             d.bypassNoise = false
             this.#setCardBypass('noise', false)
             changed.push('noise.mix')
-        } else if ((group === 'lfo' || group === 'lfo2') && LFO_ENABLE_KEYS.has(key) && d[group]?.target === 'NOT') {
+        } else if ((group === 'lfo' || group === 'lfo2') && LFO_ENABLE_KEYS.has(key) && !isLfoRouted(group)) {
             d[group].target = 'filter.freq'
             d[group === 'lfo' ? 'bypassLfo1' : 'bypassLfo2'] = false
             if (key !== 'depth' && (d[group].depth ?? 0) === 0) {
@@ -491,7 +480,7 @@ export default class SynthEditor {
             }
             this.#setCardBypass(group, false)
             changed.push(`${group}.target`)
-        } else if (group === 'modEnvelope' && MOD_ENV_ENABLE_KEYS.has(key) && d.modEnvelope?.target === 'off') {
+        } else if (group === 'modEnvelope' && MOD_ENV_ENABLE_KEYS.has(key) && !isRouted(d, 'modEnv')) {
             d.modEnvelope.target = 'filter'
             d.bypassModEnv = false
             this.#setCardBypass('modEnvelope', false)

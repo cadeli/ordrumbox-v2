@@ -4,7 +4,6 @@
  */
 import { describe, it, expect } from 'vitest'
 import STRIP_SOURCE from '../src/audio/worklets/processors/strip_source.js'
-import SYNTH_VOICE_SOURCE from '../src/audio/worklets/processors/synth_voice_source.js'
 import Player from '../src/audio/player.js'
 import FlatNote from '../src/model/flat_note.js'
 import { PLAYBACK_MODE, TICK } from '../src/core/constants.js'
@@ -89,60 +88,6 @@ describe('track strip filter', () => {
         expect(gain(NOTCH, 1000, 1000)).toBeLessThan(-50)
         expect(gain(NOTCH, 60, 1000)).toBeCloseTo(0, 0)
         expect(gain(NOTCH, 8000, 1000)).toBeCloseTo(0, 0)
-    })
-})
-
-describe('synth voice', () => {
-    const C = 220
-    const HELD_SINE = {
-        ...{ osc1Freq: C, osc1Wave: 0, osc1Gain: 1, osc2Gain: 0, osc3Gain: 0, noiseMix: 0 },
-        ...{ attack: 0, decay: 0, sustain: 1, velocity: 1, master: 1, filterFreq: 20000 },
-    }
-    /** A held note of the first oscillator alone, a sine. */
-    const note = (params) =>
-        render(
-            SYNTH_VOICE_SOURCE,
-            { ...HELD_SINE, ...params },
-            {
-                onReady: ({ port }) => {
-                    port.onmessage({ data: { type: 'trigger', startTime: 0 } })
-                    port.onmessage({ data: { type: 'update', ...params } })
-                },
-            },
-        )
-
-    it('the sub oscillator plays a sine one octave below, and nothing else', () => {
-        const signal = note({ osc1Gain: 0, subGain: 1 })
-        const sub = levelAt(signal, C / 2)
-        expect(sub).toBeGreaterThan(-12)
-        expect(levelAt(signal, C)).toBeLessThan(sub - 50)
-        const mean = signal.reduce((sum, v) => sum + v, 0) / signal.length
-        expect(Math.abs(mean)).toBeLessThan(0.001)
-    })
-
-    it('the pitch punch starts two octaves high and is over after 60 ms', () => {
-        const signal = note({ pitchPunch: 1 })
-        /** Cycles between two times, counted on the rising zero crossings. */
-        const cycles = (from, to) => {
-            let count = 0
-            for (let i = Math.round(from * SAMPLE_RATE) + 1; i < to * SAMPLE_RATE; i++) {
-                if (signal[i - 1] <= 0 && signal[i] > 0) count++
-            }
-            return count
-        }
-        // the pitch falls exponentially from 4C to C: 3C / ln 4 on average
-        const expected = ((C * 3) / Math.log(4)) * 0.06
-        expect(Math.abs(cycles(0, 0.06) - expected)).toBeLessThanOrEqual(1.5)
-        expect(Math.abs(cycles(0.1, 0.6) - C * 0.5)).toBeLessThanOrEqual(1)
-    })
-
-    it('the highpass cuts 12 dB per octave, twice as much on the 24 dB slope', () => {
-        const filtered = (cutoff, filterSlope) =>
-            levelAt(note({ filterType: 1, filterFreq: cutoff, filterQ: 0.707, filterSlope }), C)
-        const slope12 = filtered(C * 8, 12) - filtered(C * 16, 12)
-        const slope24 = filtered(C * 8, 24) - filtered(C * 16, 24)
-        expect(Math.abs(slope12 - 12)).toBeLessThan(1)
-        expect(Math.abs(slope24 - 24)).toBeLessThan(1)
     })
 })
 

@@ -13,11 +13,12 @@
  * Boots the app past the welcome screen.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} [search] - query string to boot with, e.g. '?log=AutoAssign:info'
+ * @param {string} [search] - query string to boot with. By default it asks for the former
+ * desktop panels, which a phone ignores; '' boots the interface everyone gets. Others: e.g. '?log=AutoAssign:info'
  * to watch a logger tag whose messages are silent at the default WARN level.
  * `page.reload()` keeps it, so the tag stays open across a reload.
  */
-export async function bootApp(page, search = '') {
+export async function bootApp(page, search = '?ui=classic') {
     await page.goto(`/${search}`)
     await page.locator('#waiting-screen-start-btn').click()
     await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 15_000 })

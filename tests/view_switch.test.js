@@ -73,7 +73,7 @@ describe('ViewSwitch', () => {
             const { undoWrap } = vs.createDOM()
             // toBeDefined() would pass for null; the className below is the real check
             expect(undoWrap).not.toBeNull()
-            expect(undoWrap.className).toBe('tb-group tb-undo-group tb-hide-mobile')
+            expect(undoWrap.className).toBe('tb-group tb-undo-group')
             const label = undoWrap.querySelector('.tb-label')
             expect(label.textContent).toBe('History')
         })
@@ -98,7 +98,7 @@ describe('ViewSwitch', () => {
             const { viewWrap } = vs.createDOM()
             // toBeDefined() would pass for null; the className below is the real check
             expect(viewWrap).not.toBeNull()
-            expect(viewWrap.className).toBe('tb-group tb-hide-mobile')
+            expect(viewWrap.className).toBe('tb-group')
             const label = viewWrap.querySelector('.tb-label')
             expect(label.textContent).toBe('View')
         })

@@ -4,7 +4,7 @@ import { playbackEvents, emitStructureChanged, emitTrackChanged } from './state/
 import { detectTrackType } from './core/drum_taxonomy.js'
 import { getTracksArray } from './core/tracks.js'
 import { pickRandom, pickRandomKey } from './core/random.js'
-import { COLOR_SCHEME_COUNT, normalizeColorScheme } from './core/constants.js'
+import { COLOR_SCHEME_COUNT, normalizeColorScheme, usesShell } from './core/constants.js'
 import { logger } from './core/logger.js'
 import { showToast } from './core/notify.js'
 import { EVENTS } from './core/events.js'
@@ -87,6 +87,8 @@ function toggleVus() {
 }
 
 function cycleColorScheme() {
+    // the shell only exists in Cartoon
+    if (usesShell()) return
     const current = normalizeColorScheme(soundRegistry.settings.colorScheme)
     const next = (current % COLOR_SCHEME_COUNT) + 1
     soundRegistry.settings.colorScheme = next

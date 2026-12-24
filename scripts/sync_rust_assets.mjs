@@ -4,12 +4,16 @@
  *   node scripts/sync_rust_assets.mjs [path to ordrumbox-v2-r]
  *
  * - `kits/` and `data/kits.json`, `data/library.json`, `data/demos/*.json`: copied as they are;
- * - `images/dj.png`: the DJ of the Cartoon scheme, eight poses one under the other;
+ * - `images/dj.png`, `images/drummer.png`, `images/guitarist.png`: the DJ of the Cartoon scheme
+ *   and his two musicians, eight poses each, one under the other;
+ * - `images/crew.png`: the nine faces of the Breed screen, one under the other;
  * - `data/patterns/<id>.json`: one file per pattern of the starter library;
  * - `data/demos/index.json`: written here, the list the demo browser opens with.
  *
- * `synth_presets.json` is NOT copied: the Rust presets rely on waveforms and a
- * modulation matrix the web synth does not have.
+ * - `data/synth_presets.json`: only the presets this app already ships, by name.
+ *
+ * A preset that changes must reach the users who never touched it: list its former
+ * fingerprint in src/patterns/former_presets.js and bump PRESETS_REVISION.
  *
  * Bump ASSETS_REVISION (src/core/constants.js) after a sync that changes a kit.
  */
@@ -53,9 +57,23 @@ function syncAssets(rustRoot) {
     for (const folder of ['kits', 'data/demos', 'data/patterns']) {
         rmSync(join(target, folder), { recursive: true, force: true })
     }
-    for (const path of ['kits', 'data/demos', 'data/kits.json', 'data/library.json', 'images/dj.png']) {
+    for (const path of [
+        'kits',
+        'data/demos',
+        'data/kits.json',
+        'data/library.json',
+        'images/dj.png',
+        'images/drummer.png',
+        'images/guitarist.png',
+        'images/crew.png',
+    ]) {
         cpSync(join(source, path), join(target, path), { recursive: true, filter })
     }
+
+    const presetsPath = join(target, 'data', 'synth_presets.json')
+    const presets = readJson(join(source, 'data', 'synth_presets.json'))
+    const shipped = Object.keys(readJson(presetsPath)).map((name) => [name, presets[name]])
+    writeFileSync(presetsPath, JSON.stringify(Object.fromEntries(shipped), null, 2) + '\n')
 
     const patternsDir = join(target, 'data', 'patterns')
     mkdirSync(patternsDir)

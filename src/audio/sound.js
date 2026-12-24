@@ -2,6 +2,7 @@ import VoiceFactory from './voices/voice_factory.js'
 import NodePool from './node_pool.js'
 import SynthVoicePool from './voices/synth_voice_pool.js'
 import { applyTrackToStrip } from './strip_sync.js'
+import { voiceModeOf } from './synth_patch.js'
 
 import { logger } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
@@ -27,6 +28,8 @@ export default class Sound {
     #sampleVoiceSet = new Set()
     #synthVoiceSet = new Set()
     #stripParamCache
+    /** Track name -> its synth voice started last @type {Map<string, import('./voices/worklet_synth_voice.js').default>} */
+    #lastSynthVoices = new Map()
     /** Track name -> the track its strip last played */
     #stripTracks = new Map()
     /** @type {{automation: import('../patterns/song_automation.js').default, position: number}|null} */
@@ -160,6 +163,17 @@ export default class Sound {
         }
     }
 
+    /**
+     * The voice a note of a "mono" or "legato" preset plays over: the last one of its
+     * track, while it sounds. The processor decides how the note is taken on.
+     * @param {Track} track
+     */
+    #voiceToPlayOver(track) {
+        if (!track.useSoftSynth || voiceModeOf(this.generatedSounds[track.synthSoundKey]) === 0) return null
+        const voice = this.#lastSynthVoices.get(track.name)
+        return voice && !voice.stopped ? voice : null
+    }
+
     /** @param {FlatNote} flatNote @param {number} time @param {PlayVoiceOpts} [opts] @returns {Promise<BaseVoice|null>} */
     #playVoice = async (flatNote, time, opts = {}) => {
         try {
@@ -173,6 +187,12 @@ export default class Sound {
 
             if (opts.syncGeneratedSounds) {
                 this.voiceFactory.generatedSounds = this.generatedSounds
+            }
+            const heldVoice = this.#voiceToPlayOver(flatNote.track)
+            if (heldVoice) {
+                const { synthSoundKey } = flatNote.track
+                heldVoice.playOver(flatNote, time, this.generatedSounds[synthSoundKey], synthSoundKey)
+                return heldVoice
             }
             const voice = await this.voiceFactory.createVoice(flatNote)
             if (voice) {
@@ -211,6 +231,12 @@ export default class Sound {
                     return null
                 }
                 voice.start(time)
+                if (flatNote.track.useSoftSynth) {
+                    this.#lastSynthVoices.set(
+                        flatNote.track.name,
+                        /** @type {import('./voices/worklet_synth_voice.js').default} */ (voice),
+                    )
+                }
             }
             return voice
         } catch (e) {
@@ -281,7 +307,7 @@ export default class Sound {
         const name = track.name
         this.#stripTracks.set(name, track)
         if (this.#automated) track = this.#automated.automation.stripTrack(track, this.#automated.position)
-        const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.delayFeedback}|${track.velocity}|${track.pan}|${track.mute}|${!!track.velocityLfo}|${!!track.panLfo}|${!!track.filterFreqLfo}|${!!track.filterQLfo}`
+        const fp = `${track.filterType}|${track.filterFreq}|${track.filterQ}|${track.saturationType}|${track.saturationAmount}|${track.sat}|${track.reverbType}|${track.reverbAmount}|${track.reverbOn}|${track.delayType}|${track.delayTime}|${track.delayDepth}|${track.delayOn}|${track.delayFeedback}|${track.echoSend}|${track.reverbSend}|${track.saturationSend}|${track.velocity}|${track.pan}|${track.mute}|${!!track.velocityLfo}|${!!track.panLfo}|${!!track.filterFreqLfo}|${!!track.filterQLfo}`
         if (this.#stripParamCache.get(name) === fp) return
         this.#stripParamCache.set(name, fp)
 
@@ -319,6 +345,7 @@ export default class Sound {
         this.#sampleVoiceSet.clear()
         this.#synthVoiceSet.clear()
         this.activeSynthVoices.clear()
+        this.#lastSynthVoices.clear()
         /** Mono tracks only: the voice currently held by each mono track. */
         this.monoVoiceByTrack = new WeakMap()
     }

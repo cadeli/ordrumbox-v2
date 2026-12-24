@@ -157,7 +157,7 @@ export function bindTabToggles(container, onChange) {
 
 /**
  * View name, as a key of VIEW_DEFS (src/ui/view_manager.js).
- * @typedef {'synth' | 'edit' | 'proll' | 'song' | 'mobileSeq' | 'mobileTrack'} ViewName
+ * @typedef {'synth' | 'edit' | 'proll' | 'song' | 'shell'} ViewName
  */
 
 /**
@@ -175,7 +175,7 @@ export function setViewBtn(name, active) {
  */
 export function setViewMode(mode) {
     setViewBtn('synth', mode === 'synth')
-    setViewBtn('edit', mode === 'edit' || mode === 'mobileTrack')
+    setViewBtn('edit', mode === 'edit')
     setViewBtn('proll', mode === 'proll')
     setViewBtn('song', mode === 'song')
 }

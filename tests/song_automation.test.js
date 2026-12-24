@@ -71,6 +71,7 @@ function fakeStrip() {
     strip.updateSaturation = (type, amount) => Object.assign(strip, { saturation: amount })
     strip.updateReverb = (type, amount) => Object.assign(strip, { reverb: amount })
     strip.updateDelay = (type, beats, amount, time, feedback) => Object.assign(strip, { delay: amount, feedback })
+    strip.updateSends = ({ echoSend, reverbSend }) => Object.assign(strip, { echoSend, reverbSend })
     return strip
 }
 

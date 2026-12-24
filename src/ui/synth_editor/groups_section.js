@@ -3,7 +3,17 @@
 // Manages knob placeholders and icon rows.
 
 import { SYNTH_DEFAULTS } from '../../audio/synth_defaults.js'
-import { FILTER_TYPES, WAVE_TYPES } from '../../audio/fx_values.js'
+import { FILTER_TYPES, OSC_WAVES, WAVE_TYPES } from '../../audio/fx_values.js'
+import {
+    FILTER2_ROUTINGS,
+    FILTER_ENV_CURVES,
+    MATRIX_SOURCES,
+    MATRIX_TARGETS,
+    NOISE_MODES,
+    OSC2_SYNCS,
+    SUB_WAVES,
+    VOICE_MODES,
+} from '../../audio/synth_patch.js'
 import { escapeHtml, renderOptions, renderIconChoices } from '../components/ui_utils.js'
 import {
     WAVE_ICONS,
@@ -40,8 +50,24 @@ const GROUP_TAB = {
     lfo: 'mod',
     lfo2: 'mod',
     noise: 'mod',
+    matrix: 'mod',
+    filter2: 'flt',
+    unison: 'osc',
+    pitchEnv: 'env',
+    voice: 'env',
     envelope: 'env',
     master: 'env',
+}
+
+/** Controls that choose from a list. */
+const PATH_OPTIONS = {
+    'vco1.subWave': SUB_WAVES,
+    'vco2.sync': OSC2_SYNCS,
+    'noise.mode': NOISE_MODES,
+    'filterEnv.curve': FILTER_ENV_CURVES,
+    'filter2.type': FILTER_TYPES,
+    'filter2.routing': FILTER2_ROUTINGS,
+    'voice.mode': VOICE_MODES,
 }
 
 export default class GroupsSection {
@@ -65,8 +91,13 @@ export default class GroupsSection {
             if (keys.some((k) => draftKeys.includes(k))) allGroups.add(group)
         }
         for (const name of draftKeys) {
-            if (!mergedKeys.has(name) && !name.startsWith('bypass')) allGroups.add(name)
+            // `instrument` and `style` say what a preset is for: they are no group of controls
+            const isText = typeof draft[name] === 'string'
+            if (!isText && !mergedKeys.has(name) && !name.startsWith('bypass')) allGroups.add(name)
         }
+
+        // the matrix shows the lines a preset has, nothing without any
+        if (Object.keys(draft.matrix ?? {}).length === 0) allGroups.delete('matrix')
 
         return [...allGroups].sort((a, b) => {
             const ai = SYNTH_GROUP_ORDER.indexOf(a)
@@ -139,12 +170,17 @@ export default class GroupsSection {
         if (isVco || isLfo) {
             const waveVal = draft?.[groupName]?.wave ?? 'sine'
             const pathStr = `${groupName}.wave`
-            waveRowHtml = `<span class="ss-group-wave-row">${renderIconChoices(WAVE_TYPES, waveVal, WAVE_ICONS, {
-                cssClass: 'ss-wave-icon',
-                valueDataAttr: 'data-wave-val',
-                escape: escapeHtml,
-                extraAttrs: () => ` data-synth-path="${escapeHtml(pathStr)}"`,
-            })}</span>`
+            waveRowHtml = `<span class="ss-group-wave-row">${renderIconChoices(
+                isVco ? OSC_WAVES : WAVE_TYPES,
+                waveVal,
+                WAVE_ICONS,
+                {
+                    cssClass: 'ss-wave-icon',
+                    valueDataAttr: 'data-wave-val',
+                    escape: escapeHtml,
+                    extraAttrs: () => ` data-synth-path="${escapeHtml(pathStr)}"`,
+                },
+            )}</span>`
         } else if (isFilter || isNoise) {
             const filterKey = isFilter ? 'type' : 'filterType'
             const filterVal = draft?.[groupName]?.[filterKey] ?? 'lowpass'
@@ -194,7 +230,12 @@ export default class GroupsSection {
             ? merged.map((key) => ({ path: [key], key, val: draft[key] }))
             : this.#isPlainObject(draft[groupName])
               ? Object.entries(draft[groupName])
-                    .filter(([key]) => !this.#isPlainObject(groupDefaults) || key in groupDefaults)
+                    .filter(
+                        ([key]) =>
+                            !this.#isPlainObject(groupDefaults) ||
+                            key in groupDefaults ||
+                            `${groupName}.${key}` in SYNTH_PARAM_META,
+                    )
                     .map(([key, val]) => ({ path: [groupName, key], key, val }))
               : [{ path: [groupName], key: groupName, val: draft[groupName] }]
 
@@ -254,7 +295,7 @@ export default class GroupsSection {
 
     /** Resolves icon options from path. */
     #getIconOptions(pathStr) {
-        if (pathStr.startsWith('vco') && pathStr.endsWith('.wave')) return WAVE_TYPES
+        if (pathStr.startsWith('vco') && pathStr.endsWith('.wave')) return OSC_WAVES
         if (pathStr === 'filter.type' || pathStr === 'noise.filterType') return FILTER_TYPES
         if (pathStr === 'fm.algo') return [0, 1, 2, 3, 4]
         return []
@@ -284,7 +325,11 @@ export default class GroupsSection {
      */
     #getOptions(path, key, pathArr) {
         const isLfo = pathArr[0] === 'lfo' || pathArr[0] === 'lfo2'
-        if (key === 'wave') return WAVE_TYPES
+        const list = PATH_OPTIONS[path.join('.')]
+        if (list) return list
+        if (pathArr[0] === 'matrix' && key.startsWith('source')) return MATRIX_SOURCES
+        if (pathArr[0] === 'matrix' && key.startsWith('target')) return MATRIX_TARGETS
+        if (key === 'wave') return isLfo ? WAVE_TYPES : OSC_WAVES
         if (pathArr[0] === 'filter' && key === 'type') return FILTER_TYPES
         if (pathArr[0] === 'filter' && key === 'slope') return [12, 24]
         if (pathArr[0] === 'noise' && key === 'filterType') return FILTER_TYPES

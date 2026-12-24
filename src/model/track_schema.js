@@ -51,6 +51,9 @@ import { valueOrFallback } from '../core/logger.js'
  * @property {boolean} sat                  - Saturation enabled. Default: true
  * @property {boolean} reverbOn             - Reverb enabled. Default: true
  * @property {boolean} delayOn              - Delay enabled. Default: true
+ * @property {number}  echoSend             - Level sent to the shared echo (0-1). Default: 0
+ * @property {number}  reverbSend           - Level sent to the shared reverb (0-1). Default: 0
+ * @property {number}  saturationSend       - Level sent to the shared saturation (0-1). Default: 0
  * @property {string}  synthSoundKey    - Synth preset key. Default: null
  * @property {any[]}   notes                - Note array (objects or compact arrays). Default: []
  * @property {string[]} [noteKeys]           - Compact-format header: the name carried by each
@@ -134,6 +137,9 @@ export const TRACK_DEFAULTS = {
     sat: true,
     reverbOn: true,
     delayOn: true,
+    echoSend: 0,
+    reverbSend: 0,
+    saturationSend: 0,
     synthSoundKey: null,
     notes: [],
 }
@@ -175,6 +181,9 @@ export const TRACK_VALUE_RANGES = {
     delayTime: { min: 0, max: 4 },
     delayDepth: { min: 0, max: 1 },
     saturationAmount: { min: 0, max: 1 },
+    echoSend: { min: 0, max: 1 },
+    reverbSend: { min: 0, max: 1 },
+    saturationSend: { min: 0, max: 1 },
     variation: { min: 0, max: 100 },
     variation2: { min: 0, max: 100 },
     autoPitchChance: { min: 0, max: 100 },

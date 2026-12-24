@@ -261,12 +261,6 @@ describe('setViewBtn / setViewMode', () => {
         expect(document.querySelector('[data-view="edit"]').classList).not.toContain('active')
     })
 
-    it("setViewMode('mobileTrack') activates edit", () => {
-        setViewMode('mobileTrack')
-        expect(document.querySelector('[data-view="edit"]').classList).toContain('active')
-        expect(document.querySelector('[data-view="synth"]').classList).not.toContain('active')
-    })
-
     it('does not throw when button is missing', () => {
         expect(() => setViewBtn('missing', true)).not.toThrow()
     })

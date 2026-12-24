@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test'
 
 test.describe('E2E-C: Kit change mid-playback', () => {
     test('changing kit during playback reassigns sampleIds without orphans', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
@@ -76,7 +76,7 @@ test.describe('E2E-C: Kit change mid-playback', () => {
     })
 
     test('flatNotes are rebuilt after kit change', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/?ui=classic')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })

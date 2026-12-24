@@ -35,7 +35,7 @@ test.afterAll(async () => {
 async function startApp(page) {
     await page.locator('#waiting-screen-start-btn').click()
     await expect(page.locator('#waiting-screen')).toBeHidden({ timeout: 15_000 })
-    await expect(page.locator('#pattern-panel, .pattern-panel').first()).toBeVisible()
+    await expect(page.locator('.mb-dj')).toBeVisible()
 }
 
 test('the release starts offline after a single visit', async ({ page, context }) => {
@@ -51,6 +51,10 @@ test('the release starts offline after a single visit', async ({ page, context }
     await context.setOffline(true)
     await page.reload()
     await startApp(page)
+    // the faces of this view were never shown while online
+    await page.locator('.mb-tab[data-tab="breed"]').click()
+    await page.getByRole('button', { name: 'Give it a synth' }).click()
+    await expect(page.locator('.mb-member[data-child="0"]')).toBeEnabled({ timeout: 15_000 })
 
     expect(errors).toEqual([])
 })

@@ -12,12 +12,18 @@ export const APP_VERSION = '2.0.1'
  */
 export const ASSETS_REVISION = 1
 
+/**
+ * Revision of the shipped synth presets. Bump it when they change, and list the ones
+ * they replace in `src/patterns/former_presets.js`: the presets the user never touched
+ * then take their new sound at the next boot.
+ */
+export const PRESETS_REVISION = 2
+
 // ── Timing constants ───────────────────────────────────────────────
 export const TICK = 32
 
 // ── Audio / Synthesis ──────────────────────────────────────────────
 export const C3_FREQ = 130.8127826502993
-export const NOTE_VELO_BALANCE = 1
 export const MIN_GAIN_VALUE = 0.001
 export const MIN_NOTE_RATIO = 0.0001
 
@@ -40,6 +46,27 @@ export const MASTER_BUS_DEFAULTS = Object.freeze({
     release: 0.08,
     knee: 3,
     makeup: 8,
+})
+
+/**
+ * Settings of the effects every track shares through its sends: a tape echo, a
+ * spring reverb (both as in the Rust app) and a saturation. `echoBeats` follows
+ * the tempo, `echoWow` is in seconds.
+ */
+export const RETURNS_DEFAULTS = Object.freeze({
+    echoBeats: 0.75,
+    echoFeedback: 0.55,
+    echoTone: 0.35,
+    echoWow: 0.0015,
+    echoReverb: 0.25,
+    echoLevel: 1,
+    reverbRoom: 0.8,
+    reverbDamping: 0.4,
+    reverbSpring: 0.6,
+    reverbLevel: 1,
+    satType: 'soft',
+    satDrive: 0.5,
+    satLevel: 1,
 })
 
 /** Playback modes: loop the selected pattern, or follow a song arrangement. */
@@ -70,6 +97,8 @@ export const STOP_EXTRA_BUFFER = 0.02
 // ── UI / Display ───────────────────────────────────────────────────
 export const BEATS_PER_PAGE = 4
 export const MAX_BEATS = 16
+/** Tracks of a pattern: the channels of the mixing desk. Older patterns may hold more. */
+export const TRACK_COUNT = 8
 
 /** Number of UI color schemes (`:root[data-scheme="N"]` overrides in styles.css). */
 export const COLOR_SCHEME_COUNT = 4
@@ -116,3 +145,17 @@ export function isMobileViewport() {
     if (typeof window === 'undefined') return false
     return isCompactDevice() || window.innerWidth <= MOBILE_MAX_WIDTH || window.innerHeight <= MOBILE_MAX_HEIGHT
 }
+
+/**
+ * True when the address asks for the former desktop panels (`?ui=classic`): the complete
+ * synth editor, the piano roll, the kits, the imports and exports.
+ * @returns {boolean}
+ */
+export const isClassicUi = () => new URLSearchParams(globalThis.location?.search ?? '').get('ui') === 'classic'
+
+/**
+ * True when the shell of `ui/mobile/` is the interface: always, except on a wide screen
+ * that asked for the former panels.
+ * @returns {boolean}
+ */
+export const usesShell = () => isMobileViewport() || !isClassicUi()

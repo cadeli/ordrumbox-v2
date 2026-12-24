@@ -3,7 +3,8 @@
 
 import ContextMenu from '../components/context_menu.js'
 import { notesAtStep } from '../../core/notes.js'
-import { getTracksArray } from '../../core/tracks.js'
+import { TRACK_COUNT } from '../../core/constants.js'
+import { getTracksArray, isTrackListFull } from '../../core/tracks.js'
 import { showToast } from '../../core/notify.js'
 import { beatLabel, notesLabel } from '../components/labels.js'
 import { emitNotesChanged } from '../../state/event_bus.js'
@@ -142,6 +143,10 @@ export default class ContextMenuSection {
     #menuDuplicateTrack(pattern, tracks, trackIdx) {
         const source = tracks[trackIdx]
         if (!source) return
+        if (isTrackListFull(pattern)) {
+            showToast(`A pattern has ${TRACK_COUNT} tracks at most`, 'warning')
+            return
+        }
         const clone = this.#editor.serviceRegistry.cmd.pasteTrack(pattern, trackIdx + 1, source)
         if (!clone) return
         this.#editor.emitStructureChange()

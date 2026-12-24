@@ -26,7 +26,7 @@ const REVERB_PRESETS = Object.freeze({
         pre: 0,
     },
 })
-const SATURATION_TYPES_IDX = { soft: 0, hard: 1, tape: 2 }
+export const SATURATION_TYPES_IDX = { soft: 0, hard: 1, tape: 2 }
 const FILTER_MODES = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
 // DSP modes (strip_source.js): 0 = Slap, 1 = Tape, 2 = PingPong. 'none' is NOT a
 // mode — it is a type that silences the send (see updateDelay), so it must never
@@ -90,6 +90,9 @@ export default class Strip {
         this.levelData = new Uint8Array(this.levelAnalyser.frequencyBinCount)
 
         this.currentFilterType = 'allpass'
+
+        /** @type {{echo: GainNode, reverb: GainNode, saturation: GainNode}|null} levels sent to the shared returns */
+        this.sends = null
     }
 
     static async create(name, audioCtx, mixer) {
@@ -129,6 +132,33 @@ export default class Strip {
         }
     }
 
+    /**
+     * Opens the way to the shared returns, after the volume and the pan: a muted
+     * track sends nothing.
+     * @param {AudioNode} returnsNode - its inputs are the echo, the reverb and the saturation
+     */
+    connectReturns = (returnsNode) => {
+        const connectSend = (inputIdx) => {
+            const send = this.audioCtx.createGain()
+            send.gain.value = 0
+            this.levelAnalyser.connect(send)
+            send.connect(returnsNode, 0, inputIdx)
+            return send
+        }
+        this.sends = { echo: connectSend(0), reverb: connectSend(1), saturation: connectSend(2) }
+    }
+
+    /**
+     * @param {{echoSend?: number, reverbSend?: number, saturationSend?: number}} levels
+     * @param {number} [time]
+     */
+    updateSends = ({ echoSend, reverbSend, saturationSend }, time = this.audioCtx.currentTime) => {
+        if (!this.sends) return
+        this.#rampParam(this.sends.echo.gain, clamp(toFiniteNumber(echoSend, 0), 0, 1), time)
+        this.#rampParam(this.sends.reverb.gain, clamp(toFiniteNumber(reverbSend, 0), 0, 1), time)
+        this.#rampParam(this.sends.saturation.gain, clamp(toFiniteNumber(saturationSend, 0), 0, 1), time)
+    }
+
     getLevel = () => {
         if (!this.levelAnalyser) return 0
         this.levelAnalyser.getByteTimeDomainData(this.levelData)
@@ -153,7 +183,11 @@ export default class Strip {
      * @param {string} name @param {number} value @param {number} time
      */
     #ramp(name, value, time) {
-        const param = this.stripNode.parameters.get(name)
+        this.#rampParam(this.stripNode.parameters.get(name), value, time)
+    }
+
+    /** @param {AudioParam|undefined} param @param {number} value @param {number} time */
+    #rampParam(param, value, time) {
         param?.cancelScheduledValues(time)
         param?.setTargetAtTime(value, time, time > this.audioCtx.currentTime ? SCHEDULED_RAMP_TIME : RAMP_TIME)
     }
@@ -258,6 +292,8 @@ export default class Strip {
             this.stripNode = null
         }
         this.voicesInput.disconnect()
+        for (const send of Object.values(this.sends ?? {})) send.disconnect()
+        this.sends = null
         if (this.levelAnalyser) {
             this.levelAnalyser.disconnect()
             this.levelAnalyser = null

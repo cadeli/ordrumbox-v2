@@ -1,17 +1,29 @@
-import Strip from './strip.js'
+import Strip, { SATURATION_TYPES_IDX } from './strip.js'
 import WorkletLoader from './worklets/worklet_loader.js'
 import MASTER_BUS_SOURCE from './worklets/processors/master_bus_source.js'
+import RETURNS_SOURCE from './worklets/processors/returns_source.js'
+import { PATTERN_DEFAULTS } from '../model/pattern_schema.js'
 import { logger } from '../core/logger.js'
 import { soundRegistry } from '../state/sound_registry.js'
 import { reportUserError } from '../core/notify.js'
+import { RETURNS_DEFAULTS } from '../core/constants.js'
 
-// Register master bus processor at module load (idempotent)
+// Register the processors at module load (idempotent)
 WorkletLoader.register('master-bus', MASTER_BUS_SOURCE)
+WorkletLoader.register('returns', RETURNS_SOURCE)
+
+/** The longest echo its delay line holds, seconds. */
+const MAX_ECHO_SECONDS = 2
+
+/** Smoothing of a change of the shared effects, seconds. */
+const RETURNS_RAMP = 0.02
 
 export default class Mixer {
     static TAG = 'Mixer'
 
     #pendingStrips = new Map()
+    #bpm = PATTERN_DEFAULTS.bpm
+    #echoBeats = RETURNS_DEFAULTS.echoBeats
 
     /** @param {BaseAudioContext} audioCtx */
     constructor(audioCtx) {
@@ -21,6 +33,10 @@ export default class Mixer {
         this.analyser = null
         this.busInput = null // GainNode — all strip pans connect here
         this.busWorklet = null // master-bus AudioWorkletNode
+        /** The shared effects every strip sends to @type {AudioWorkletNode|null} */
+        this.returnsNode = null
+        /** Sends the whole mix to the echo while it is open @type {GainNode|null} */
+        this.echoThrow = null
         /** @type {boolean} true when the master-bus worklet could not be created */
         this.degraded = false
     }
@@ -82,6 +98,19 @@ export default class Mixer {
             })
         }
 
+        if (!this.returnsNode && WorkletLoader.isContextReady(ctx)) {
+            this.returnsNode = WorkletLoader.createNode(ctx, 'returns', {
+                numberOfInputs: 3,
+                numberOfOutputs: 1,
+                outputChannelCount: [2],
+            })
+            this.echoThrow = ctx.createGain()
+            this.echoThrow.gain.value = 0
+            this.echoThrow.connect(this.returnsNode, 0, 0)
+            this.returnsNode.connect(this.busInput)
+            this.setReturns({ ...RETURNS_DEFAULTS, ...soundRegistry.settings?.returns })
+        }
+
         // Wire the bus only when every link is present.
         // Always disconnect first — Web Audio connect() accumulates duplicate
         // connections which double the signal each time.
@@ -136,7 +165,14 @@ export default class Mixer {
     stop = () => {
         this.deleteAllStrips()
 
-        const nodes = [this.busWorklet, this.busInput, this.analyser, this.transportClock]
+        const nodes = [
+            this.busWorklet,
+            this.echoThrow,
+            this.returnsNode,
+            this.busInput,
+            this.analyser,
+            this.transportClock,
+        ]
         for (const node of nodes) {
             if (!node) continue
             try {
@@ -155,6 +191,8 @@ export default class Mixer {
 
         this.busWorklet = null
         this.busInput = null
+        this.returnsNode = null
+        this.echoThrow = null
         this.analyser = null
         this.transportClock = null
         this.gFftData = null
@@ -182,6 +220,10 @@ export default class Mixer {
                 this.strips[name] = strip
                 if (strip.pan && this.busInput) {
                     strip.pan.connect(this.busInput)
+                    if (this.returnsNode) {
+                        strip.pan.connect(this.echoThrow)
+                        strip.connectReturns(this.returnsNode)
+                    }
                 }
                 return strip
             } finally {
@@ -213,6 +255,49 @@ export default class Mixer {
         for (const strip of Object.values(this.strips)) {
             strip.setBpm(bpm)
         }
+        this.#bpm = bpm
+        this.#applyEchoTime()
+    }
+
+    // ─── Shared effects ─────────────────────────────────────────────────────────
+
+    /** @param {string} name @param {number|undefined} value */
+    #setReturnsParam(name, value) {
+        if (value === undefined) return
+        this.returnsNode?.parameters?.get(name)?.setTargetAtTime(value, this.audioCtx.currentTime, RETURNS_RAMP)
+    }
+
+    /** The echo in seconds at the current tempo, halved until its delay line holds it. */
+    #applyEchoTime() {
+        let seconds = (this.#echoBeats * 60) / this.#bpm
+        while (seconds > MAX_ECHO_SECONDS) seconds /= 2
+        this.#setReturnsParam('echoSeconds', seconds)
+    }
+
+    /**
+     * Sets the shared echo, reverb and saturation. Only the keys given change.
+     * @param {Partial<Record<keyof typeof RETURNS_DEFAULTS, any>>} settings
+     */
+    setReturns = ({ echoBeats, satType, satDrive, ...levels }) => {
+        if (echoBeats !== undefined) {
+            this.#echoBeats = echoBeats
+            this.#applyEchoTime()
+        }
+        if (satType !== undefined) this.#setReturnsParam('satType', SATURATION_TYPES_IDX[satType] ?? 0)
+        if (satDrive !== undefined) {
+            // Same law as the saturation of a strip
+            this.#setReturnsParam('satDrive', 1 + satDrive * 6)
+            this.#setReturnsParam('satOut', 1 - satDrive * 0.15)
+        }
+        for (const [name, value] of Object.entries(levels)) this.#setReturnsParam(name, value)
+    }
+
+    /**
+     * Sends the whole mix to the echo as long as it is on. The repeats go on after it.
+     * @param {boolean} isOn
+     */
+    setEchoThrow = (isOn) => {
+        this.echoThrow?.gain.setTargetAtTime(isOn ? 1 : 0, this.audioCtx.currentTime, RETURNS_RAMP)
     }
 
     // ─── Master bus control ──────────────────────────────────────────────────────

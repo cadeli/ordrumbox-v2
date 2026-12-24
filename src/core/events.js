@@ -50,9 +50,6 @@ export const EVENTS = Object.freeze({
     /** The visible view changed. What plays goes on: the view is not the play mode. */
     VIEW_CHANGED: 'viewChanged',
     DRUMKIT_MANAGER_TOGGLE: 'drumkitManagerToggle',
-    PATTERN_SETTINGS_TOGGLE: 'patternSettingsToggle',
-    MOBILE_SEQ_TOGGLE: 'mobileSeqToggle',
-    MOBILE_TRACK_TOGGLE: 'mobileTrackToggle',
     /**
      * Payload: the normalized scheme (1..3). Emitted by the 'c' shortcut;
      * main.js is the application point (applyColorScheme lives in ui/).

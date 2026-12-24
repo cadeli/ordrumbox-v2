@@ -62,6 +62,8 @@ const STRIP_FIELDS = {
     reverbMix: (level) => ({ reverbAmount: level, reverbOn: true }),
     delayMix: (level) => ({ delayDepth: level, delayOn: true }),
     delayFeedback: (level) => ({ delayFeedback: level * MAX_DELAY_FEEDBACK }),
+    echoSend: (level) => ({ echoSend: level }),
+    reverbSend: (level) => ({ reverbSend: level }),
 }
 
 /** Index of the last point at or before `step`, -1 before the first. @param {AutomationLane['points']} points @param {number} step */

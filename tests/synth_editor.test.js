@@ -66,14 +66,18 @@ describe('SynthEditor sub-panel toolbar', () => {
             'vco2',
             'vco3',
             'fm',
+            'unison',
             'filter',
             'filterEnv',
+            'filter2',
             'modEnvelope',
             'lfo',
             'lfo2',
             'noise',
             'master',
             'envelope',
+            'pitchEnv',
+            'voice',
         ])
 
         const bypassBtns = document.querySelectorAll('#soft-synth-panel .ss-bypass-btn[data-power-card]')

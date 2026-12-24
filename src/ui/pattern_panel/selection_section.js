@@ -3,7 +3,6 @@
 
 import { getTracksArray } from '../../core/tracks.js'
 import { getNoteAbsoluteStep, notesAtStep } from '../../core/notes.js'
-import { isMobileViewport } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 
 export default class SelectionSection {
@@ -23,11 +22,7 @@ export default class SelectionSection {
         selection.focusRow(trackIdx)
 
         if (selection.trackIdx === trackIdx && !selection.note) {
-            if (isMobileViewport()) {
-                this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, { track, trackIdx })
-            } else {
-                this.clearSelection()
-            }
+            this.clearSelection()
         } else {
             selection.selectTrack(trackIdx)
             this.applySelection()

@@ -39,6 +39,7 @@ export async function exportOffline(deps, pattern, loopCount, OfflineAudioContex
         // Build a full worklet-based mixer for the offline context. AudioWorklet
         // is supported in OfflineAudioContext, so the same code path works.
         const offlineMixer = await Mixer.create(offlineCtx)
+        offlineMixer.setBpm(bpm)
         const offlineSound = new Sound(offlineCtx, offlineMixer, sounds, generatedSounds, true)
 
         for (const track of getTracksArray(pattern)) {

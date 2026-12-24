@@ -17,7 +17,7 @@ import { clamp } from '../../core/numbers.js'
  */
 
 /**
- * Rust presets the web synth cannot play, by name prefix: the kit whose samples
+ * Rust presets this app does not ship, by name prefix: the kit whose samples
  * were rendered from them, one per instrument (`MTL_CRASH` = metallic's CRASH).
  */
 const KIT_BY_PRESET_PREFIX = {

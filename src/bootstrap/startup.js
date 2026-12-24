@@ -6,7 +6,6 @@ import { soundRegistry } from '../state/sound_registry.js'
 import { playbackEvents, emitStructureChanged } from '../state/event_bus.js'
 import { logger } from '../core/logger.js'
 import { getStorageReport } from '../core/idb.js'
-import { isMobileViewport } from '../core/constants.js'
 import { EVENTS, VIEW_TOGGLE } from '../core/events.js'
 
 const WELCOME_MESSAGE = 'software drum machine'
@@ -53,15 +52,13 @@ function restoreInitialView() {
 
     const savedView = appState.currentView
     const resolvedView = savedView === 'output' ? 'master' : savedView
-    if (isMobileViewport()) {
-        playbackEvents.emit(EVENTS.MOBILE_SEQ_TOGGLE)
-    } else if (resolvedView && VIEW_TOGGLE[resolvedView]) {
+    if (resolvedView && VIEW_TOGGLE[resolvedView]) {
         playbackEvents.emit(VIEW_TOGGLE[resolvedView], true)
     } else {
         playbackEvents.emit(EVENTS.EDIT_TOGGLE)
     }
 
-    if (!isMobileViewport() && resolvedView !== 'master') {
+    if (resolvedView !== 'master') {
         playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
     }
 }
