@@ -6,7 +6,7 @@ import BasePanel from '../base_panel.js'
 import { appState } from '../../state/app_state.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { playbackEvents, emitStructureChanged } from '../../state/event_bus.js'
-import { isMobileViewport, usesShell } from '../../core/constants.js'
+import { isMobileViewport } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
 import { isTrackListFull } from '../../core/tracks.js'
 import BreedView from './breed_view.js'
@@ -16,10 +16,11 @@ import MixerView from './mixer_view.js'
 import MobileHeader from './mobile_header.js'
 import PadsView from './pads_view.js'
 import PanelView from './panel_view.js'
+import SetupView from './setup_view.js'
 import SoundView from './sound_view.js'
 import SongView from '../song_view/song_view.js'
 import Spectrum from './spectrum.js'
-import { button, el, selectedTrack, setPressed } from './mobile_dom.js'
+import { button, el, selectedTrack, setPressed } from '../components/view_dom.js'
 
 /**
  * What a view is to the shell. `createDOM()` is called once, `sync()` whenever the model
@@ -61,6 +62,8 @@ const MODEL_EVENTS = [
 ]
 
 const HOME = 'dj'
+/** Opened from the header: it has no tab. */
+const SETUP = 'setup'
 
 export default class MobileShell extends BasePanel {
     #registry
@@ -73,27 +76,24 @@ export default class MobileShell extends BasePanel {
     /** @type {Map<string, HTMLButtonElement>} */
     #tabs = new Map()
     #current = HOME
-    #wideTabs
+    #beforeSetup = HOME
     #syncRaf = 0
     #frameRaf = 0
 
     /**
      * @param {object} deps
      * @param {import('../../state/service_loader.js').ServiceRegistry} deps.serviceRegistry
-     * @param {import('./panel_view.js').HostedPanel} [deps.gridPanel] the grid of the pattern; none with
-     * the former desktop panels, which keep it and the song
+     * @param {import('./panel_view.js').HostedPanel} deps.gridPanel the grid of the pattern
      */
     constructor({ serviceRegistry, gridPanel }) {
         super('mobile-shell')
         this.#registry = serviceRegistry
         this.#header = new MobileHeader(this)
         this.#spectrum = new Spectrum(() => serviceRegistry.audioEngine?.getAnalyserData?.())
-        this.#wideTabs = gridPanel ? WIDE_TABS : []
         this.#views = new Map(TABS.map(({ id, View }) => /** @type {[string, MobileView]} */ ([id, new View(this)])))
-        if (gridPanel) {
-            this.#views.set('grid', new PanelView(this, gridPanel))
-            this.#views.set('song', new SongView(this))
-        }
+        this.#views.set(SETUP, new SetupView(this))
+        this.#views.set('grid', new PanelView(this, gridPanel))
+        this.#views.set('song', new SongView(this))
     }
 
     get registry() {
@@ -118,7 +118,7 @@ export default class MobileShell extends BasePanel {
 
     createDOM() {
         const tabBar = el('nav', { className: 'mb-tabs' })
-        for (const { id, label, icon } of [...TABS, ...this.#wideTabs]) {
+        for (const { id, label, icon } of [...TABS, ...WIDE_TABS]) {
             const tab = button('', { className: 'mb-tab', dataset: { tab: id } })
             tab.append(el('span', { className: 'mb-tab-icon', textContent: icon, aria: { hidden: true } }), label)
             this.#tabs.set(id, tab)
@@ -154,11 +154,7 @@ export default class MobileShell extends BasePanel {
         })
         // a held control must not open the menu of the browser, nor select text
         this.listen(this.container, 'contextmenu', (event) => event.preventDefault())
-        this.listen(window, 'resize', () => {
-            // off the screen, a view must not go on holding a move or a sound
-            if (usesShell()) this.#fit()
-            else this.#views.get(this.#current)?.leave?.()
-        })
+        this.listen(window, 'resize', () => this.#fit())
         this.open(this.#current)
         this.#fit()
     }
@@ -183,22 +179,32 @@ export default class MobileShell extends BasePanel {
         for (const [name, page] of this.#pages) page.hidden = name !== id
         for (const [name, tab] of this.#tabs) setPressed(tab, name === id)
         this.container.dataset.view = id
-        if (usesShell()) this.#views.get(id).enter?.()
+        this.#views.get(id).enter?.()
         this.sync()
+    }
+
+    /** Opens the setup, or goes back to the view it was opened from. */
+    toggleSetup() {
+        if (this.#current === SETUP) {
+            this.open(this.#beforeSetup)
+            return
+        }
+        this.#beforeSetup = this.#current
+        this.open(SETUP)
     }
 
     /** A narrow screen has no room for the grids. */
     #fit() {
         const isWide = !isMobileViewport()
-        for (const { id } of this.#wideTabs) this.#tabs.get(id).hidden = !isWide
-        if (!isWide && this.#wideTabs.some(({ id }) => id === this.#current)) this.open(HOME)
+        for (const { id } of WIDE_TABS) this.#tabs.get(id).hidden = !isWide
+        if (!isWide && WIDE_TABS.some(({ id }) => id === this.#current)) this.open(HOME)
         this.#spectrum.resize()
         this.refresh()
     }
 
     /** Brings the shell up to date with the model, once per frame however much changed. */
     refresh() {
-        if (this.#syncRaf || !usesShell()) return
+        if (this.#syncRaf) return
         this.#syncRaf = requestAnimationFrame(() => {
             this.#syncRaf = 0
             this.sync()
@@ -206,7 +212,7 @@ export default class MobileShell extends BasePanel {
     }
 
     sync() {
-        if (!this.container || !usesShell()) return
+        if (!this.container) return
         this.#header.sync()
         this.#views.get(this.#current).sync()
         this.#watch()
@@ -248,7 +254,7 @@ export default class MobileShell extends BasePanel {
         if (this.#frameRaf) return
         const step = () => {
             this.#frameRaf = 0
-            if (!this.container?.isConnected || !usesShell()) return
+            if (!this.container?.isConnected) return
             this.#views.get(this.#current).frame?.()
             const isFalling = this.#spectrum.draw(this.isRunning)
             if (this.isRunning || isFalling) this.#frameRaf = requestAnimationFrame(step)

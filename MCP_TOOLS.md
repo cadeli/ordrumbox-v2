@@ -167,7 +167,7 @@ Unknown names or out-of-range indexes are rejected (`Pattern not found: …` / `
 
 ### addNotesToPattern
 
-Adds multiple notes to a pattern. A number outside its range is brought back to the nearest limit; a value that is not a number refuses the whole call.
+Adds multiple notes to a pattern. A number outside its range is brought back to the nearest limit; a value that is not a number refuses the whole call. A pattern has 8 tracks at most: a note for a ninth one refuses the call too.
 
 **Note properties:**
 
@@ -246,9 +246,10 @@ Numeric ranges come from the app model (`TRACK_VALUE_RANGES` in `src/model/track
 | `delayDepth`                                                                                                                                                                                  | number      | 0-1                                         | Delay wet/dry mix                                                                     |
 | `delayOn`                                                                                                                                                                                     | boolean     |                                             | Delay enabled                                                                         |
 | `saturationType`                                                                                                                                                                              | string      | soft, hard, tape                            | Saturation / distortion type                                                          |
+| `echoSend`, `reverbSend`, `saturationSend`                                                                                                                                                    | number      | 0-1                                         | Levels sent to the shared echo, reverb and saturation                                 |
 | `saturationAmount`                                                                                                                                                                            | number      | 0-1                                         | Saturation drive                                                                      |
 | `sat`                                                                                                                                                                                         | boolean     |                                             | Saturation enabled                                                                    |
-| `fxSelected`                                                                                                                                                                                  | string      |                                             | FX slot selected in the track editor (default reverb)                                 |
+| `fxSelected`                                                                                                                                                                                  | string      |                                             | FX slot of the track (default reverb)                                                 |
 | `loopAtStep`                                                                                                                                                                                  | integer     | 0-1024                                      | Loop point (absolute step index)                                                      |
 | `stepsPerBeat`                                                                                                                                                                                | integer     | 1-8                                         | Steps per beat (subdivision)                                                          |
 | `beatCount`                                                                                                                                                                                   | integer     | 1-16                                        | Number of beats for this track                                                        |
@@ -679,34 +680,7 @@ Each arrangement write rewrites the `songs` array of `library.json` and leaves t
 
 ---
 
-## 7. App Settings
-
-### setColorScheme
-
-Sets the UI color scheme of the app. The value is written to `settings.json` — the one settings key MCP owns. The shipped file carries no `colorScheme`, so the app treats its presence as an MCP write.
-
-**Input:**
-
-```json
-{ "scheme": 2 }
-```
-
-| Value | Scheme                                      |
-| ----- | ------------------------------------------- |
-| `1`   | Phosphor (green on indigo)                  |
-| `2`   | Amber terminal (gold on warm brown)         |
-| `3`   | Electric blue (blue on deep navy)           |
-| `4`   | Cartoon (default, the look of the Rust app) |
-
-Any other value (out of range, not an integer) falls back to `4`. Existing `settings.json` keys are preserved; a missing file is created, an unparsable one is refused rather than overwritten.
-
-**Output:** `{ "message", "scheme", "previous", "filePath" }`
-
-The scheme is applied at the **next app boot** — the MCP server has no live channel to the browser. It wins for that boot (the stored copy is overridden); afterwards the app's own choice — the `c` key cycles the scheme in-app — is stored and kept across reloads until MCP writes the file again.
-
----
-
-## 8. Concepts
+## 7. Concepts
 
 ### Step and Beat Numbering
 
@@ -799,7 +773,7 @@ An LFO moves a track parameter over time. The targets are `velocityLfo`, `pitchL
 
 ---
 
-## 9. Best Practices
+## 8. Best Practices
 
 1. **Use instrument IDs** from `listAllInstrumentsNames` - not arbitrary names
 2. **Use loop points** (`loopAtStep`) instead of repeating notes across beats

@@ -1,13 +1,13 @@
 // e2e/select_dropdown.spec.js
 //
 // Themed dropdown replaces the OS-drawn list (src/ui/select_dropdown.js):
-// clicking a <select> opens an in-page popup that matches the candy shell,
+// clicking a <select> opens an in-page popup that matches the shell,
 // while the native control stays focused, programmable and event-compatible.
 
 import { test, expect } from '@playwright/test'
 import { bootApp } from './fixtures.js'
 
-const visibleSelect = (page) => page.locator('#tb select:visible').first()
+const visibleSelect = (page) => page.locator('.mb-header select:visible').first()
 
 test.describe('Custom select dropdown', () => {
     test('click opens the themed popup, keyboard picks an option', async ({ page }) => {

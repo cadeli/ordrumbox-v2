@@ -1,6 +1,6 @@
 import { appState } from '../../state/app_state.js'
 import { clamp } from '../../core/numbers.js'
-import { detectTrackType } from '../../core/drum_taxonomy.js'
+import { detectTrackType, MELODIC_TYPES } from '../../core/drum_taxonomy.js'
 import { isTrackListFull, shownTrackIdxs } from '../../core/tracks.js'
 import CowbellGenerator from './cowbell_generator.js'
 import BassGenerator from './bass_generator.js'
@@ -12,6 +12,7 @@ import PercGenerator from './perc_generator.js'
 import SnareGenerator from './snare_generator.js'
 import SongStructure from './song_structure.js'
 import { logger } from '../../core/logger.js'
+import { reportUserError } from '../../core/notify.js'
 
 /**
  * @typedef {import('./base_generator.js').GeneratorConfig} GeneratorConfig
@@ -35,6 +36,8 @@ export default class AutoGenerator {
     #cachedGenre
     #cachedStructure
     #registry
+    /** Tracks being changed as they play: what they get is not for the history. @type {WeakSet<Track>} */
+    #evolving = new WeakSet()
 
     /**
      * @param {object} deps
@@ -42,7 +45,12 @@ export default class AutoGenerator {
      */
     constructor(deps) {
         this.#registry = deps.registry
-        const addNote = (track, beat, beatStep, pitch) => this.#registry.cmd.addNote(track, beat, beatStep, pitch)
+        const addNote = (track, beat, beatStep, pitch) => {
+            const { cmd } = this.#registry
+            return this.#evolving.has(track)
+                ? cmd.placeNote(track, beat, beatStep, pitch)
+                : cmd.addNote(track, beat, beatStep, pitch)
+        }
         this.kickGen = new KickGenerator()
         this.kickGen.addNoteFn = addNote
         this.snareGen = new SnareGenerator()
@@ -55,7 +63,7 @@ export default class AutoGenerator {
         this.percGen.addNoteFn = addNote
         this.cowbellGen = new CowbellGenerator()
         this.cowbellGen.addNoteFn = addNote
-        this.bassGen = new BassGenerator({ registry: this.#registry })
+        this.bassGen = new BassGenerator()
         this.bassGen.addNoteFn = addNote
         this.melodyGen = new MelodyGenerator()
         this.melodyGen.addNoteFn = addNote
@@ -248,7 +256,7 @@ export default class AutoGenerator {
      * @param {string} type detectTrackType() result
      */
     #applyVariation = (track, type) => {
-        const melodic = type === 'BASS' || type === 'PIANO' || type === 'ORGAN'
+        const melodic = MELODIC_TYPES.has(type)
         // These buy operations out of a 16-unit scale at 100, so the old
         // [20,40]/[10,25] landed at 3-6 and 2-4 operations — barely a nudge on
         // a line that repeats for minutes. Melodic parts still get more than
@@ -271,6 +279,8 @@ export default class AutoGenerator {
     }
 
     changeTrack = async (loop, pattern, track) => {
+        const formerNotes = track.notes
+        this.#evolving.add(track)
         try {
             const genre = pattern._autoGenGenre ?? this.structureGen.getRandomGenre()
             const element = this.structureGen.getElement(loop)
@@ -303,6 +313,7 @@ export default class AutoGenerator {
                     const mergeVariant = sectionEndVariant ?? config
                     logger.info(AutoGenerator.TAG, `  -> section-end merge (variant=${mergeVariant})`)
                     const savedNotes = [...track.notes]
+                    track.notes = [...savedNotes]
                     await this.generateTrack(track, mergeVariant, density, pattern, harmony)
                     const seen = new Set(savedNotes.map((n) => `${n.beat}:${n.beatStep}`))
                     for (const note of track.notes) {
@@ -317,12 +328,18 @@ export default class AutoGenerator {
                     track.notes = []
                     await this.generateTrack(track, config, density, pattern, harmony)
                 }
-                this.#registry.flatNotes.applyFlatNotes(pattern)
+                // an export plays a copy, which the app does not show
+                if (appState.patterns.includes(pattern)) this.#registry.flatNotes.applyFlatNotes(pattern)
+                else pattern._revision = (pattern._revision ?? 0) + 1
             } else {
                 logger.warn(AutoGenerator.TAG, `  -> no config found for type=${type}`)
             }
         } catch (err) {
-            logger.warn(AutoGenerator.TAG, 'changeTrack failed', err)
+            // half a line is worse than the one before
+            track.notes = formerNotes
+            reportUserError('AutoGenerator.changeTrack', `${track.name} could not evolve`, { cause: err })
+        } finally {
+            this.#evolving.delete(track)
         }
     }
 

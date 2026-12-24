@@ -47,6 +47,17 @@ describe('Strip (Unified Worklet)', () => {
         expect(strip.pan.pan).toBe(strip.stripNode.parameters.get('pan'))
     })
 
+    it('the delay times follow the tempo', async () => {
+        const strip = await Strip.create('KICK', ctx)
+        strip.setBpm(120)
+        strip.updateDelay('pingpong', 1, 0.5)
+        const lastTimes = () =>
+            ['dlyTimeL', 'dlyTimeR'].map((key) => strip.stripNode.parameters.get(key).setTargetAtTime.mock.lastCall[0])
+        const [left, right] = lastTimes()
+        strip.setBpm(60)
+        expect(lastTimes()).toEqual([left * 2, right * 2])
+    })
+
     it('updateFilter sets cutoff, filterMode and allpass-high-cutoff', async () => {
         const strip = await Strip.create('KICK', ctx)
         const params = strip.stripNode.parameters

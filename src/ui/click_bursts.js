@@ -1,5 +1,5 @@
 /**
- * Click bursts — every click answers with a candy ring (see styles.css .click-burst).
+ * Click bursts — every click answers with a colored ring (see styles.css .click-burst).
  *
  * Pure DOM + CSS: the element is pointer-events:none and removed after its
  * animation, so it never interferes with hit testing, layout or drag flows.

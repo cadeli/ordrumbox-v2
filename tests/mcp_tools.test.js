@@ -48,6 +48,14 @@ describe('Functional: MCP tools flow', () => {
         expect(isNoteAt(snare, 1, 2).length).toBe(1)
     })
 
+    it('ensureTrack refuses a ninth track, and still finds those there', () => {
+        const pattern = cmd.addPattern('Full')
+        for (let i = 0; i < 8; i++) ensureTrack(cmd, pattern, `T${i}`)
+        expect(() => ensureTrack(cmd, pattern, 'T8')).toThrow(/8 tracks/)
+        expect(ensureTrack(cmd, pattern, 'T7').name).toBe('T7')
+        expect(pattern.tracks).toHaveLength(8)
+    })
+
     it('ensureTrack creates track only if not exists', () => {
         const pattern = cmd.addPattern('Test')
 

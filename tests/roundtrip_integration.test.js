@@ -222,18 +222,6 @@ describe('Roundtrip 2 — Event Bus roundtrip', () => {
         expect(spy).toHaveBeenCalledWith(null)
     })
 
-    it('note select/deselect lifecycle', () => {
-        const spy = vi.fn()
-        playbackEvents.on(EVENTS.NOTE_SELECT, spy)
-
-        playbackEvents.emit(EVENTS.NOTE_SELECT, { note: {}, beat: 0, beatStep: 1 })
-        expect(spy).toHaveBeenCalledTimes(1)
-
-        playbackEvents.emit(EVENTS.NOTE_SELECT, null)
-        expect(spy).toHaveBeenCalledTimes(2)
-        expect(spy).toHaveBeenLastCalledWith(null)
-    })
-
     it('offAll cleans specific event channel', () => {
         const spy1 = vi.fn()
         const spy2 = vi.fn()

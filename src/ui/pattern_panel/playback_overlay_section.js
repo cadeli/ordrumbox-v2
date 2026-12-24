@@ -5,7 +5,6 @@ import { TICK, BEATS_PER_PAGE } from '../../core/constants.js'
 
 import { appState } from '../../state/app_state.js'
 import { getTracksArray } from '../../core/tracks.js'
-import { color } from '../theme.js'
 import { emitPageChanged } from '../../state/event_bus.js'
 import { reportUserError } from '../../core/notify.js'
 
@@ -27,8 +26,6 @@ export default class PlaybackOverlaySection {
     #playhead
     /** @type {number} */
     #prevLoopTick
-    /** @type {HTMLCanvasElement | null} */
-    #waveformCanvas
     /** @type {NodeListOf<VuEl>|null} */
     #vuElCache
 
@@ -38,7 +35,6 @@ export default class PlaybackOverlaySection {
         this.#rafId = null
         this.#playhead = null
         this.#prevLoopTick = -1
-        this.#waveformCanvas = null
         this.#vuElCache = null
     }
 
@@ -69,8 +65,6 @@ export default class PlaybackOverlaySection {
     startRafLoop() {
         if (this.#rafId) return
         const editor = this.#editor
-        this.#waveformCanvas = editor.container?.querySelector('.pp-waveform-overlay')
-        if (this.#waveformCanvas) this.#waveformCanvas.style.display = ''
         this.#vuElCache = /** @type {NodeListOf<VuEl>|null} */ (editor.container?.querySelectorAll('.pp-vu'))
 
         const loop = () => {
@@ -79,7 +73,7 @@ export default class PlaybackOverlaySection {
             if (!transport?.isRunning || !mixer || !editor.container) {
                 this.#rafId = null
                 this.hidePlayhead()
-                this.#resetVuAndWaveform()
+                this.resetVus()
                 return
             }
 
@@ -99,7 +93,6 @@ export default class PlaybackOverlaySection {
             cancelAnimationFrame(this.#rafId)
             this.#rafId = null
         }
-        this.#waveformCanvas = null
         this.#vuElCache = null
     }
 
@@ -141,19 +134,10 @@ export default class PlaybackOverlaySection {
     syncVusVisibility() {
         const editor = this.#editor
         if (!editor.container) return
-        const hidden = appState.showVus === false
-        editor.container.classList.toggle('pp-vus-hidden', hidden)
-
-        if (hidden && this.#waveformCanvas) {
-            this.#waveformCanvas.style.display = ''
-        }
+        editor.container.classList.toggle('pp-vus-hidden', appState.showVus === false)
     }
 
-    resetVuAndWaveform() {
-        this.#resetVuAndWaveform()
-    }
-
-    #resetVuAndWaveform() {
+    resetVus() {
         const editor = this.#editor
         if (!editor.container) return
         const vuEls = this.#vuElCache ?? /** @type {NodeListOf<VuEl>} */ (editor.container.querySelectorAll('.pp-vu'))
@@ -164,15 +148,6 @@ export default class PlaybackOverlaySection {
                 fill.style.height = '0%'
                 vuEl.classList.remove('pp-vu-awake')
             }
-        }
-        const canvas = /** @type {HTMLCanvasElement} */ (editor.container.querySelector('.pp-waveform-overlay'))
-        if (canvas) {
-            const ctx = canvas.getContext('2d')
-            if (ctx) {
-                ctx.fillStyle = color('surface-2')
-                ctx.fillRect(0, 0, canvas.width, canvas.height)
-            }
-            canvas.style.display = 'none'
         }
     }
 
@@ -228,7 +203,6 @@ export default class PlaybackOverlaySection {
 
     /** Clear loop element caches (called after full sync). */
     clearCaches() {
-        this.#waveformCanvas = null
         this.#vuElCache = null
     }
 }

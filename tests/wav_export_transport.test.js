@@ -61,7 +61,7 @@ describe('WAV export — live transport preservation', () => {
             during.push({ sameObject: serviceRegistry.transport === transport, bpm: serviceRegistry.transport?.bpm })
         }
 
-        await new WavExporter().exportPatternToWav(pattern, 1)
+        await new WavExporter({ soundRegistry }).exportPatternToWav(pattern, 1)
 
         expect(during.length).toBeGreaterThan(0)
         expect(during.every((d) => d.sameObject)).toBe(true)
@@ -81,7 +81,7 @@ describe('WAV export — live transport preservation', () => {
             throw new Error('render failed')
         }
 
-        await expect(new WavExporter().exportPatternToWav(pattern, 1)).rejects.toThrow('render failed')
+        await expect(new WavExporter({ soundRegistry }).exportPatternToWav(pattern, 1)).rejects.toThrow('render failed')
 
         expect(serviceRegistry.transport).toBe(transport)
         expect(transport.bpm).toBe(98)
@@ -96,7 +96,7 @@ describe('WAV export — live transport preservation', () => {
             bpmDuringRender = serviceRegistry.transport?.bpm ?? null
         }
 
-        await new WavExporter().exportPatternToWav(pattern, 1)
+        await new WavExporter({ soundRegistry }).exportPatternToWav(pattern, 1)
 
         expect(bpmDuringRender).toBeNull()
         expect(serviceRegistry.transport).toBeNull()

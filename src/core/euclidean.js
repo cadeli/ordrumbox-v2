@@ -1,8 +1,8 @@
 /**
  * euclidean.js — Bjorklund's Euclidean rhythm algorithm.
  *
- * Shared by the pattern engine (ticks) and the pattern grid / piano roll
- * (steps) so every view and the audio engine place euclidean onsets on the
+ * Shared by the pattern engine (ticks) and the pattern grid
+ * (steps) so the grid and the audio engine place euclidean onsets on the
  * exact same steps.
  */
 import { clamp } from './numbers.js'

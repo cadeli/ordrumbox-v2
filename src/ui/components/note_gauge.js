@@ -1,16 +1,14 @@
 // src/ui/components/note_gauge.js
 // Transient gauge showing the value a note edit just produced, anchored on the
-// edited note: a knob-style arc (the same phosphor sweep as OrKnob) over the
-// note name and the new value, plus a ring on the note itself. Shared by the two
-// surfaces that edit notes by drag: neither can show the pitch itself (the
-// pattern grid has no pitch axis at all, and the piano roll only moves the note
-// one row away), so the gauge is the only readout. Key repeat and drag moves
+// edited note: a knob-style arc (the same sweep as OrKnob) over the
+// note name and the new value, plus a ring on the note itself. The pattern grid
+// has no pitch axis, so the gauge is the only readout. Key repeat and drag moves
 // re-arm it, then it fades out.
 
 import { clamp, toFiniteNumber } from '../../core/numbers.js'
 import { NOTE_DEFAULTS } from '../../core/note_schema.js'
 import { AXIS_PITCH } from './note_edit.js'
-import { MIDI_MAX, MIDI_MIN, MIDDLE_C } from '../piano_roll/piano_roll_constants.js'
+import { MIDI_MAX, MIDI_MIN, MIDDLE_C } from './midi_range.js'
 import { fmt, pitchToMidi, pitchToNoteName } from './ui_utils.js'
 
 /** How long the bubble stays fully visible after the last edit. */
@@ -43,8 +41,8 @@ export default class NoteGauge {
     /**
      * @param {() => HTMLElement|null} getContainer - the panel container, read on show (it exists only after init)
      * @param {Object} [opts]
-     * @param {(note: Object) => Element|null} [opts.resolveAnchor] - the note's element: each panel repaints it,
-     *   so it cannot be cached (the piano roll replaces every note element on render)
+     * @param {(note: Object) => Element|null} [opts.resolveAnchor] - the note's element: a repaint replaces it,
+     *   so it cannot be cached
      * @param {() => void} [opts.onShow] - run before painting, e.g. to take the panel's own tooltip down
      */
     constructor(getContainer, { resolveAnchor, onShow } = {}) {
@@ -132,8 +130,8 @@ export default class NoteGauge {
 
     /**
      * Rings the edited note, and only ever one at a time, taking its tooltip
-     * down for the duration: two readouts for the same note (native title in
-     * the piano roll, hover bubble in the pattern grid) would fight on screen.
+     * down for the duration: the gauge and the hover bubble would fight
+     * on screen.
      */
     /** @param {Element} anchor */
     #markAnchor(anchor) {

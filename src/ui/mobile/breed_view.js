@@ -2,16 +2,16 @@
 // A child tapped is heard, in the beat when it plays; it can then have children of its
 // own, or be kept as a new preset. The preset it comes from never changes.
 
+import { CHILD_COUNT } from '../../audio/synth_breeding.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
 import { reportUserError, showToast } from '../../core/notify.js'
-import { button, card, el, selectedTrack, setOptions, setPressed } from './mobile_dom.js'
+import { button, card, el, selectedTrack, setOptions, setPressed } from '../components/view_dom.js'
 import { presetsLike } from './preset_choices.js'
 import TrackChips from './track_chips.js'
 
 /** Faces of assets/images/crew.png, one under the other. The first one is a preset not bred yet. */
 const FACES = ['Beanie', 'Rubber', 'Duck', 'Zapper', 'Honey', 'Croak', 'Glass', 'Fuzzball', 'Moon']
-const CHILD_COUNT = 8
 const DEFAULT_STRANGENESS = 35
 const NOBODY = ''
 /** Waits for the slider to rest before breeding again. */
@@ -35,7 +35,8 @@ export default class BreedView {
     #controls
     /** The preset bred from, then each child that had children: the last is the parent. */
     #parent = { sound: null, face: 0 }
-    #home = { track: null, key: '' }
+    /** Whose family it is; `sound` is the preset as the user has it. */
+    #home = { track: null, key: '', sound: null }
     #children = []
     /** Who is heard: a place of #children, or -1 for the parent. */
     #heard = -1
@@ -122,7 +123,12 @@ export default class BreedView {
             void this.#putBack()
             return
         }
-        if (track !== this.#home.track || key !== this.#home.key) this.#start(track, key)
+        const home = this.#home
+        // an undo may change the preset itself: its family is no longer the right one
+        const isSame = track === home.track && key === home.key && soundRegistry.generatedSounds[key] === home.sound
+        if (!isSame) this.#start(track, key)
+        // a change of another preset has the engine play the user's presets again
+        else this.#standIn()
         this.#show()
     }
 
@@ -130,19 +136,24 @@ export default class BreedView {
         clearTimeout(this.#timer)
         this.#request++
         void this.#putBack()
-        this.#home = { track: null, key: '' }
+        this.#home = { track: null, key: '', sound: null }
     }
 
     async #putBack() {
         this.#shell.registry.synthBreeder?.putBack()
     }
 
+    /** Has the one heard played in place of the preset. */
+    #standIn() {
+        this.#shell.registry.synthBreeder?.standIn(this.#home.key, this.#heardSound)
+    }
+
     /** A new family, from the preset of a track. */
     #start(track, key) {
-        // first: what stands in for the preset must not be taken for it
         void this.#putBack()
-        this.#home = { track, key }
-        this.#parent = { sound: structuredClone(soundRegistry.generatedSounds[key]), face: 0 }
+        const sound = soundRegistry.generatedSounds[key]
+        this.#home = { track, key, sound }
+        this.#parent = { sound: structuredClone(sound), face: 0 }
         this.#seed = newSeed()
         const others = Object.keys(soundRegistry.generatedSounds).sort()
         setOptions(
@@ -205,7 +216,7 @@ export default class BreedView {
 
     #hear(child) {
         this.#heard = child
-        this.#shell.registry.synthBreeder?.standIn(this.#home.key, this.#heardSound)
+        this.#standIn()
         this.#show()
         if (!this.#shell.isRunning) void this.#shell.seq.simpleBeep(selectedTrack().trackIdx)
     }

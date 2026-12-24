@@ -5,7 +5,6 @@ import { fixPatterns, fixSongs } from '../patterns/fixer.js'
 import { kitsFromFile, libraryFromFile } from '../patterns/file_format.js'
 import { mergeKits } from '../patterns/kit_merge.js'
 import { mergePresets } from '../patterns/preset_merge.js'
-import { idbGet, idbPut } from '../core/idb.js'
 import {
     cachePatterns,
     getCachedPatterns,
@@ -13,21 +12,19 @@ import {
     getCachedDrumkits,
     cacheGeneratedSounds,
     getCachedGeneratedSounds,
+    cacheSettings,
+    getCachedSettings,
 } from '../cache/idb_cache.js'
 import { getTracksArray } from '../core/tracks.js'
 import { logger } from '../core/logger.js'
+import DeferredSave from '../core/deferred_save.js'
 import { reportUserError, showToast } from '../core/notify.js'
 import { EVENTS } from '../core/events.js'
-import {
-    DEFAULT_COLOR_SCHEME,
-    FORMER_DEFAULT_COLOR_SCHEME,
-    MASTER_BUS_DEFAULTS,
-    RETURNS_DEFAULTS,
-    SESSION_DEFAULTS,
-    normalizeColorScheme,
-    PLAYBACK_MODE,
-} from '../core/constants.js'
+import { MASTER_BUS_DEFAULTS, RETURNS_DEFAULTS, SESSION_DEFAULTS, PLAYBACK_MODE } from '../core/constants.js'
 import SampleLoadingSection from './sample_loading_section.js'
+
+/** Edits that follow each other sooner than this are saved together, in ms. */
+const SAVE_DELAY_MS = 500
 
 /**
  * Session snapshot persisted in soundRegistry.settings.session, filled field by
@@ -41,23 +38,8 @@ import SampleLoadingSection from './sample_loading_section.js'
  * @property {number} [selectedDrumkitIdx]
  * @property {number} [selectedPatternIdx]
  * @property {number} [selectedTrackIdx]
- * @property {string} [currentView]
  * @property {string} [playMode] 'pattern' or 'song'
  */
-
-/**
- * Whether the stored scheme is the one every browser saved before Cartoon became
- * the default, which nobody chose: it follows the new default, once.
- * @param {{colorScheme?: number, colorSchemeDefault?: number, colorSchemeFromFile?: number|null}} stored
- * @returns {boolean}
- */
-function isFormerDefaultScheme({ colorScheme, colorSchemeDefault, colorSchemeFromFile }) {
-    return (
-        colorSchemeDefault === undefined &&
-        colorScheme === FORMER_DEFAULT_COLOR_SCHEME &&
-        colorSchemeFromFile !== FORMER_DEFAULT_COLOR_SCHEME
-    )
-}
 
 export default class ResourcesLoader {
     static TAG = 'ResourcesLoader'
@@ -82,9 +64,6 @@ export default class ResourcesLoader {
     static get SETTINGS_URL() {
         return 'assets/data/settings.json'
     }
-    static get SETTINGS_KEY() {
-        return 'ordrumbox_settings'
-    }
 
     #audioCtx
     #serviceRegistry
@@ -103,15 +82,11 @@ export default class ResourcesLoader {
         playbackEvents.on(EVENTS.DRUMKIT_CHANGE, () => this.saveSession())
         playbackEvents.on(EVENTS.SELECTED_PATTERN_CHANGE, () => this.saveSession())
         playbackEvents.on(EVENTS.TRACK_PARAM_CHANGE, () => this.saveSession())
-        playbackEvents.on(EVENTS.TOOLS_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.DRUMKIT_MANAGER_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.SONG_TOGGLE, () => this.saveSession())
         playbackEvents.on(EVENTS.PLAY_MODE_CHANGE, () => this.saveSession())
-        playbackEvents.on(EVENTS.ABOUT_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.MASTER_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.SYNTH_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.EDIT_TOGGLE, () => this.saveSession())
-        playbackEvents.on(EVENTS.PROLL_TOGGLE, () => this.saveSession())
+        playbackEvents.on(EVENTS.MASTER_VOLUME_CHANGE, (volume) => {
+            soundRegistry.settings.master = { ...soundRegistry.settings.master, volume }
+            this.#settingsSave.schedule()
+        })
     }
 
     get audioCtx() {
@@ -273,83 +248,34 @@ export default class ResourcesLoader {
         const defaults = {
             sampleDirs: [],
             maxSampleDirs: 10,
-            colorScheme: DEFAULT_COLOR_SCHEME,
-            colorSchemeFromFile: null,
-            // Saved with the settings: tells a scheme the user chose from a default stored before this one
-            colorSchemeDefault: DEFAULT_COLOR_SCHEME,
             master: { ...MASTER_BUS_DEFAULTS },
             returns: { ...RETURNS_DEFAULTS },
             session: { ...SESSION_DEFAULTS },
         }
-        try {
-            const raw = await idbGet('settings', ResourcesLoader.SETTINGS_KEY)
-            if (raw) {
-                if (raw.master) raw.master = { ...MASTER_BUS_DEFAULTS, ...raw.master }
-                if (raw.returns) raw.returns = { ...RETURNS_DEFAULTS, ...raw.returns }
-                if (raw.session) raw.session = { ...raw.session }
-                if (isFormerDefaultScheme(raw)) raw.colorScheme = DEFAULT_COLOR_SCHEME
-                Object.assign(soundRegistry.settings, defaults, raw)
-                soundRegistry.settings.colorScheme = normalizeColorScheme(soundRegistry.settings.colorScheme)
-                await this.#applyFileColorScheme()
-                return
-            }
-        } catch (e) {
-            logger.warn('ResourcesLoader', 'Failed to load settings from IndexedDB', e)
+        const raw = await getCachedSettings()
+        if (raw) {
+            if (raw.master) raw.master = { ...MASTER_BUS_DEFAULTS, ...raw.master }
+            if (raw.returns) raw.returns = { ...RETURNS_DEFAULTS, ...raw.returns }
+            if (raw.session) raw.session = { ...raw.session }
+            Object.assign(soundRegistry.settings, defaults, raw)
+            return
         }
         try {
             const settings = await this.loadJsonResource(ResourcesLoader.SETTINGS_URL)
             if (settings.master) settings.master = { ...MASTER_BUS_DEFAULTS, ...settings.master }
             if (settings.returns) settings.returns = { ...RETURNS_DEFAULTS, ...settings.returns }
             Object.assign(soundRegistry.settings, defaults, settings)
-            soundRegistry.settings.colorScheme = normalizeColorScheme(soundRegistry.settings.colorScheme)
-            if ('colorScheme' in settings) {
-                // Fresh profile: remember the file value (same bookkeeping as
-                // #applyFileColorScheme) so the next boot's IDB branch only
-                // re-applies it once MCP actually writes a different scheme.
-                soundRegistry.settings.colorSchemeFromFile = normalizeColorScheme(settings.colorScheme)
-            }
         } catch (e) {
             logger.warn('ResourcesLoader', 'Failed to load settings from JSON, using defaults', e)
         }
     }
 
-    /**
-     * colorScheme is the one settings key with an external writer: the MCP
-     * `setColorScheme` tool drops it straight into settings.json (it has no
-     * browser channel), so the file wins over the stored copy — the deliberate
-     * exception to the IDB-first rule above. To keep that from also wiping the
-     * 'c' shortcut's stored choice at every reload, the file only wins when its
-     * value differs from the last file value this browser applied
-     * (colorSchemeFromFile), i.e. right after an MCP write; in-between, the
-     * stored scheme stands. Offline or a file without the key: same.
-     */
-    async #applyFileColorScheme() {
-        try {
-            const response = await fetch(ResourcesLoader.SETTINGS_URL)
-            if (!response.ok) return
-            const file = await response.json()
-            if (file && typeof file === 'object' && 'colorScheme' in file) {
-                const fileScheme = normalizeColorScheme(file.colorScheme)
-                if (soundRegistry.settings.colorSchemeFromFile !== fileScheme) {
-                    soundRegistry.settings.colorScheme = fileScheme
-                    soundRegistry.settings.colorSchemeFromFile = fileScheme
-                    // Persist the seen marker right away: without it, the next
-                    // boot would apply the same file value again and wipe a
-                    // 'c' choice made during this session.
-                    void this.saveSettings()
-                }
-            }
-        } catch (e) {
-            logger.debug('ResourcesLoader', 'No colorScheme override in settings.json', e)
-        }
-    }
-
     async saveSettings() {
         try {
-            await idbPut('settings', ResourcesLoader.SETTINGS_KEY, structuredClone(soundRegistry.settings))
+            await cacheSettings(structuredClone(soundRegistry.settings))
         } catch (e) {
-            logger.warn('ResourcesLoader', 'Failed to save settings', e)
-            showToast('Settings save failed', 'error')
+            // asked for at every change: told once
+            reportUserError('Settings.save', 'Settings are not being saved', { type: 'error', cause: e })
         }
     }
 
@@ -361,8 +287,6 @@ export default class ResourcesLoader {
         s.selectedDrumkitIdx = appState.selectedDrumkitIdx
         s.selectedPatternIdx = appState.selectedPatternIdx
         s.selectedTrackIdx = appState.selectedTrackIdx
-        s.currentView = this.#serviceRegistry?.viewManager?.currentView ?? appState.currentView ?? 'edit'
-        appState.currentView = s.currentView
         s.playMode = appState.playMode
         this.saveSettings()
     }
@@ -373,57 +297,44 @@ export default class ResourcesLoader {
         if (typeof s.selectedDrumkitIdx === 'number') appState.selectedDrumkitIdx = s.selectedDrumkitIdx
         if (typeof s.selectedPatternIdx === 'number') appState.selectedPatternIdx = s.selectedPatternIdx
         if (typeof s.selectedTrackIdx === 'number') appState.selectedTrackIdx = s.selectedTrackIdx
-        if (typeof s.currentView === 'string') appState.currentView = s.currentView
         appState.playMode = s.playMode === PLAYBACK_MODE.SONG ? PLAYBACK_MODE.SONG : PLAYBACK_MODE.PATTERN
     }
 
-    #persistTimer = null
-    #persistDrumkitsTimer = null
+    #settingsSave = new DeferredSave(() => this.saveSettings(), SAVE_DELAY_MS)
+
+    #patternsSave = new DeferredSave(async () => {
+        try {
+            const data = {
+                infos: appState.songInfos ?? {},
+                patterns: structuredClone(appState.patterns),
+                songs: structuredClone(appState.songs ?? []),
+            }
+            await cachePatterns(data)
+        } catch (e) {
+            logger.warn('ResourcesLoader', 'Failed to persist patterns', e)
+            showToast('Pattern save failed', 'error')
+        }
+    }, SAVE_DELAY_MS)
+
+    #drumkitsSave = new DeferredSave(async () => {
+        try {
+            await cacheDrumkits(structuredClone(soundRegistry.drumkitList))
+        } catch (err) {
+            reportUserError('Drumkits.persist', 'Drum kit changes are not being saved', { cause: err })
+        }
+    }, SAVE_DELAY_MS)
 
     /**
      * Drop the pending debounced writes. Called before clearing the caches and
      * before re-importing: a write armed <500ms earlier used to fire after the
      * clear and silently re-populate the entry the user had just wiped.
      */
-    cancelPendingPersist = () => {
-        clearTimeout(this.#persistTimer)
-        this.#persistTimer = null
-    }
-
-    /** Same as cancelPendingPersist, for the drum kits. */
-    cancelPendingDrumkitsPersist = () => {
-        clearTimeout(this.#persistDrumkitsTimer)
-        this.#persistDrumkitsTimer = null
-    }
+    cancelPendingPersist = () => this.#patternsSave.cancel()
 
     /** Saves the kit list (debounced: a knob drag asks for it many times). */
-    persistDrumkits = () => {
-        this.cancelPendingDrumkitsPersist()
-        this.#persistDrumkitsTimer = setTimeout(async () => {
-            try {
-                await cacheDrumkits(structuredClone(soundRegistry.drumkitList))
-            } catch (err) {
-                reportUserError('Drumkits.persist', 'Drum kit changes are not being saved', { cause: err })
-            }
-        }, 500)
-    }
+    persistDrumkits = () => this.#drumkitsSave.schedule()
 
-    persistPatterns = () => {
-        if (this.#persistTimer) clearTimeout(this.#persistTimer)
-        this.#persistTimer = setTimeout(async () => {
-            try {
-                const data = {
-                    infos: appState.songInfos ?? {},
-                    patterns: structuredClone(appState.patterns),
-                    songs: structuredClone(appState.songs ?? []),
-                }
-                await cachePatterns(data)
-            } catch (e) {
-                logger.warn('ResourcesLoader', 'Failed to persist patterns', e)
-                showToast('Pattern save failed', 'error')
-            }
-        }, 500)
-    }
+    persistPatterns = () => this.#patternsSave.schedule()
 
     /**
      * @param {string} file

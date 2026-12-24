@@ -91,19 +91,6 @@ export class OrKnob extends BaseControl {
 
     // ─── HTML generation ──────────────────────────────────────────────────
 
-    /** Returns the row HTML string. Call mount() after injecting into DOM. */
-    toHTML() {
-        const deg = this.#arcDeg()
-        return `<div class="${this.#rowClasses()}" data-or-control="${this.key}">
-            <div class="or-knob" data-or-knob="${this.key}" style="--arc-deg:${deg}deg" tabindex="0">
-                <div class="or-knob-arc"></div>
-                <div class="or-knob-disc"></div>
-            </div>
-            <span class="or-knob-label">${_escHtml(this.label)}</span>
-            <span class="ne-val" data-key="${this.key}">${this.formatValue(this.displayedValue)}</span>
-        </div>`
-    }
-
     /** Creates and returns the DOM element with events already bound. */
     createElement() {
         const div = document.createElement('div')
@@ -138,14 +125,6 @@ export class OrKnob extends BaseControl {
     }
 
     // ─── Mount / bind ─────────────────────────────────────────────────────
-
-    /**
-     * Binds events on an already-injected DOM element.
-     * @param {HTMLElement} rowEl
-     */
-    mount(rowEl) {
-        this.#bind(rowEl)
-    }
 
     /** @param {HTMLElement} rowEl */
     #bind(rowEl) {
@@ -259,11 +238,6 @@ export class OrKnob extends BaseControl {
     }
 
     // ─── Public API ───────────────────────────────────────────────────────
-
-    /** Toggles disabled visual state. */
-    setDisabled(bool) {
-        if (this.#knobEl) this.#knobEl.style.opacity = bool ? '0.4' : ''
-    }
 
     /** Removes event listeners. */
     destroy() {

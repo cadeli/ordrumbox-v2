@@ -1,5 +1,5 @@
 // src/ui/components/note_paint.js
-// Pure note-painting helpers shared by the pattern grid and the piano roll.
+// Pure note-painting helpers of the pattern grid.
 
 /** Default velocity a note is painted with when it carries none. */
 const NOTE_DEFAULT_VELOCITY = 0.8

@@ -121,7 +121,7 @@ export const emitTrackChanged = (track, bus = playbackEvents) =>
     })
 
 /**
- * The "notes changed" pair (pattern panel context menu, piano roll, note editor).
+ * The "notes changed" pair.
  * @param {import('../model/track_schema.js').Track} [track]
  * @param {{batch: Function, emit: Function}} [bus] injected bus (DI)
  */

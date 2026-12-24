@@ -48,6 +48,7 @@ export default class Commander {
     static MIXIN_METHODS = [
         'deleteNote',
         'addNote',
+        'placeNote',
         'updateNote',
         'pasteStepNotes',
         'addTrack',
@@ -90,7 +91,6 @@ export default class Commander {
         'setSelectedTrackIdx',
         'setCurrentPage',
         'resetPage',
-        'setCurrentView',
         'setPlayMode',
         'toggleShowVus',
     ]
@@ -126,6 +126,7 @@ export default class Commander {
         // own enumerable function so {...cmd} copies keep driving THIS instance.
         this.deleteNote = (...args) => this.#notes.deleteNote(...args)
         this.addNote = (...args) => this.#notes.addNote(...args)
+        this.placeNote = (...args) => this.#notes.placeNote(...args)
         this.updateNote = (...args) => /** @type {Function} */ (this.#notes.updateNote)(...args)
         this.pasteStepNotes = (...args) => this.#notes.pasteStepNotes(...args)
         this.addTrack = (...args) => this.#tracks.addTrack(...args)
@@ -169,7 +170,6 @@ export default class Commander {
         this.setSelectedTrackIdx = (...args) => this.#selection.setSelectedTrackIdx(...args)
         this.setCurrentPage = (...args) => this.#selection.setCurrentPage(...args)
         this.resetPage = (...args) => /** @type {Function} */ (this.#selection.resetPage)(...args)
-        this.setCurrentView = (...args) => this.#selection.setCurrentView(...args)
         this.setPlayMode = (...args) => this.#selection.setPlayMode(...args)
         this.toggleShowVus = (...args) => /** @type {Function} */ (this.#selection.toggleShowVus)(...args)
     }

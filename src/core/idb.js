@@ -156,24 +156,6 @@ export function idbPut(storeName, key, value) {
     )
 }
 
-/** @param {string} storeName @param {IDBValidKey} key */
-export function idbDelete(storeName, key) {
-    return withStore(
-        storeName,
-        'readwrite',
-        (store) =>
-            new Promise(
-                /** @type {IdbExecutor} */ (
-                    (resolve, reject) => {
-                        const req = store.delete(key)
-                        req.onsuccess = () => resolve()
-                        req.onerror = () => reject(req.error)
-                    }
-                ),
-            ),
-    )
-}
-
 /** @param {string} storeName */
 export function idbKeys(storeName) {
     return withStore(
@@ -203,30 +185,6 @@ export function idbClearStore(storeName) {
                     }
                 ),
             ),
-    )
-}
-
-/** @param {string} storeName */
-export function idbGetAllEntries(storeName) {
-    return withStore(
-        storeName,
-        'readonly',
-        (store) =>
-            new Promise((resolve, reject) => {
-                const req = store.openCursor()
-                /** @type {Array<{key: IDBValidKey, value: unknown}>} */
-                const entries = []
-                req.onsuccess = () => {
-                    const cursor = req.result
-                    if (cursor) {
-                        entries.push({ key: cursor.key, value: cursor.value })
-                        cursor.continue()
-                    } else {
-                        resolve(entries)
-                    }
-                }
-                req.onerror = () => reject(req.error)
-            }),
     )
 }
 

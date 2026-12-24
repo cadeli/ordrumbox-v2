@@ -95,9 +95,9 @@ describe('AudioImportService', () => {
         const service = new AudioImportService({ registry: serviceRegistry })
         await service.importDirectory(files)
 
-        expect(sharedSoundRegistry.sounds['kick.wav']).toBeDefined()
-        expect(sharedSoundRegistry.sounds['kick.wav'].kitName).toBe('my_drums')
-        expect(sharedSoundRegistry.sounds['kick.wav'].isLoad).toBe(true)
+        expect(sharedSoundRegistry.sounds['my_drums/kick.wav']).toBeDefined()
+        expect(sharedSoundRegistry.sounds['my_drums/kick.wav'].kitName).toBe('my_drums')
+        expect(sharedSoundRegistry.sounds['my_drums/kick.wav'].isLoad).toBe(true)
     })
 
     it('registers drumkit in soundRegistry', async () => {
@@ -140,7 +140,9 @@ describe('AudioImportService', () => {
         const service = new AudioImportService({ registry: serviceRegistry })
         await service.importDirectory(files)
 
-        expect(mockCacheSample).toHaveBeenCalledWith('kick.wav', expect.any(ArrayBuffer))
+        expect(mockCacheSample).toHaveBeenCalledWith('my_drums/kick.wav', expect.any(ArrayBuffer), {
+            isUserSample: true,
+        })
     })
 
     it('caches drumkits to IDB', async () => {
@@ -203,7 +205,7 @@ describe('AudioImportService', () => {
         const service = new AudioImportService({ registry: serviceRegistry })
         await service.importDirectory(files)
 
-        const sound = sharedSoundRegistry.sounds['kick.wav']
+        const sound = sharedSoundRegistry.sounds['my_drums/kick.wav']
         expect(sound.key).toBeDefined()
         expect(typeof sound.key).toBe('string')
     })

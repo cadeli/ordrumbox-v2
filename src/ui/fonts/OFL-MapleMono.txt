@@ -1,6 +1,6 @@
 Maple Mono NL Bold (MapleMonoNL-Bold.woff2), subset to Latin and converted to WOFF2,
 from https://github.com/subframe7536/maple-font, release v7.9.
-Text font of the Cartoon color scheme.
+Text font of the app.
 
 Copyright 2022 The Maple Mono Project Authors (https://github.com/subframe7536/maple-font)
 

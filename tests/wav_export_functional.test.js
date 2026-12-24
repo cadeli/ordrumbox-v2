@@ -277,7 +277,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -295,7 +295,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -313,7 +313,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -328,7 +328,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -347,7 +347,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -363,7 +363,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 4,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -379,7 +379,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob1 = await exporter.exportPatternToWav(pattern, 1)
             const blob2 = await exporter.exportPatternToWav(pattern, 2)
 
@@ -398,7 +398,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             })
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
 
             const blob60 = await exporter.exportPatternToWav(make(60), 1)
             const blob120 = await exporter.exportPatternToWav(make(120), 1)
@@ -420,7 +420,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -439,7 +439,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -459,7 +459,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -483,7 +483,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -508,7 +508,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -525,7 +525,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -542,7 +542,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -561,7 +561,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             })
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
 
             const wav1 = parseWav(await (await exporter.exportPatternToWav(make(1), 1)).arrayBuffer())
             const wav2 = parseWav(await (await exporter.exportPatternToWav(make(2), 1)).arrayBuffer())
@@ -576,7 +576,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -593,7 +593,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             expect(blob.type).toBe('audio/wav')
         })
@@ -609,7 +609,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
             const wav = parseWav(ab)
@@ -629,7 +629,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const blob = await exporter.exportPatternToWav(pattern, 1)
             const ab = await blob.arrayBuffer()
 
@@ -658,7 +658,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             const wav1 = parseWav(await (await exporter.exportPatternToWav(pattern, 1)).arrayBuffer())
             const wav3 = parseWav(await (await exporter.exportPatternToWav(pattern, 3)).arrayBuffer())
 
@@ -676,7 +676,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const ticks = startTimesToTicks(getStartTimes(), pattern.bpm)
             expect(ticks).toContain(0)
@@ -689,7 +689,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 2)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const ticks = startTimesToTicks(getStartTimes(), pattern.bpm)
             expect(ticks).toContain(16)
@@ -702,7 +702,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 2,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(1, 0)])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const ticks = startTimesToTicks(getStartTimes(), pattern.bpm)
             expect(ticks).toContain(32)
@@ -719,7 +719,7 @@ describe('WAV Export — functional end-to-end', () => {
                     }),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const ticks = startTimesToTicks(getStartTimes(), pattern.bpm)
             expect(ticks).toContain(0)
@@ -738,7 +738,7 @@ describe('WAV Export — functional end-to-end', () => {
                     makeTrack('SNARE', 'kick.wav', [makeNote(0, 1), makeNote(0, 3)]),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const startTimes = getStartTimes()
             expect(startTimes.length).toBe(5)
@@ -759,7 +759,7 @@ describe('WAV Export — functional end-to-end', () => {
                     }),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(5)
         })
@@ -776,7 +776,7 @@ describe('WAV Export — functional end-to-end', () => {
                     makeTrack('SNARE', 'kick.wav', [makeNote(0, 2), makeNote(1, 2)], { beatCount: 2 }),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(7)
         })
@@ -979,7 +979,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0, { retriggerCount: 1, rate: 1 })])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(2)
         })
@@ -991,7 +991,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0, { retriggerCount: 3, rate: 1 })])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(4)
         })
@@ -1003,7 +1003,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0, { retriggerCount: 4, rate: 2 })])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(5)
         })
@@ -1015,7 +1015,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0, { retriggerCount: 3, rate: 1 })])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const times = getStartTimes()
             const noteTimes = times.filter((t) => t > 0)
@@ -1030,7 +1030,7 @@ describe('WAV Export — functional end-to-end', () => {
                 beatCount: 1,
                 tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0, { retriggerCount: 4, rate: 1 })])],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(5)
         })
@@ -1151,7 +1151,7 @@ describe('WAV Export — functional end-to-end', () => {
                     ]),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             const times = getStartTimes()
             const noteTimes = times.filter((t) => t > 0)
@@ -1175,7 +1175,7 @@ describe('WAV Export — functional end-to-end', () => {
                     ]),
                 ],
             }
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry })
             await exporter.exportPatternToWav(pattern, 1)
             expect(getStartTimes().length).toBe(5)
         })
@@ -1375,7 +1375,7 @@ describe.each(PARAM_SETS)('WAV export — spb=%i bpm=%i beats=%i (%s)', (stepsPe
             beatCount,
             tracks: [makeTrack('KICK', 'kick.wav', [makeNote(0, 0)], { stepsPerBeat, beatCount })],
         })
-        const exporter = new WavExporter()
+        const exporter = new WavExporter({ soundRegistry })
         const blob = await exporter.exportPatternToWav(pattern, 1)
         expect(blob).not.toBeNull()
         expect(blob.type).toBe('audio/wav')

@@ -75,7 +75,7 @@ test.describe('Live vs Export equivalence', () => {
             }
 
             // --- Export path ---
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry: window.__e2e.soundRegistry })
             const wavBlob = await exporter.exportPatternToWav(pattern, 1)
             const arrayBuffer = await wavBlob.arrayBuffer()
             const decodeCtx = new OfflineAudioContext(2, 1, 44100)
@@ -91,6 +91,7 @@ test.describe('Live vs Export equivalence', () => {
                 audioCtx: offlineCtx,
                 sounds: soundRegistry.sounds,
                 generatedSounds: soundRegistry.generatedSounds,
+                getSettings: () => soundRegistry.settings,
                 patterns: [pattern],
                 selectedPatternIdx: 0,
                 getSelectedPatternIdx: () => 0,
@@ -190,7 +191,7 @@ test.describe('Live vs Export equivalence', () => {
             appState.patterns = [pattern]
             appState.selectedPatternIdx = 0
 
-            const exporter = new WavExporter()
+            const exporter = new WavExporter({ soundRegistry: window.__e2e.soundRegistry })
             const rms = []
             for (let attempt = 0; attempt < 2; attempt++) {
                 const wavBlob = await exporter.exportPatternToWav(pattern, 1)

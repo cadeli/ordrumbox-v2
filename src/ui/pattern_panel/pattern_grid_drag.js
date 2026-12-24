@@ -7,9 +7,10 @@
 // in-place repaint of that one cell.
 
 import { notesAtStep } from '../../core/notes.js'
+import { EVENTS } from '../../core/events.js'
 import { emitNotesChanged } from '../../state/event_bus.js'
 import NoteDrag from '../components/note_drag.js'
-import { applyNoteEdit, emitNotePicked } from '../components/note_edit.js'
+import { applyNoteEdit } from '../components/note_edit.js'
 
 export default class PatternGridDrag {
     #editor
@@ -69,12 +70,7 @@ export default class PatternGridDrag {
         const track = this.#editor.resolveTrack(this.#trackIdx)
         this.#editor.gridSelection.selectNote(this.#trackIdx, note, { isPicked: true })
         this.#editor.applySelection()
-        emitNotePicked({
-            bus: this.#editor.playbackEvents,
-            track,
-            trackIdx: this.#trackIdx,
-            note,
-        })
+        this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, { track, trackIdx: this.#trackIdx })
     }
 
     /** @param {import('../../core/note_schema.js').Note} note @param {string} axis @param {number} value @param {number} dir */

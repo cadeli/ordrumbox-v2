@@ -76,26 +76,28 @@ describe('WavExporter — silent render retry', () => {
     })
 
     it('renders once when the first attempt has audio', async () => {
-        const blob = await new WavExporter().exportPatternToWav(withNote(), 1)
+        const blob = await new WavExporter({ soundRegistry }).exportPatternToWav(withNote(), 1)
         expect(hoisted.renderCount).toBe(1)
         expect(blob.type).toBe('audio/wav')
     })
 
     it('renders again when the first attempt came out silent, and returns that one', async () => {
         hoisted.silentRenders = 1
-        const blob = await new WavExporter().exportPatternToWav(withNote(), 1)
+        const blob = await new WavExporter({ soundRegistry }).exportPatternToWav(withNote(), 1)
         expect(hoisted.renderCount).toBe(2)
         expect(blob.size).toBeGreaterThan(44) // a header alone is 44 bytes
     })
 
     it('gives up after three silent attempts instead of writing a silent file', async () => {
         hoisted.silentRenders = 99
-        await expect(new WavExporter().exportPatternToWav(withNote(), 1)).rejects.toThrow(/stayed silent after 3/)
+        await expect(new WavExporter({ soundRegistry }).exportPatternToWav(withNote(), 1)).rejects.toThrow(
+            /stayed silent after 3/,
+        )
         expect(hoisted.renderCount).toBe(3)
     })
 
     it('does not retry a pattern that is silent on purpose (no notes)', async () => {
-        const blob = await new WavExporter().exportPatternToWav(emptyPattern(), 1)
+        const blob = await new WavExporter({ soundRegistry }).exportPatternToWav(emptyPattern(), 1)
         expect(hoisted.renderCount).toBe(1)
         expect(blob.type).toBe('audio/wav')
     })
@@ -104,7 +106,7 @@ describe('WavExporter — silent render retry', () => {
         const pattern = withNote()
         pattern.tracks[0].mute = true
         hoisted.silentRenders = 99
-        await new WavExporter().exportPatternToWav(pattern, 1)
+        await new WavExporter({ soundRegistry }).exportPatternToWav(pattern, 1)
         expect(hoisted.renderCount).toBe(1)
     })
 
@@ -117,7 +119,7 @@ describe('WavExporter — silent render retry', () => {
         }
         const patterns = [{ id: 'p1', name: 'P', bpm: 120, beatCount: 1, tracks: withNote().tracks }]
         hoisted.silentRenders = 2
-        const blob = await new WavExporter().exportSongToWav(song, { patterns })
+        const blob = await new WavExporter({ soundRegistry }).exportSongToWav(song, { patterns })
         expect(hoisted.renderCount).toBe(3)
         expect(blob.type).toBe('audio/wav')
     })

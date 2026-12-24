@@ -9,8 +9,8 @@ import { waveShape } from '../../audio/wavetables.js'
 import { toFiniteNumber } from '../../core/numbers.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { OrKnob } from '../components/or_knob.js'
-import { fmtVal } from '../track_editor/track_editor_constants.js'
-import { button, card, el, setOptions } from './mobile_dom.js'
+import { fmtVal } from '../components/track_params.js'
+import { button, card, el, setOptions } from '../components/view_dom.js'
 
 const twoDecimals = (v) => v.toFixed(2)
 const PLAY = [

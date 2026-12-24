@@ -123,7 +123,7 @@ _"Add a lowpass filter to the KICK and some reverb to the SNARE."_
 
 ## Available Tools
 
-The server exposes 19 tools: patterns, notes and tracks, samples, arrangements, and the color scheme. [MCP_TOOLS.md](MCP_TOOLS.md) describes each one with its parameters.
+The server exposes 18 tools: patterns, notes and tracks, samples, and arrangements. [MCP_TOOLS.md](MCP_TOOLS.md) describes each one with its parameters.
 
 ---
 

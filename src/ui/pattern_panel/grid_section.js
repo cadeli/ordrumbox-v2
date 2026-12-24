@@ -123,7 +123,7 @@ export default class GridSection {
      * @param {import('../../model/track_schema.js').Track[]} tracks
      * @param {import('../../model/pattern_schema.js').Pattern} pattern
      * @param {{startBeat: number, endBeatPage: number, effectiveTrackIdx: number, cachedPage?: any, cachedVersion?: any, trackDataDirty?: any, trackDataCache: Map<number, any>}} opts
-     * @returns {string} tracks HTML (including toolbar row + waveform canvas)
+     * @returns {string} tracks HTML (with the Master row)
      */
     render(tracks, pattern, opts) {
         const editor = this.#editor
@@ -199,14 +199,14 @@ export default class GridSection {
                     ${beatsHtml}
                 </div>`
         })
-        html += `<div class="pp-toolbar-row">
+        html += `<div class="pp-master-line">
             ${this.renderMasterRow()}
-            <div class="pp-toolbar-actions">
+            <div class="pp-master-actions">
                 <div class="pp-add-track" id="pp-add-track">+ new track</div>
                 <div class="pp-delete-track" id="pp-delete-track">− delete track</div>
             </div>
         </div>`
-        html += `<canvas class="pp-waveform-overlay"></canvas></div>`
+        html += `</div>`
 
         return html
     }

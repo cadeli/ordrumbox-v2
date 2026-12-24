@@ -9,7 +9,7 @@
 // how many patterns sound on a tick.
 
 import { test, expect } from '@playwright/test'
-import { bootApp, stackClipOnMeasure } from './fixtures.js'
+import { bootApp, headerKey, openView, setPlayMode, stackClipOnMeasure } from './fixtures.js'
 
 /**
  * Records which patterns the engine resolves flat notes for.
@@ -41,12 +41,8 @@ async function spyOnFlatNotes(page) {
 const resolvedPatterns = (page) => page.evaluate(() => [...new Set(window.__resolved)])
 const mode = (page) =>
     page.evaluate(() => {
-        const p = window.__e2e.serviceRegistry.audioEngine?.player
-        return {
-            view: window.__e2e.appState.currentView,
-            songMode: p?.isSongMode ?? null,
-            tempo: p?.getSongTempo?.() ?? null,
-        }
+        const { seq, transport } = window.__e2e.serviceRegistry
+        return { songMode: seq.isSongMode, tempo: transport.bpm }
     })
 
 /** Starts playback and waits for the engine (created lazily on first play). */
@@ -58,7 +54,7 @@ async function startPlayback(page) {
 test.describe('Song playback mode follows the mode switch', () => {
     test('song mode plays the arrangement at the song tempo', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-mode-btn[data-mode="song"]').click()
+        await setPlayMode(page, 'song')
         await startPlayback(page)
         await spyOnFlatNotes(page)
         // the engine resolves flat notes on every scheduled tick: that is the
@@ -66,7 +62,6 @@ test.describe('Song playback mode follows the mode switch', () => {
         await expect.poll(async () => (await resolvedPatterns(page)).length).toBeGreaterThan(0)
 
         const m = await mode(page)
-        expect(m.view).toBe('song')
         expect(m.songMode).toBe(true)
         expect(m.tempo).toBe(100) // the arrangement's bpm, not a pattern's
 
@@ -75,30 +70,33 @@ test.describe('Song playback mode follows the mode switch', () => {
 
     test('only the switch changes the mode, never a view', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-mode-btn[data-mode="song"]').click()
+        await setPlayMode(page, 'song')
         await startPlayback(page)
         await spyOnFlatNotes(page)
 
-        for (const view of ['proll', 'edit', 'synth']) {
-            await page.locator(`.tb-view-btn[data-view="${view}"]`).click()
-            await expect.poll(async () => mode(page)).toMatchObject({ view, songMode: true, tempo: 100 })
+        for (const view of ['grid', 'sound', 'song']) {
+            await openView(page, view)
+            await expect.poll(async () => mode(page)).toEqual({ songMode: true, tempo: 100 })
         }
 
-        await page.locator('.tb-mode-btn[data-mode="pattern"]').click()
-        await expect.poll(async () => mode(page)).toMatchObject({ view: 'synth', songMode: false, tempo: null })
-        await page.locator('.tb-view-btn[data-view="song"]').click()
-        await expect.poll(async () => mode(page)).toMatchObject({ view: 'song', songMode: false })
-        await expect(page.locator('.tb-mode-btn[data-mode="pattern"]')).toHaveAttribute('aria-pressed', 'true')
+        const patternBpm = await page.evaluate(
+            () => (window.__e2e.appState.patterns.forEach((p) => (p.bpm = 140)), 140),
+        )
+        await headerKey(page, 'SONG').click()
+        await expect.poll(async () => mode(page)).toEqual({ songMode: false, tempo: patternBpm })
+        await openView(page, 'grid')
+        await openView(page, 'song')
+        await expect.poll(async () => mode(page)).toEqual({ songMode: false, tempo: patternBpm })
 
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.toggleStartStop?.())
     })
 
     test('in song mode the transport advances through the arrangement', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-mode-btn[data-mode="song"]').click()
+        await setPlayMode(page, 'song')
         await startPlayback(page)
 
-        const measure = () => page.evaluate(() => window.__e2e.serviceRegistry.audioEngine.player.currentSongMeasure)
+        const measure = () => page.evaluate(() => Math.floor(window.__e2e.serviceRegistry.seq.songTick / 128))
         const first = await measure()
         await expect.poll(() => measure()).toBeGreaterThan(first)
         await page.evaluate(() => window.__e2e.serviceRegistry.seq.toggleStartStop?.())
@@ -108,7 +106,7 @@ test.describe('Song playback mode follows the mode switch', () => {
     // first: this is about the resolver layering, not about the demo song.
     test('overlapping clips are resolved together, not one after the other', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-mode-btn[data-mode="song"]').click()
+        await setPlayMode(page, 'song')
         await stackClipOnMeasure(page, 0)
         await startPlayback(page)
         await spyOnFlatNotes(page)
@@ -158,7 +156,7 @@ test.describe('Song playback mode follows the mode switch', () => {
             if (m.text().includes('No soundBuffer')) noBuffer.push(m.text())
         })
         await bootApp(page)
-        await page.locator('.tb-mode-btn[data-mode="song"]').click()
+        await setPlayMode(page, 'song')
         await startPlayback(page)
         // one full beat of scheduling: long enough for every track to ask the
         // voice factory for its sample (where "No soundBuffer" used to fire)

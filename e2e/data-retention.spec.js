@@ -135,85 +135,106 @@ test.describe('User data retention', () => {
         expect(presets.length, 'the shipped presets are added to it').toBeGreaterThan(1)
     })
 
-    test('kit edits survive a reload, and a newer set of shipped kits', async ({ page }, testInfo) => {
+    test('kit edits and imported sounds survive a reload, and a newer set of shipped kits', async ({
+        page,
+    }, testInfo) => {
         await bootApp(page)
-        const wavPath = testInfo.outputPath('mine.wav')
-        fs.writeFileSync(wavPath, Buffer.from(await buildWav({ duration: 0.321, onsets: [{ sample: 0, freq: 300 }] })))
-        const wav = fs.readFileSync(wavPath).toString('base64')
-
-        const { tuned, moved, removed, replaced, target } = await page.evaluate(async (wav) => {
+        const file = testInfo.outputPath('my_kick.wav')
+        fs.writeFileSync(file, Buffer.from(await buildWav({ duration: 0.321, onsets: [{ sample: 0, freq: 300 }] })))
+        const tuned = await page.evaluate(async () => {
             const { soundRegistry, serviceRegistry, appState } = window.__e2e
-            const { drumkitService, resourcesLoader, audioCtx } = serviceRegistry
             const kit = soundRegistry.drumkitList[appState.selectedDrumkitIdx]
-            await resourcesLoader.loadMissingSamplesFromDrumkits([kit])
-            const [tuned, moved, removed, replaced] = kit.instruments.map((i) => i.url)
-            const target = soundRegistry.drumkitList.find((k) => k !== kit).name
-
-            Object.assign(soundRegistry.sounds[tuned], { gainDb: -7, tune: 3, decay: 640 })
-            drumkitService.saveSound(tuned)
-            drumkitService.moveToKit(moved, target)
-            drumkitService.removeSample(removed)
-
-            const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0))
-            const file = (name) => new File([bytes], name)
-            const buffer = await audioCtx.decodeAudioData(bytes.slice().buffer)
-            await drumkitService.replaceSample(replaced, file('mine.wav'), buffer)
-            await drumkitService.addSample(file('added.wav'), buffer)
-            return { tuned, moved, removed, replaced, target }
-        }, wav)
-        await expect.poll(() => storedText(page, 'drumkits', 'drumkits_data')).toContain('added.wav')
+            await serviceRegistry.resourcesLoader.loadMissingSamplesFromDrumkits([kit])
+            const { url } = kit.instruments[0]
+            Object.assign(soundRegistry.sounds[url], { gainDb: -7, tune: 3, decay: 640 })
+            serviceRegistry.drumkitService.saveSound(url)
+            return url
+        })
+        await page.getByRole('button', { name: 'Setup' }).click()
+        await page.locator('input[type="file"][aria-label="Sounds"]').setInputFiles(file)
+        await expect(page.getByText('1 sounds in the kit "Imported"')).toBeVisible()
+        await expect.poll(() => storedText(page, 'drumkits', 'drumkits_data')).toContain('my_kick.wav')
 
         const expectEdits = async () => {
             expect(await sampleOf(page, tuned)).toMatchObject({ gainDb: -7, tune: 3, decay: 640 })
-            expect(await sampleOf(page, moved)).toMatchObject({ kit: target })
-            expect(await sampleOf(page, removed)).toBeNull()
-            expect(await sampleOf(page, replaced)).toMatchObject({ displayName: 'mine.wav', duration: 321 })
-            expect(await sampleOf(page, 'added.wav')).toMatchObject({ duration: 321 })
+            const imported = await page.evaluate(
+                () => window.__e2e.soundRegistry.drumkitList.find(({ name }) => name === 'Imported').instruments[0].url,
+            )
+            const sample = await sampleOf(page, imported)
+            expect(sample).toMatchObject({ kit: 'Imported' })
+            expect(sample.peak).toBeGreaterThan(0.1)
+            return imported
         }
         await bootApp(page)
-        await expectEdits()
+        const imported = await expectEdits()
 
         await ageEntry(page, 'drumkits', 'drumkits_data', { ...OLD, assetsRevision: 0 })
-        await ageEntry(page, 'samples', replaced, { ...OLD, assetsRevision: 0 })
+        await ageEntry(page, 'samples', imported, { ...OLD, assetsRevision: 0 })
         await bootApp(page)
         await expectEdits()
     })
 
-    test('a sample replaced from the track editor survives a reload', async ({ page }, testInfo) => {
+    test('an edit made just before the page goes away is kept', async ({ page }) => {
         await bootApp(page)
-        const file = testInfo.outputPath('mine.wav')
-        fs.writeFileSync(file, Buffer.from(await buildWav({ duration: 0.321, onsets: [{ sample: 0, freq: 300 }] })))
-        // the tracks get their sample a moment after the app is ready
-        const sampleId = () => page.evaluate(() => window.__e2e.appState.selectedPattern.tracks[0].sampleId)
-        await expect.poll(sampleId).toContain('/')
-        const url = await sampleId()
-        await page.locator('.te-load-input').setInputFiles(file)
-        await expect(page.locator('.te-sample-info')).toContainText('321 ms')
-        await expect.poll(() => storedText(page, 'drumkits', 'drumkits_data')).toContain('mine.wav')
-
+        const preset = await page.evaluate(() => {
+            const { serviceRegistry, soundRegistry } = window.__e2e
+            const [key] = Object.keys(soundRegistry.generatedSounds)
+            serviceRegistry.cmd.addPattern('LAST SECOND')
+            serviceRegistry.synthPresetService.set(key, 'filter.Q', 1.123, 'Volume')
+            return key
+        })
         await bootApp(page)
-        expect(await sampleOf(page, url)).toMatchObject({ displayName: 'mine.wav', duration: 321 })
+        const kept = await page.evaluate((key) => {
+            const { appState, soundRegistry } = window.__e2e
+            return {
+                hasPattern: appState.patterns.some(({ name }) => name === 'LAST SECOND'),
+                q: soundRegistry.generatedSounds[key].filter.Q,
+            }
+        }, preset)
+        expect(kept).toEqual({ hasPattern: true, q: 1.123 })
     })
 
-    test('gain set with the knob and normalized samples survive a reload', async ({ page }) => {
-        // the kit actions are below the fold of a 720 px high window
-        await page.setViewportSize({ width: 1280, height: 1100 })
+    test('work that cannot be read at startup is not overwritten', async ({ page }) => {
         await bootApp(page)
-        await page.locator('.tb-view-btn[data-view="kit"]').click()
-        const url = await page.locator('#dm-list .dm-selected').getAttribute('data-key')
-        await page.locator('#dm-detail [data-or-knob="gain"], #dm-detail .or-knob').first().press('ArrowDown')
-        const { gainDb } = await sampleOf(page, url)
-        expect(gainDb).not.toBe(0)
+        await page.evaluate(() => {
+            const { serviceRegistry, soundRegistry } = window.__e2e
+            const [key] = Object.keys(soundRegistry.generatedSounds)
+            serviceRegistry.cmd.addPattern('MY WORK')
+            serviceRegistry.synthPresetService.set(key, 'filter.Q', 1.123, 'Volume')
+            soundRegistry.settings.master.volume = 0.321
+            void serviceRegistry.resourcesLoader.saveSettings()
+        })
+        const entries = [
+            ['patterns', 'song_data', 'MY WORK'],
+            ['generated_sounds', 'generated_sounds_data', '1.123'],
+        ]
+        for (const [store, key, text] of entries) await expect.poll(() => storedText(page, store, key)).toContain(text)
 
-        await page.locator('#dm-normalize-all').click()
-        await expect(page.getByText(/^Normalized \d+ sample/)).toBeVisible()
-        const { peak } = await sampleOf(page, url)
-        expect(peak).toBeCloseTo(1, 2)
-        await expect.poll(() => storedText(page, 'drumkits', 'drumkits_data')).toContain(`"gainDb":${gainDb}`)
+        // one visit where the storage does not answer, as after a disk error
+        await page.addInitScript(() => {
+            if (sessionStorage.getItem('storage-works')) return
+            IDBObjectStore.prototype.get = () => {
+                throw new DOMException('Internal error', 'UnknownError')
+            }
+        })
+        await bootApp(page)
+        await expect(page.getByText(/could not be read/)).toBeVisible()
+        await page.evaluate(() => {
+            const { serviceRegistry, soundRegistry } = window.__e2e
+            const [key] = Object.keys(soundRegistry.generatedSounds)
+            serviceRegistry.cmd.addPattern('AFTER THE FAILURE')
+            serviceRegistry.synthPresetService.set(key, 'filter.Q', 1.9, 'Volume')
+            sessionStorage.setItem('storage-works', '1')
+        })
+        await page.waitForTimeout(800)
 
         await bootApp(page)
-        const reloaded = await sampleOf(page, url)
-        expect(reloaded.gainDb).toBe(gainDb)
-        expect(reloaded.peak).toBeCloseTo(1, 2)
+        for (const [store, key, text] of entries) expect(await storedText(page, store, key)).toContain(text)
+        const { names, volume } = await page.evaluate(() => ({
+            names: window.__e2e.appState.patterns.map(({ name }) => name),
+            volume: window.__e2e.soundRegistry.settings.master.volume,
+        }))
+        expect(names).toContain('MY WORK')
+        expect(volume).toBe(0.321)
     })
 })

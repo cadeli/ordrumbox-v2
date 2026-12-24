@@ -29,7 +29,7 @@ export const TABLE_WAVES = [
 export const OSC_WAVES = [...WAVE_TYPES, 'fold', 'warp', 'skew', ...TABLE_WAVES]
 
 /**
- * Filter types exposed by the track editor. The worklet also implements `notch`
+ * Filter types of a track. The worklet also implements `notch`
  * (FILTER_TO_INT below), reachable only from a hand-written pattern.
  */
 export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass']

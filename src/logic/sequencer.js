@@ -114,13 +114,14 @@ export default class Sequencer {
             resourcesLoader: this.serviceRegistry.resourcesLoader,
             getBpm: () => this.serviceRegistry.transport?.bpm ?? 120,
             sounds: this.soundRegistry.sounds,
-            generatedSounds: this.soundRegistry.generatedSounds,
+            generatedSounds: this.serviceRegistry.synthBreeder?.playedPresets ?? this.soundRegistry.generatedSounds,
             patterns: this.appState.patterns,
             getSelectedPatternIdx: () => this.appState.selectedPatternIdx,
             getPlaybackMode: () => this.appState.playMode,
             getSongs: () => this.appState.songs ?? [],
             getSelectedSongIdx: () => this.appState.selectedSongIdx ?? 0,
             getAutoGenerator: () => this.serviceRegistry.getAutoGenerator(),
+            getSettings: () => this.soundRegistry.settings,
             TICK,
         })
         this.playbackEvents.on(EVENTS.PATTERN_CHANGE, (changedTracks) => {
@@ -248,6 +249,8 @@ export default class Sequencer {
         // pattern has no measures, so it always starts from its own zero: a song
         // measure would land mid-pattern.
         this.#applySongCursor()
+        // the mode may have been switched while the sounds were loading
+        this.syncPlaybackMode()
         this.#stallDetector = new StallDetector({
             audioCtx: this.serviceRegistry.audioCtx,
             transport: this.serviceRegistry.transport,
@@ -470,54 +473,57 @@ export default class Sequencer {
         this.applyTempo()
     }
 
-    /** The BPM slider: the tempo of what the mode switch chose. */
+    /** The tempo keys: the tempo of what the mode switch chose, as one undo step while a key is held. */
     setTempo = (bpm) => {
-        if (!this.isSongMode) return this.setBpm(bpm)
-        this.#selectedSong.bpm = bpm
+        const { cmd } = this.serviceRegistry
+        const pattern = this.appState.selectedPattern
+        if (this.isSongMode) cmd.editSong('Set song tempo', (song) => (song.bpm = bpm), { coalesce: true })
+        else if (pattern) cmd.setPatternBpm(pattern, bpm, { coalesce: true })
         this.applyTempo()
     }
 
+    /** Plays one note of a track at once, the track's own sound when none is given. */
     simpleBeep = async (trackIdx, note = null) => {
-        if (!this.serviceRegistry.audioCtx) {
-            this.serviceRegistry.audioCtx = this.serviceRegistry.resourcesLoader?.audioCtx ?? null
-        }
-        if (!this.serviceRegistry.audioCtx && typeof window !== 'undefined') {
-            try {
+        if (!(await this.#wakeAudio())) return
+        this.ensureTransport()
+        this.ensureAudioEngine()
+        const pattern = this.appState.selectedPattern
+        const track = getTracksArray(pattern)[trackIdx]
+        if (!track || !(await this.#ensureSound(track))) return
+        await this.serviceRegistry.audioEngine?.simpleBeep(trackIdx, note)
+    }
+
+    /** Makes the audio context if there is none yet, and gets it running. @returns {Promise<boolean>} whether there is one */
+    async #wakeAudio() {
+        const { serviceRegistry } = this
+        serviceRegistry.audioCtx ??= serviceRegistry.resourcesLoader?.audioCtx ?? null
+        try {
+            if (!serviceRegistry.audioCtx && typeof window !== 'undefined') {
                 const win = /** @type {Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext }} */ (
                     window
                 )
-                this.serviceRegistry.audioCtx = new (win.AudioContext ?? win.webkitAudioContext)()
-            } catch (_) {
-                /* no-op */
+                serviceRegistry.audioCtx = new (win.AudioContext ?? win.webkitAudioContext)()
             }
+            if (serviceRegistry.audioCtx?.state === 'suspended') await serviceRegistry.audioCtx.resume()
+        } catch (err) {
+            // the browser may refuse until the user touches the page: the next note tries again
+            logger.warn('Sequencer', 'audio could not be woken', err)
         }
-        if (!this.serviceRegistry.audioCtx) return
-        if (this.serviceRegistry.audioCtx.state === 'suspended') {
-            try {
-                await this.serviceRegistry.audioCtx.resume()
-            } catch (_) {
-                /* no-op */
-            }
+        return Boolean(serviceRegistry.audioCtx)
+    }
+
+    /** Gives a sound to a track that has none. @returns {Promise<boolean>} false when the sounds could not be loaded */
+    async #ensureSound(track) {
+        const hasSample = track.sampleId && track.sampleId !== 'NOT_DEFINED'
+        if (hasSample || track.useSoftSynth) return true
+        try {
+            await this.serviceRegistry.resourcesLoader.ensureResourcesLoaded()
+        } catch (e) {
+            logger.error('Sequencer', 'simpleBeep: resources not loaded', e)
+            return false
         }
-        this.ensureTransport()
-        this.ensureAudioEngine()
-        const pat = this.appState.selectedPattern
-        if (!pat) return
-        const tracks = getTracksArray(pat)
-        const track = typeof trackIdx === 'number' ? tracks[trackIdx] : pat.tracks?.[trackIdx]
-        if (!track) return
-        if ((track.sampleId === 'NOT_DEFINED' || !track.sampleId) && !track.useSoftSynth) {
-            try {
-                await this.serviceRegistry.resourcesLoader.ensureResourcesLoaded()
-            } catch (e) {
-                logger.error('Sequencer', 'simpleBeep: resources not loaded', e)
-                return
-            }
-            const autoAssign = await this.serviceRegistry.getAutoAssign()
-            autoAssign.autoAssignTrackSounds(track)
-        }
-        if (this.serviceRegistry.audioEngine?.mixer) {
-            await this.serviceRegistry.audioEngine.simpleBeep(trackIdx, note)
-        }
+        const autoAssign = await this.serviceRegistry.getAutoAssign()
+        autoAssign.autoAssignTrackSounds(track)
+        return true
     }
 }

@@ -10,7 +10,6 @@ import { applyTrackParamsToStrip } from './strip_sync.js'
 import { logger, valueOrFallback } from '../core/logger.js'
 import { showToast } from '../core/notify.js'
 import { pushStepLfo } from './step_lfo.js'
-import { exportOffline as renderOffline } from './offline_export.js'
 import { resolveSelectedPatternIdxGetter } from './selected_pattern_idx.js'
 import { EVENTS } from '../core/events.js'
 
@@ -46,6 +45,7 @@ export default class Engine {
      *   transport?: any,
      *   resourcesLoader?: any,
      *   getBpm?: (() => number)|null,
+     *   getSettings?: () => import('./mixer.js').MixSettings|undefined,
      * }} config
      */
     constructor(config) {
@@ -68,7 +68,7 @@ export default class Engine {
         this.#cachedPatternRef = null
         this.#cachedLoop = 0
         this.#midiOut = config.midiOut ?? null
-        this.mixer = new Mixer(this.audioCtx)
+        this.mixer = new Mixer(this.audioCtx, { getSettings: config.getSettings })
         this.player = null
         this.sound = null
 
@@ -77,7 +77,7 @@ export default class Engine {
         // (worklet-based) mixer reference — not the legacy placeholder above.
         this.#workletReady = (async () => {
             try {
-                const mixer = await Mixer.create(this.audioCtx)
+                const mixer = await Mixer.create(this.audioCtx, { getSettings: config.getSettings })
                 this.mixer = mixer
 
                 this.player = new Player({
@@ -336,23 +336,5 @@ export default class Engine {
         this.generatedSounds = generatedSounds
         if (!this.player) return
         this.player.setGeneratedSounds(generatedSounds)
-    }
-
-    // ─── Offline export ─────────────────────────────────────────────────────────
-
-    exportOffline = async (pattern, loopCount, OfflineAudioContextClass, bufferToWavFn) => {
-        return renderOffline(
-            {
-                audioCtx: this.audioCtx,
-                sounds: this.sounds,
-                generatedSounds: this.generatedSounds,
-                TICK: this.TICK,
-                computeFlatNotes: this.computeFlatNotes,
-            },
-            pattern,
-            loopCount,
-            OfflineAudioContextClass,
-            bufferToWavFn,
-        )
     }
 }

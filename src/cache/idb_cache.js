@@ -1,6 +1,7 @@
-import { idbGet, idbPut, idbDelete, idbClearStore, idbGetAllEntries } from '../core/idb.js'
+import { idbGet, idbPut, idbClearStore } from '../core/idb.js'
 import { APP_VERSION, ASSETS_REVISION, PRESETS_REVISION } from '../core/constants.js'
 import { logger } from '../core/logger.js'
+import { reportUserError } from '../core/notify.js'
 
 const PATTERNS_STORE = 'patterns'
 const DRUMKITS_STORE = 'drumkits'
@@ -9,24 +10,58 @@ const SETTINGS_STORE = 'settings'
 const SONGS_STORE = 'songs'
 const GENERATED_SOUNDS_STORE = 'generated_sounds'
 
-// Key of the pattern-library bundle inside the PATTERNS store (it holds infos +
-// patterns + songs). The literal predates that: it has nothing to do with the
-// SONGS_STORE, which is keyed by song name (song_service.js).
-// The store a cache `type` maps to. `removeCacheEntry` used to resolve only the
-// first three by hand, so deleting a settings / songs / generated_sounds entry from
-// the Tools panel silently did nothing while the row stayed on screen.
-const STORE_BY_TYPE = {
-    patterns: PATTERNS_STORE,
-    drumkits: DRUMKITS_STORE,
-    samples: SAMPLES_STORE,
-    settings: SETTINGS_STORE,
-    songs: SONGS_STORE,
-    generated_sounds: GENERATED_SOUNDS_STORE,
-}
-
 const PATTERNS_KEY = 'song_data'
 const DRUMKITS_KEY = 'drumkits_data'
 const GEN_SOUNDS_KEY = 'generated_sounds_data'
+const SETTINGS_KEY = 'ordrumbox_settings'
+
+/**
+ * Entries that could not be read: `store` -> keys. The app then runs on shipped content,
+ * which must not be written over work that is still there, so they are kept as they are
+ * until the page is reloaded or the user clears the store.
+ * @type {Map<string, Set<IDBValidKey>>}
+ */
+const unreadable = new Map()
+
+/**
+ * Reads one entry, trying twice. A failure protects the entry from being overwritten.
+ * @param {string} store
+ * @param {IDBValidKey} key
+ * @returns {Promise<any>} null when there is no such entry
+ */
+async function readEntry(store, key) {
+    try {
+        return (await idbGet(store, key)) ?? null
+    } catch (e) {
+        logger.info('IdbCache', `Reading "${key}" again`, e)
+    }
+    try {
+        return (await idbGet(store, key)) ?? null
+    } catch (e) {
+        if (!unreadable.has(store)) unreadable.set(store, new Set())
+        unreadable.get(store)?.add(key)
+        reportUserError(
+            'IdbCache.read',
+            'Your saved work could not be read. Reload the page: until then, changes may not be saved.',
+            { type: 'error', cause: e },
+        )
+        throw e
+    }
+}
+
+/** @param {string} store @param {IDBValidKey} key @param {any} value */
+async function writeEntry(store, key, value) {
+    if (unreadable.get(store)?.has(key)) {
+        throw new Error(`"${key}" could not be read, it is not overwritten`)
+    }
+    await idbPut(store, key, value)
+}
+
+/** @param {string} store */
+async function clearStore(store) {
+    await idbClearStore(store)
+    unreadable.delete(store)
+}
 
 function measureBytes(value) {
     if (value instanceof ArrayBuffer) return value.byteLength
@@ -65,26 +100,9 @@ function unwrap(entry) {
 /** True when an entry was cached from an older set of shipped kits. */
 const isOutdatedAsset = (entry) => !!entry && entry.assetsRevision !== ASSETS_REVISION
 
-function extractMeta(entry) {
-    if (!entry) return { size: 0, savedAt: null }
-    if ('size' in entry && 'savedAt' in entry) {
-        return { size: entry.size, savedAt: entry.savedAt }
-    }
-    return { size: measureBytes(entry), savedAt: entry?.savedAt ?? null }
-}
-
-function accumulateStats(stats, entries, typeKey) {
-    for (const { key, value } of entries) {
-        const { size, savedAt } = extractMeta(value)
-        stats[typeKey].count++
-        stats[typeKey].bytes += size
-        stats.entries.push({ key, type: typeKey, size, savedAt })
-    }
-}
-
 export async function cachePatterns(json) {
     try {
-        await idbPut(PATTERNS_STORE, PATTERNS_KEY, wrapWithMeta(json, PATTERNS_STORE))
+        await writeEntry(PATTERNS_STORE, PATTERNS_KEY, wrapWithMeta(json, PATTERNS_STORE))
         logger.debug('IdbCache', 'Patterns cached')
     } catch (e) {
         logger.warn('IdbCache', 'Failed to cache patterns', e)
@@ -94,7 +112,7 @@ export async function cachePatterns(json) {
 
 export async function getCachedPatterns() {
     try {
-        const entry = (await idbGet(PATTERNS_STORE, PATTERNS_KEY)) ?? null
+        const entry = await readEntry(PATTERNS_STORE, PATTERNS_KEY)
         return unwrap(entry)
     } catch (e) {
         logger.warn('IdbCache', 'Failed to read cached patterns', e)
@@ -104,7 +122,7 @@ export async function getCachedPatterns() {
 
 export async function cacheDrumkits(json) {
     try {
-        await idbPut(DRUMKITS_STORE, DRUMKITS_KEY, wrapWithMeta(json, DRUMKITS_STORE))
+        await writeEntry(DRUMKITS_STORE, DRUMKITS_KEY, wrapWithMeta(json, DRUMKITS_STORE))
         logger.debug('IdbCache', 'Drumkits cached')
     } catch (e) {
         logger.warn('IdbCache', 'Failed to cache drumkits', e)
@@ -118,7 +136,7 @@ export async function cacheDrumkits(json) {
  */
 export async function getCachedDrumkits({ anyRevision = false } = {}) {
     try {
-        const entry = (await idbGet(DRUMKITS_STORE, DRUMKITS_KEY)) ?? null
+        const entry = await readEntry(DRUMKITS_STORE, DRUMKITS_KEY)
         if (!anyRevision && isOutdatedAsset(entry)) return null
         return unwrap(entry)
     } catch (e) {
@@ -135,7 +153,10 @@ export async function getCachedDrumkits({ anyRevision = false } = {}) {
  */
 export async function cacheSample(url, arrayBuffer, { isUserSample = false } = {}) {
     try {
-        await idbPut(SAMPLES_STORE, url, { ...wrapWithMeta(arrayBuffer, SAMPLES_STORE), isUserSample })
+        const entry = { ...wrapWithMeta(arrayBuffer, SAMPLES_STORE), isUserSample }
+        // a sample the user supplies replaces the stored one, a shipped one must not
+        if (isUserSample) await idbPut(SAMPLES_STORE, url, entry)
+        else await writeEntry(SAMPLES_STORE, url, entry)
     } catch (e) {
         logger.warn('IdbCache', `Failed to cache sample "${url}"`, e)
         throw e
@@ -144,7 +165,7 @@ export async function cacheSample(url, arrayBuffer, { isUserSample = false } = {
 
 export async function getCachedSample(url) {
     try {
-        const entry = (await idbGet(SAMPLES_STORE, url)) ?? null
+        const entry = await readEntry(SAMPLES_STORE, url)
         // Shipped samples live in a kit folder; an imported one is a bare file name,
         // and the cache holds its only copy.
         if (url.includes('/') && !entry?.isUserSample && isOutdatedAsset(entry)) return null
@@ -157,7 +178,7 @@ export async function getCachedSample(url) {
 
 export async function cacheGeneratedSounds(json) {
     try {
-        await idbPut(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY, wrapWithMeta(json, GENERATED_SOUNDS_STORE))
+        await writeEntry(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY, wrapWithMeta(json, GENERATED_SOUNDS_STORE))
         logger.debug('IdbCache', 'Generated sounds cached')
     } catch (e) {
         logger.warn('IdbCache', 'Failed to cache generated sounds', e)
@@ -171,7 +192,7 @@ export async function cacheGeneratedSounds(json) {
  */
 export async function getCachedGeneratedSounds({ anyVersion = false } = {}) {
     try {
-        const entry = (await idbGet(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY)) ?? null
+        const entry = await readEntry(GENERATED_SOUNDS_STORE, GEN_SOUNDS_KEY)
         const isCurrent = entry?.version === APP_VERSION && entry.presetsRevision === PRESETS_REVISION
         if (!anyVersion && !isCurrent) return null
         return unwrap(entry)
@@ -181,128 +202,29 @@ export async function getCachedGeneratedSounds({ anyVersion = false } = {}) {
     }
 }
 
-/**
- * Deletes one cache entry.
- * @param {string} type one of the STORE_BY_TYPE keys (getCacheStats reports all of
- *   them, and the Tools panel offers a delete button for each); unknown keys are
- *   rejected by the storeMap lookup below
- * @param {IDBValidKey} key
- * @returns {Promise<boolean>} false when `type` is not a cache store
- */
-export async function removeCacheEntry(type, key) {
-    const store = STORE_BY_TYPE[type]
-    if (!store) {
-        logger.warn('IdbCache', `removeCacheEntry: unknown cache type "${type}"`)
-        return false
+/** The settings are stored as they are, without metadata. */
+export async function getCachedSettings() {
+    try {
+        return await readEntry(SETTINGS_STORE, SETTINGS_KEY)
+    } catch (e) {
+        logger.warn('IdbCache', 'Failed to read cached settings', e)
+        return null
     }
-    await idbDelete(store, key)
-    logger.debug('IdbCache', `Removed ${type} entry: "${key}"`)
-    return true
 }
 
-export async function clearPatternsCache() {
-    await idbClearStore(PATTERNS_STORE)
-    logger.debug('IdbCache', 'Patterns cache cleared')
-}
-
-export async function clearDrumkitsCache() {
-    await idbClearStore(DRUMKITS_STORE)
-    logger.debug('IdbCache', 'Drumkits cache cleared')
-}
-
-export async function clearSamplesCache() {
-    await idbClearStore(SAMPLES_STORE)
-    logger.debug('IdbCache', 'Samples cache cleared')
+/** @param {object} settings */
+export function cacheSettings(settings) {
+    return writeEntry(SETTINGS_STORE, SETTINGS_KEY, settings)
 }
 
 export async function clearAllCache() {
     await Promise.all([
-        idbClearStore(PATTERNS_STORE),
-        idbClearStore(DRUMKITS_STORE),
-        idbClearStore(SAMPLES_STORE),
-        idbClearStore(SETTINGS_STORE),
-        idbClearStore(SONGS_STORE),
-        idbClearStore(GENERATED_SOUNDS_STORE),
+        clearStore(PATTERNS_STORE),
+        clearStore(DRUMKITS_STORE),
+        clearStore(SAMPLES_STORE),
+        clearStore(SETTINGS_STORE),
+        clearStore(SONGS_STORE),
+        clearStore(GENERATED_SOUNDS_STORE),
     ])
     logger.debug('IdbCache', 'All cache cleared')
-}
-
-/**
- * Returns detailed cache info: per-type totals plus a flat list of entries.
- * Each entry: { key, type, size, savedAt }
- */
-export async function getCacheStats() {
-    const stats = {
-        patterns: { count: 0, bytes: 0 },
-        drumkits: { count: 0, bytes: 0 },
-        samples: { count: 0, bytes: 0 },
-        settings: { count: 0, bytes: 0 },
-        songs: { count: 0, bytes: 0 },
-        generated_sounds: { count: 0, bytes: 0 },
-        totalBytes: 0,
-        entries: [],
-    }
-
-    try {
-        const [patternEntries, drumkitEntries, sampleEntries, settingsEntries, songEntries, genSoundEntries] =
-            await Promise.all([
-                idbGetAllEntries(PATTERNS_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read pattern entries', e)
-                    return []
-                }),
-                idbGetAllEntries(DRUMKITS_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read drumkit entries', e)
-                    return []
-                }),
-                idbGetAllEntries(SAMPLES_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read sample entries', e)
-                    return []
-                }),
-                idbGetAllEntries(SETTINGS_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read settings entries', e)
-                    return []
-                }),
-                idbGetAllEntries(SONGS_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read song entries', e)
-                    return []
-                }),
-                idbGetAllEntries(GENERATED_SOUNDS_STORE).catch((e) => {
-                    logger.warn('IdbCache', 'Failed to read generated sound entries', e)
-                    return []
-                }),
-            ])
-
-        accumulateStats(stats, patternEntries, 'patterns')
-        accumulateStats(stats, drumkitEntries, 'drumkits')
-        accumulateStats(stats, sampleEntries, 'samples')
-        accumulateStats(stats, settingsEntries, 'settings')
-        accumulateStats(stats, songEntries, 'songs')
-        accumulateStats(stats, genSoundEntries, 'generated_sounds')
-
-        stats.totalBytes =
-            stats.patterns.bytes +
-            stats.drumkits.bytes +
-            stats.samples.bytes +
-            stats.settings.bytes +
-            stats.songs.bytes +
-            stats.generated_sounds.bytes
-    } catch (e) {
-        logger.warn('IdbCache', 'Failed to compute cache stats', e)
-    }
-
-    return stats
-}
-
-export function formatBytes(bytes) {
-    if (bytes === 0) return '0 B'
-    const units = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(1024))
-    return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i]
-}
-
-export function formatDate(timestamp) {
-    if (timestamp == null) return '-'
-    const d = new Date(timestamp)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }

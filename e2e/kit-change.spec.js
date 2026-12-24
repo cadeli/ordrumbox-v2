@@ -8,26 +8,18 @@ import { test, expect } from '@playwright/test'
 
 test.describe('E2E-C: Kit change mid-playback', () => {
     test('changing kit during playback reassigns sampleIds without orphans', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
 
-        await page.locator('button.tb-start').click()
+        await page.locator('.mb-play').click()
         await page.waitForFunction(() => window.__e2e.serviceRegistry.transport?.isRunning === true, { timeout: 5_000 })
 
         const dkCount = await page.evaluate(() => window.__e2e.soundRegistry.drumkitList.length)
         expect(dkCount).toBeGreaterThan(1)
 
-        const dkSelect = page.locator('select.tb-drumkit-select')
-        if (await dkSelect.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await dkSelect.selectOption({ index: 1 })
-        } else {
-            await page.evaluate(() => {
-                const { serviceRegistry } = window.__e2e
-                serviceRegistry.cmd.setSelectedDrumkitIdx(1)
-            })
-        }
+        await page.locator('select[aria-label="Kit"]').selectOption({ index: 1 })
 
         // setSelectedDrumkitIdx() awaits sample loading + auto-assign before
         // emitting drumkitChange, so wait for its actual outcome.
@@ -76,7 +68,7 @@ test.describe('E2E-C: Kit change mid-playback', () => {
     })
 
     test('flatNotes are rebuilt after kit change', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })

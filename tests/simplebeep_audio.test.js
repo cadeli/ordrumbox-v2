@@ -86,7 +86,7 @@ describe('simpleBeep — real audio rendering', () => {
             ],
         }
 
-        const exporter = new WavExporter()
+        const exporter = new WavExporter({ soundRegistry })
         const blob = await exporter.exportPatternToWav(pattern, 1)
         expect(blob).toBeDefined()
 
@@ -141,7 +141,7 @@ describe('simpleBeep — real audio rendering', () => {
             ],
         }
 
-        const exporter = new WavExporter()
+        const exporter = new WavExporter({ soundRegistry })
         const blob = await exporter.exportPatternToWav(pattern, 1)
         const ab = await blob.arrayBuffer()
         const wavBytes = new Uint8Array(ab)

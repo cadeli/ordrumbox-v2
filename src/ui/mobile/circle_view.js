@@ -10,7 +10,7 @@ import { applyNoteEdit } from '../components/note_edit.js'
 import { OrKnob } from '../components/or_knob.js'
 import { pitchToNoteName } from '../components/ui_utils.js'
 import { nextPage, pageCountFor, prevPage } from '../page_nav.js'
-import { addTrackSelect, button, el, face, hueOf, selectedTrack, setPressed } from './mobile_dom.js'
+import { addTrackSelect, button, el, face, hueOf, selectedTrack, setPressed } from '../components/view_dom.js'
 import TrackChips from './track_chips.js'
 
 /** Geometry of the wheel, in units of its 400 × 400 view box. */
@@ -59,6 +59,8 @@ export default class CircleView {
     /** The note whose knobs show. @type {{track: import('../../model/track_schema.js').Track, note: any}|null} */
     #picked = null
     #turn = -1
+    /** The step the keyboard is on, of those of a turn. */
+    #focusedStep = 0
 
     /** @param {import('./mobile_shell.js').default} shell */
     constructor(shell) {
@@ -105,6 +107,7 @@ export default class CircleView {
         ])
 
         shell.listen(this.#svg, 'click', (event) => this.#onWheel(event))
+        shell.listen(this.#svg, 'keydown', (event) => this.#onKeyDown(event))
         shell.listen(this.#hub, 'pointerdown', () => void shell.seq.simpleBeep(selectedTrack().trackIdx))
         shell.listen(previous, 'click', () => prevPage(shell.cmd))
         shell.listen(next, 'click', () => nextPage(shell.cmd))
@@ -131,8 +134,10 @@ export default class CircleView {
         shell.listen(this.#evolve, 'click', () =>
             this.#onTrack((track) => {
                 const auto = !(track.auto || track._toolbarAuto)
-                track._toolbarAuto = auto
-                shell.cmd.updateTrack(track, { auto }, { desc: `Evolve ${track.name}` })
+                shell.cmd.recordTransaction(`Evolve ${track.name}`, () => {
+                    track._toolbarAuto = auto
+                    shell.cmd.updateTrack(track, { auto })
+                })
                 emitTrackChanged(track)
             }),
         )
@@ -208,6 +213,8 @@ export default class CircleView {
     #drawWheel(track, trackIdx, tracks) {
         const steps = this.#stepsOf(track)
         const stepsPerBeat = track.stepsPerBeat ?? 4
+        const isFocused = this.#svg.contains(document.activeElement)
+        this.#focusedStep = Math.min(this.#focusedStep, steps.length - 1)
         const slices = steps.map(({ notes, isRepeat }, i) => {
             const names = ['mb-step']
             if (Math.floor(i / stepsPerBeat) % 2) names.push('is-odd')
@@ -216,7 +223,7 @@ export default class CircleView {
             if (notes.length > 0) names.push('is-filled')
             if (this.#picked && notes.includes(this.#picked.note)) names.push('is-picked')
             const path = slicePath(i / steps.length, (i + 1) / steps.length, INNER, OUTER)
-            return `<path class="${names.join(' ')}" data-step="${i}" d="${path}"/>`
+            return `<path class="${names.join(' ')}" data-step="${i}" d="${path}" role="button" tabindex="${i === this.#focusedStep ? 0 : -1}" aria-pressed="${notes.length > 0}" aria-label="Step ${i + 1}"/>`
         })
 
         // a track silent on this turn has no ring: the others are easier to read
@@ -236,11 +243,12 @@ export default class CircleView {
             return `<g class="mb-ring${other.mute ? ' is-muted' : ''}" data-hue="${hueOf(i)}" data-ring="${i}">
                 <circle class="mb-ring-rail" cx="${CENTER}" cy="${CENTER}" r="${radius.toFixed(2)}" stroke-width="${(width - 1).toFixed(2)}"/>${dots}</g>`
         })
-        this.#svg.innerHTML = `<svg viewBox="0 0 400 400" role="img">
+        this.#svg.innerHTML = `<svg viewBox="0 0 400 400" role="group">
             ${rings.join('')}${slices.join('')}
             <g class="mb-playhead" visibility="hidden"><line x1="200" y1="${CENTER - HUB}" x2="200" y2="${CENTER - OUTER}"/></g>
         </svg>`
         this.#svg.firstElementChild.setAttribute('aria-label', `Steps of ${track.name}`)
+        if (isFocused) this.#focusStep(this.#focusedStep)
         this.#playhead = this.#svg.querySelector('.mb-playhead')
         this.#turn = -1
 
@@ -273,9 +281,51 @@ export default class CircleView {
 
     #onWheel({ target }) {
         const slice = target.closest('[data-step]')
-        if (slice) return this.#onStep(Number(slice.dataset.step))
+        if (slice) {
+            this.#focusedStep = Number(slice.dataset.step)
+            return this.#onStep(this.#focusedStep)
+        }
         const ring = target.closest('[data-ring]')
         if (ring) this.#shell.selectTrack(Number(ring.dataset.ring))
+    }
+
+    #focusStep(step) {
+        const slices = this.#svg.querySelectorAll('[data-step]')
+        this.#focusedStep = (step + slices.length) % slices.length
+        for (const [i, slice] of slices.entries()) slice.setAttribute('tabindex', i === this.#focusedStep ? '0' : '-1')
+        slices[this.#focusedStep].focus()
+    }
+
+    /** The arrows go round the wheel, Enter does what a tap does, Delete empties the step. */
+    #onKeyDown(event) {
+        const slice = event.target.closest('[data-step]')
+        if (!slice || event.ctrlKey || event.metaKey || event.altKey) return
+        const step = Number(slice.dataset.step)
+        this.#focusedStep = step
+        const actions = {
+            ArrowRight: () => this.#focusStep(step + 1),
+            ArrowDown: () => this.#focusStep(step + 1),
+            ArrowLeft: () => this.#focusStep(step - 1),
+            ArrowUp: () => this.#focusStep(step - 1),
+            Enter: () => this.#onStep(step),
+            Delete: () => this.#emptyStep(step),
+            Backspace: () => this.#emptyStep(step),
+        }
+        if (!actions[event.key]) return
+        event.preventDefault()
+        event.stopPropagation()
+        actions[event.key]()
+    }
+
+    #emptyStep(index) {
+        const { track } = selectedTrack()
+        const notes = (track && this.#stepsOf(track)[index]?.notes) ?? []
+        if (notes.length === 0) return
+        const { cmd } = this.#shell
+        cmd.recordTransaction(`Delete step on ${track.name}`, () =>
+            notes.forEach((note) => cmd.deleteNote(track, note)),
+        )
+        emitNotesChanged(track)
     }
 
     /** An empty step gets a note, a note is picked, and the picked one goes. */

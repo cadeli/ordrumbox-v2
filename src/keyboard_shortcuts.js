@@ -4,7 +4,6 @@ import { playbackEvents, emitStructureChanged, emitTrackChanged } from './state/
 import { detectTrackType } from './core/drum_taxonomy.js'
 import { getTracksArray } from './core/tracks.js'
 import { pickRandom, pickRandomKey } from './core/random.js'
-import { COLOR_SCHEME_COUNT, normalizeColorScheme, usesShell } from './core/constants.js'
 import { logger } from './core/logger.js'
 import { showToast } from './core/notify.js'
 import { EVENTS } from './core/events.js'
@@ -30,6 +29,7 @@ const PHYSICAL_KEYS_PREVENTING_BROWSER_DEFAULT = new Set(['Space'])
 // Injected by initKeyboardShortcuts(deps) from the bootstrap — never a global import.
 let getCmd
 let getSeq
+let getHistory
 let getFlatNotes
 let getResourcesLoader
 let getAudioEngine
@@ -84,17 +84,6 @@ async function generatePattern() {
 function toggleVus() {
     getCmd()?.toggleShowVus()
     showToast(appState.showVus ? 'VU meters on' : 'VU meters off', 'info')
-}
-
-function cycleColorScheme() {
-    // the shell only exists in Cartoon
-    if (usesShell()) return
-    const current = normalizeColorScheme(soundRegistry.settings.colorScheme)
-    const next = (current % COLOR_SCHEME_COUNT) + 1
-    soundRegistry.settings.colorScheme = next
-    playbackEvents.emit(EVENTS.COLOR_SCHEME_CHANGE, next)
-    void getResourcesLoader()?.saveSettings?.()
-    showToast(`Color scheme ${next}/${COLOR_SCHEME_COUNT}`, 'info')
 }
 
 function toggleStartStop() {
@@ -294,7 +283,6 @@ async function autoAssignAllTracks() {
 
 const PHYSICAL_KEYBOARD_SHORTCUTS = {
     KeyB: generatePattern,
-    KeyC: cycleColorScheme,
     KeyF: selectRandomPattern,
     KeyG: selectRandomDrumkit,
     KeyH: convertToGeneratedSounds,
@@ -304,9 +292,17 @@ const PHYSICAL_KEYBOARD_SHORTCUTS = {
     Space: toggleStartStop,
 }
 
+/** The tempo may be part of what comes back. @param {'undo'|'redo'} way */
+function stepHistory(way) {
+    getHistory()?.[way]()
+    getSeq()?.applyTempo?.()
+}
+
 function getModShortcut(event) {
     if (!event.ctrlKey && !event.metaKey) return null
     const key = (event.key || '').toLowerCase()
+    if (key === 'z') return () => stepHistory(event.shiftKey ? 'redo' : 'undo')
+    if (key === 'y') return () => stepHistory('redo')
     if (key === 's' || event.code === 'KeyS') return saveCurrentPattern
     if (key === 'n' || event.code === 'KeyN') return addNewPattern
     if (key === 'd' || event.code === 'KeyD') return duplicateCurrentPattern
@@ -342,8 +338,8 @@ async function handleKeyboardShortcut(event) {
     }
 
     // Bare keys only: without this guard Ctrl+C (copy), Ctrl+V (paste)… would
-    // also hit the physical-code map below — Ctrl+C would cycle the color
-    // scheme while copying in the pattern grid.
+    // also hit the physical-code map below — Ctrl+V would toggle
+    // the VU meters while pasting in the pattern grid.
     if (event.ctrlKey || event.metaKey || event.altKey) {
         return
     }
@@ -357,13 +353,15 @@ async function handleKeyboardShortcut(event) {
         event.preventDefault()
     }
 
-    await shortcut()
+    // a key held down acts once: Space would play and stop in turn
+    if (!event.repeat) await shortcut()
 }
 
 /**
  * @param {object} deps
  * @param {() => import('./logic/commands/commander.js').default} deps.getCmd
  * @param {() => import('./logic/sequencer.js').default} deps.getSeq
+ * @param {() => import('./logic/history_manager.js').default} [deps.getHistory]
  * @param {() => typeof import('./patterns/flat_notes.js')} [deps.getFlatNotes]
  * @param {() => import('./loader/resources_loader.js').default} [deps.getResourcesLoader]
  * @param {() => import('./audio/engine.js').default|null} [deps.getAudioEngine] - engine created at runtime
@@ -375,6 +373,7 @@ async function handleKeyboardShortcut(event) {
 export function initKeyboardShortcuts(deps) {
     getCmd = deps.getCmd
     getSeq = deps.getSeq
+    getHistory = deps.getHistory ?? (() => null)
     getFlatNotes = deps.getFlatNotes ?? (() => null)
     getResourcesLoader = deps.getResourcesLoader ?? (() => null)
     getAudioEngine = deps.getAudioEngine ?? (() => null)

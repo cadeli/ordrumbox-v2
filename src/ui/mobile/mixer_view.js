@@ -5,6 +5,7 @@ import { playbackEvents, emitTrackChanged } from '../../state/event_bus.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { MASTER_BUS_DEFAULTS, RETURNS_DEFAULTS, TRACK_COUNT } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
+import DeferredSave from '../../core/deferred_save.js'
 import { clamp } from '../../core/numbers.js'
 import { SATURATION_TYPES_IDX } from '../../audio/strip.js'
 import { OrKnob } from '../components/or_knob.js'
@@ -22,7 +23,7 @@ import {
     setPressed,
     slotsSignature,
     trackSlots,
-} from './mobile_dom.js'
+} from '../components/view_dom.js'
 
 const amount = { min: 0, max: 1, step: 0.01, format: percent }
 
@@ -82,7 +83,7 @@ export default class MixerView {
     #from = 0
     /** @type {OrKnob[]} */
     #pans = []
-    #saveTimer = 0
+    #settingsSave = new DeferredSave(() => this.#shell.registry.resourcesLoader?.saveSettings(), SAVE_DELAY)
 
     /** @param {import('./mobile_shell.js').default} shell */
     constructor(shell) {
@@ -106,7 +107,6 @@ export default class MixerView {
             onChange: (volume) => {
                 const mixer = shell.registry.audioEngine?.mixer
                 if (mixer?.busWorklet) mixer.setMasterBus({ master: volume })
-                // the output panel saves it
                 playbackEvents.emit(EVENTS.MASTER_VOLUME_CHANGE, volume)
             },
         })
@@ -289,7 +289,6 @@ export default class MixerView {
     #setReturn(key, value) {
         soundRegistry.settings.returns = { ...RETURNS_DEFAULTS, ...soundRegistry.settings.returns, [key]: value }
         this.#shell.registry.audioEngine?.mixer?.setReturns({ [key]: value })
-        clearTimeout(this.#saveTimer)
-        this.#saveTimer = window.setTimeout(() => void this.#shell.registry.resourcesLoader?.saveSettings(), SAVE_DELAY)
+        this.#settingsSave.schedule()
     }
 }

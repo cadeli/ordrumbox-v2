@@ -1,3 +1,5 @@
+import Commander from '../src/logic/commands/commander.js'
+import HistoryManager from '../src/logic/history_manager.js'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { appState } from '../src/state/app_state.js'
 import { makePattern, PARAM_SETS } from './helpers/make_pattern.js'
@@ -495,6 +497,7 @@ describe('Sequencer', () => {
 
         it('sets the tempo of what the mode plays', () => {
             const seq = new Sequencer({ serviceRegistry })
+            serviceRegistry.cmd = new Commander({ history: new HistoryManager() })
             seq.setTempo(100)
             expect([appState.songs[0].bpm, appState.patterns[0].bpm]).toEqual([100, 140])
             appState.playMode = 'pattern'

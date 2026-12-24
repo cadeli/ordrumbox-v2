@@ -307,21 +307,5 @@ describe('PlaybackOverlaySection', () => {
             expect(fill.style.height).toBe('0%')
             overlay.stopRafLoop()
         })
-
-        it('hides waveform canvas when transport is not running', () => {
-            const canvas = document.createElement('canvas')
-            canvas.className = 'pp-waveform-overlay'
-            canvas.style.display = 'block'
-            editor.container.appendChild(canvas)
-
-            serviceRegistry.audioEngine = { mixer: { strips: {} }, getAnalyserData: vi.fn() }
-            serviceRegistry.transport = { isRunning: false, tick: 0 }
-
-            overlay.startRafLoop()
-            runOneFrame(overlay)
-
-            expect(canvas.style.display).toBe('none')
-            overlay.stopRafLoop()
-        })
     })
 })

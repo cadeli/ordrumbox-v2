@@ -1,6 +1,4 @@
-// src/ui/select_lists.js — Shared fill + change handling for the pattern and
-// drumkit <select> pairs that exist twice: the toolbar's PatternNav and the
-// pattern settings panel used to duplicate this line by line.
+// src/ui/select_lists.js — Fills the pattern and drumkit lists and handles their changes.
 
 import { appState } from '../state/app_state.js'
 import { soundRegistry } from '../state/sound_registry.js'
@@ -56,8 +54,7 @@ export function rebuildDrumkitSelect(select) {
  * "The user picked another pattern": switch the selection, restart the page
  * at 1 and refresh every panel — the same META + CHANGE batch as a page move
  * (page_nav.js). A plain switch changes no pattern list, so
- * PATTERN_STRUCTURE_CHANGE is deliberately not emitted (it used to be sent
- * by the settings panel but not by the toolbar).
+ * PATTERN_STRUCTURE_CHANGE is deliberately not emitted.
  * "More patterns…" keeps the selection and opens the demo browser.
  * @param {HTMLSelectElement} select
  * @param {import('../logic/commands/commander.js').default} cmd

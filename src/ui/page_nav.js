@@ -8,12 +8,6 @@ import { BEATS_PER_PAGE } from '../core/constants.js'
 /**
  * Number of pages a pattern spans. A page is BEATS_PER_PAGE beats — the same
  * unit every renderer uses (pattern_panel slices [page*4, page*4+4) beats).
- *
- * Three variants of this formula existed (ceil(beatCount*spb/16) in page_nav /
- * toolbar / pattern_settings_panel, ceil(beatCount/4) in the piano roll); the
- * steps-based one shrank the beats per page as stepsPerBeat grew, so at
- * stepsPerBeat=8 the toolbar offered twice as many pages as the grid could
- * render.
  * @param {{beatCount?: number}} [pattern]
  * @returns {number} page count (>= 1)
  */

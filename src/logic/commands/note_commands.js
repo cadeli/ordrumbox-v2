@@ -67,8 +67,12 @@ export default class NoteCommands {
         }
     }
 
-    /** @param {Track} track @param {number} beat @param {number} beatStep @param {number} [pitch] @returns {Note} */
-    addNote(track, beat, beatStep, pitch = 0) {
+    /**
+     * Adds a note out of the history: what a track evolves into as it plays is not an
+     * action of the user, who would have to undo it before their own.
+     * @param {Track} track @param {number} beat @param {number} beatStep @param {number} [pitch] @returns {Note}
+     */
+    placeNote(track, beat, beatStep, pitch = 0) {
         // Defensive: addTrack already normalises, but a direct field write can
         // still leave the grid. Clamp + rescale (and say so) instead of
         // silently rewriting the track to 8 and leaving earlier notes stale.
@@ -83,10 +87,16 @@ export default class NoteCommands {
             beat,
             pitch,
         }
-        const noteIdx = track.notes.length
         track.notes.push(note)
         this.#host.incrementPatternVersionByTrack(track)
         this.#host.persist()
+        return note
+    }
+
+    /** @param {Track} track @param {number} beat @param {number} beatStep @param {number} [pitch] @returns {Note} */
+    addNote(track, beat, beatStep, pitch = 0) {
+        const noteIdx = track.notes.length
+        const note = this.placeNote(track, beat, beatStep, pitch)
         const patName = findPatternForTrack(track)?.name ?? ''
         this.#host.record({
             desc: `Add note on ${track.name} in "${patName}"`,

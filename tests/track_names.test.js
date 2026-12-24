@@ -6,8 +6,18 @@ import InstrumentsManager from '../src/logic/services/instruments_manager/index.
 import { assignChannels } from '../src/logic/midi/midi_mapping.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
 import { appState } from '../src/state/app_state.js'
-import { computeTrackPan, detectTrackType, TRACK_KINDS } from '../src/core/drum_taxonomy.js'
+import { computeTrackPan, detectTrackType, isMelodicTrack, TRACK_KINDS } from '../src/core/drum_taxonomy.js'
 import { Exporter } from '../src/patterns/exporter.js'
+
+describe('the type of a track', () => {
+    it('is melodic for the instruments that play notes, and for them only', () => {
+        // PERC and LOOP are not flagged as drums, though they play no notes
+        const instruments = InstrumentsManager.DATA.instruments.filter(({ id }) => !['PERC', 'LOOP'].includes(id))
+        expect(instruments.length).toBeGreaterThan(50)
+        const wrong = instruments.filter(({ id, drum }) => isMelodicTrack({ name: id }) === drum).map(({ id }) => id)
+        expect(wrong).toEqual([])
+    })
+})
 
 // The name is what the mixer strips, the MIDI channels and the MIDI file tracks are
 // keyed by: two tracks sharing one would share volume, pan and effects.

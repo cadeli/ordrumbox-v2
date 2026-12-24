@@ -7,7 +7,6 @@ import { showToast } from '../../core/notify.js'
 import { getTracksArray, isTrackListFull } from '../../core/tracks.js'
 import { EVENTS } from '../../core/events.js'
 import { emitTrackChanged } from '../../state/event_bus.js'
-import { emitNotePicked } from '../components/note_edit.js'
 import { formatNoteTooltip } from '../components/ui_utils.js'
 
 export default class PointerSection {
@@ -125,129 +124,91 @@ export default class PointerSection {
         // selected note deletes it: that click is not a click.
         if (this.#editor.drag?.consumeClick()) return
 
-        const selection = this.#editor.gridSelection
-        selection.endRange()
+        this.#editor.gridSelection.endRange()
 
-        const actionBtn = /** @type {HTMLElement|null} */ (target.closest('.pp-action-btn'))
-        if (actionBtn) {
-            this.#editor.actions.run(actionBtn.dataset.ppAction)
+        /** @param {string} selector @returns {HTMLElement|null} */
+        const within = (selector) => target.closest(selector)
+        const trackIdxOf = (element) => parseInt(element?.dataset.track, 10)
+
+        const action = within('.pp-action-btn')
+        if (action) return this.#editor.actions.run(action.dataset.ppAction)
+        if (within('#pp-add-track')) return this.#addTrack()
+        if (within('#pp-delete-track')) return this.#deleteTrack()
+        if (within('.pp-volume')) return
+
+        const cell = within('.pp-cell')
+        if (cell) return this.#onCell(cell, within('.pp-note-slice'))
+
+        const divider = within('.pp-divider')
+        const solo = within('.pp-solo')
+        const trackIdx = trackIdxOf(divider ?? solo ?? within('.pp-track')?.querySelector('.pp-track-name'))
+        if (isNaN(trackIdx)) return
+        if (divider) this.#toggleTrackProp(trackIdx, 'mute')
+        else if (solo) this.#toggleTrackProp(trackIdx, 'solo')
+        else this.#editor.selection.selectTrack(trackIdx)
+    }
+
+    #addTrack() {
+        const pattern = this.#editor.appState.selectedPattern
+        if (!pattern) return
+        if (isTrackListFull(pattern)) {
+            showToast(`A pattern has ${TRACK_COUNT} tracks at most`, 'warning')
             return
         }
+        const names = new Set(getTracksArray(pattern).map((t) => t.name))
+        let trackNumber = names.size + 1
+        while (names.has(`T${trackNumber}`)) trackNumber++
+        this.#editor.serviceRegistry.cmd?.addTrack(pattern, `T${trackNumber}`)
+        this.#editor.emitStructureChange()
+    }
 
-        const masterTrackEl = /** @type {HTMLElement | null} */ (target.closest('.pp-master-track'))
-        if (masterTrackEl) {
-            this.#editor.playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
-            return
-        }
+    #deleteTrack() {
+        const pattern = this.#editor.appState.selectedPattern
+        if (!pattern) return
+        const tracks = getTracksArray(pattern)
+        const trackIdx = this.#editor.effectiveTrackIdx
+        if (tracks.length <= 1 || trackIdx < 0 || trackIdx >= tracks.length) return
+        this.#editor.serviceRegistry.cmd?.removeTrack(pattern, trackIdx)
+        this.#editor.gridSelection.removeRow(trackIdx)
+        this.#editor.emitStructureChange()
+    }
 
-        const trackEl = /** @type {HTMLElement | null} */ (target.closest('.pp-track'))
-        if (
-            trackEl &&
-            !target.closest('.pp-track-name') &&
-            !target.closest('.pp-divider') &&
-            !target.closest('.pp-solo') &&
-            !target.closest('.pp-cell') &&
-            !target.closest('.pp-volume')
-        ) {
-            const trackIdx = parseInt(
-                /** @type {HTMLElement|null} */ (trackEl.querySelector('.pp-track-name'))?.dataset.track,
-                10,
-            )
-            if (isNaN(trackIdx)) return
-            this.#editor.selection.selectTrack(trackIdx)
-            return
-        }
-
-        const trackNameEl = /** @type {HTMLElement|null} */ (target.closest('.pp-track-name'))
-        if (trackNameEl) {
-            const trackIdx = parseInt(trackNameEl.dataset.track, 10)
-            if (isNaN(trackIdx)) return
-            this.#editor.selection.selectTrack(trackIdx)
-            return
-        }
-
-        const dividerEl = /** @type {HTMLElement|null} */ (target.closest('.pp-divider'))
-        if (dividerEl) {
-            const trackIdx = parseInt(dividerEl.dataset.track, 10)
-            if (isNaN(trackIdx)) return
-            this.#toggleTrackProp(trackIdx, 'mute')
-            return
-        }
-
-        const soloEl = /** @type {HTMLElement|null} */ (target.closest('.pp-solo'))
-        if (soloEl) {
-            const trackIdx = parseInt(soloEl.dataset.track, 10)
-            if (isNaN(trackIdx)) return
-            this.#toggleTrackProp(trackIdx, 'solo')
-            return
-        }
-
-        if (target.closest('#pp-add-track')) {
-            const pattern = this.#editor.appState.selectedPattern
-            if (!pattern) return
-            if (isTrackListFull(pattern)) {
-                showToast(`A pattern has ${TRACK_COUNT} tracks at most`, 'warning')
-                return
-            }
-            const names = new Set(getTracksArray(pattern).map((t) => t.name))
-            let trackNumber = names.size + 1
-            while (names.has(`T${trackNumber}`)) trackNumber++
-            this.#editor.serviceRegistry.cmd?.addTrack(pattern, `T${trackNumber}`)
-            this.#editor.emitStructureChange()
-            return
-        }
-
-        if (target.closest('#pp-delete-track')) {
-            const pattern = this.#editor.appState.selectedPattern
-            if (!pattern) return
-            const tracks = getTracksArray(pattern)
-            if (tracks.length <= 1) return
-            const trackIdx = this.#editor.effectiveTrackIdx
-            if (trackIdx < 0 || trackIdx >= tracks.length) return
-            this.#editor.serviceRegistry.cmd?.removeTrack(pattern, trackIdx)
-            selection.removeRow(trackIdx)
-            this.#editor.emitStructureChange()
-            return
-        }
-
-        const cell = /** @type {HTMLElement|null} */ (target.closest('.pp-cell'))
-        if (!cell) return
+    /** An empty cell gets a note, a note is picked, and the picked one goes. */
+    #onCell(cell, slice) {
         const trackIdx = parseInt(cell.dataset.track, 10)
         const beat = parseInt(cell.dataset.beat, 10)
         const beatStep = parseInt(cell.dataset.step, 10)
         if (isNaN(trackIdx) || isNaN(beat) || isNaN(beatStep)) return
 
+        const selection = this.#editor.gridSelection
         selection.moveCursorTo(trackIdx, beat, beatStep)
 
         const resolved = this.#resolveNotesAtStep(trackIdx, beat, beatStep)
         if (!resolved) return
         const { track, notesAtStep, pattern } = resolved
+        const { cmd } = this.#editor.serviceRegistry
 
-        if (notesAtStep.length > 0) {
-            const sliceEl = /** @type {HTMLElement|null} */ (target.closest('.pp-note-slice'))
-            const voiceIdx = sliceEl ? parseInt(sliceEl.dataset.voiceIdx, 10) : 0
-            const note = notesAtStep[Math.min(voiceIdx, notesAtStep.length - 1)]
-
-            if (selection.note === note && selection.trackIdx === trackIdx) {
-                this.#editor.serviceRegistry.cmd.deleteNote(track, note)
-                this.#editor.clearSelection()
-                this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
-            } else {
-                this.#pickNote(track, trackIdx, note)
-            }
+        if (notesAtStep.length === 0) {
+            const newNote = cmd.addNote(track, beat, beatStep)
+            this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
+            this.#pickNote(track, trackIdx, newNote)
             return
         }
 
-        const newNote = this.#editor.serviceRegistry.cmd.addNote(track, beat, beatStep)
-        this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
-        this.#pickNote(track, trackIdx, newNote)
+        const voiceIdx = slice ? parseInt(slice.dataset.voiceIdx, 10) : 0
+        const note = notesAtStep[Math.min(voiceIdx, notesAtStep.length - 1)]
+        if (selection.note === note && selection.trackIdx === trackIdx) {
+            cmd.deleteNote(track, note)
+            this.#editor.clearSelection()
+            this.#editor.updateTrackCellsInPlace(trackIdx, track, pattern)
+        } else this.#pickNote(track, trackIdx, note)
     }
 
     /** @param {import('../../model/track_schema.js').Track} track @param {number} trackIdx @param {import('../../core/note_schema.js').Note} note */
     #pickNote(track, trackIdx, note) {
         this.#editor.gridSelection.selectNote(trackIdx, note, { isPicked: true })
         this.#editor.applySelection()
-        emitNotePicked({ bus: this.#editor.playbackEvents, track, trackIdx, note })
+        this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, { track, trackIdx })
         this.#editor.serviceRegistry.seq?.simpleBeep(trackIdx, note)
     }
 
@@ -275,7 +236,6 @@ export default class PointerSection {
         if (masterSlider) {
             const value = parseFloat(masterSlider.value)
             this.#editor.serviceRegistry.audioEngine?.mixer?.setMasterBus({ master: value })
-            // The output panel owns the master settings: it saves the value.
             this.#editor.playbackEvents.emit(EVENTS.MASTER_VOLUME_CHANGE, value)
         }
     }

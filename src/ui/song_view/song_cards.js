@@ -8,10 +8,9 @@ import { EVENTS } from '../../core/events.js'
 import { logger } from '../../core/logger.js'
 import { showToast } from '../../core/notify.js'
 import { zipFiles } from '../../core/zip.js'
-import MidiExporter from '../../logic/midi/midi_exporter.js'
 import { downloadBlob } from '../components/download.js'
 import SongFiles from '../components/song_files.js'
-import { button, card, el, setOptions, setPressed } from '../mobile/mobile_dom.js'
+import { button, card, el, setOptions, setPressed } from '../components/view_dom.js'
 
 const ZOOM_STEP = 1.5
 
@@ -213,8 +212,9 @@ export default class SongCards {
     }
 
     #exportMidi() {
-        return this.#export('MIDI', () => {
-            const bytes = new MidiExporter().exportSong(this.#view.song, appState.patterns)
+        return this.#export('MIDI', async () => {
+            const exporter = await this.#view.shell.registry.getMidiExporter()
+            const bytes = exporter.exportSong(this.#view.song, appState.patterns)
             downloadBlob(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'audio/midi' }), this.#fileName('mid'))
         })
     }

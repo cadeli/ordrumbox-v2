@@ -94,9 +94,8 @@ class StripProcessor extends AudioWorkletProcessor {
             // Master/Pan
             { name: 'volume', defaultValue: 1, minValue: 0, maxValue: 2 },
             { name: 'pan',    defaultValue: 0, minValue: -1, maxValue: 1 },
-            // Transport / Tempo
+            // Transport
             { name: 'transportTime', defaultValue: 0 },
-            { name: 'bpm',           defaultValue: 120 },
         ];
     }
 

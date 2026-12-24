@@ -4,9 +4,11 @@
 
 import fs from 'node:fs'
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootApp, headerKey, openView } from './fixtures.js'
 
-const openSongView = (page) => page.locator('.tb-view-btn[data-view="song"]').click()
+const libraryKey = (page, name) => page.getByRole('button', { name, exact: true })
+const saveKey = (page) => libraryKey(page, 'Save the library in the browser')
+const loadKey = (page) => libraryKey(page, 'Load a library saved in the browser')
 
 /** What a song file must bring back: every pattern with its notes, and the arrangements. */
 function songContent(page) {
@@ -28,22 +30,31 @@ function songContent(page) {
     })
 }
 
-/** Adds a note on the first empty cell of the grid and names the song. */
-async function editSong(page, name) {
+/** Adds a note on the first empty cell of the grid, then opens the Song view. */
+async function editSong(page) {
+    await openView(page, 'grid')
     const before = await page.locator('#pattern-panel .pp-cell.filled').count()
     await page.locator('#pattern-panel .pp-cell:not(.filled):not(.pp-cell-out)').first().click()
     await expect(page.locator('#pattern-panel .pp-cell.filled')).toHaveCount(before + 1)
+    await openView(page, 'song')
+}
 
-    await openSongView(page)
-    await page.locator('#sg-song-name').dblclick()
-    await page.locator('.sg-rename-input').fill(name)
-    await page.locator('.sg-rename-input').press('Enter')
-    await expect(page.locator('#sg-song-name')).toHaveText(name)
+/** Saves the library under a name. */
+async function save(page, name) {
+    page.once('dialog', (dialog) => dialog.accept(name))
+    await saveKey(page).click()
+    await expect(page.getByText(`Song "${name}" saved`)).toBeVisible()
+}
+
+async function load(page, name) {
+    await loadKey(page).click()
+    await page.locator('#sg-load-select').selectOption({ label: name })
+    await page.locator('#sg-load-ok').click()
 }
 
 /** Replaces the song by something else, so that only a real load can bring it back. */
-async function wreckSong(page) {
-    await page.evaluate(() => {
+const wreckSong = (page) =>
+    page.evaluate(() => {
         const { appState, playbackEvents } = window.__e2e
         appState.patterns.length = 1
         appState.patterns[0].tracks.forEach((t) => (t.notes = []))
@@ -51,8 +62,6 @@ async function wreckSong(page) {
         appState.songInfos.name = 'Something else'
         playbackEvents.emit('patternStructureChange')
     })
-    await expect(page.locator('#sg-song-name')).toHaveText('Something else')
-}
 
 test.describe('Song files', () => {
     test.beforeEach(async ({ page }) => {
@@ -60,30 +69,20 @@ test.describe('Song files', () => {
     })
 
     test('a saved song survives a page reload and loads back whole', async ({ page }) => {
-        await editSong(page, 'My saved song')
+        await editSong(page)
         const saved = await songContent(page)
-        await page.locator('#sg-save').click()
-        await expect(page.getByText('Song "My saved song" saved')).toBeVisible()
+        await save(page, 'My saved song')
 
-        await page.reload()
-        await page.locator('#waiting-screen-start-btn').click()
-        await page.waitForFunction(() => window.__e2e?.ready === true)
-        await openSongView(page)
+        await bootApp(page)
+        await openView(page, 'song')
         await wreckSong(page)
-
-        await page.locator('#sg-load').click()
-        await page.locator('#sg-load-select').selectOption('My saved song')
-        await page.locator('#sg-load-ok').click()
-
-        await expect(page.locator('#sg-song-name')).toHaveText('My saved song')
-        await expect(page.locator('#sg-list .sg-item')).toHaveCount(saved.patterns.length)
-        expect(await songContent(page)).toEqual(saved)
+        await load(page, 'My saved song')
+        await expect.poll(() => songContent(page)).toEqual(saved)
     })
 
     test('one undo brings back the song a load replaced, arrangements included', async ({ page }) => {
-        await editSong(page, 'My saved song')
-        await page.locator('#sg-save').click()
-        await expect(page.getByText('Song "My saved song" saved')).toBeVisible()
+        await editSong(page)
+        await save(page, 'My saved song')
         await page.evaluate(() => {
             const { cmd } = window.__e2e.serviceRegistry
             cmd.addPattern('Unsaved')
@@ -91,63 +90,59 @@ test.describe('Song files', () => {
             cmd.addPatternAtMeasure('Unsaved', 0)
         })
         const replaced = await songContent(page)
+        const steps = () => page.evaluate(() => window.__e2e.serviceRegistry.history.pastLength)
+        const before = await steps()
 
-        await page.locator('#sg-load').click()
-        await page.locator('#sg-load-select').selectOption('My saved song')
-        await page.locator('#sg-load-ok').click()
+        await load(page, 'My saved song')
         await expect.poll(() => songContent(page).then(({ songs }) => songs.length)).toBe(replaced.songs.length - 1)
         // the load is recorded once its samples are there
-        await expect(page.locator('button[title^="Undo"][title*="Load song"]')).toBeVisible()
+        await expect.poll(steps).toBe(before + 1)
 
-        await page.locator('button[title^="Undo"]').click()
+        await headerKey(page, 'Undo').click()
         expect(await songContent(page)).toEqual(replaced)
     })
 
     test('a song whose name holds quotes and markup loads back', async ({ page }) => {
         const name = 'My "best" <b>beat</b> & co'
-        await editSong(page, name)
-        await page.locator('#sg-save').click()
-        await expect(page.getByText(`Song "${name}" saved`)).toBeVisible()
+        await editSong(page)
+        const saved = await songContent(page)
+        await save(page, name)
         await wreckSong(page)
-
-        await page.locator('#sg-load').click()
-        await page.locator('#sg-load-select').selectOption({ label: name })
-        await page.locator('#sg-load-ok').click()
-        await expect(page.locator('#sg-song-name')).toHaveText(name)
+        await load(page, name)
+        await expect.poll(() => songContent(page)).toEqual(saved)
     })
 
     test('an exported .odbox file imports back whole', async ({ page }, testInfo) => {
-        await editSong(page, 'My exported song')
+        await editSong(page)
+        await save(page, 'My exported song')
         const exported = await songContent(page)
         const downloadPromise = page.waitForEvent('download')
-        await page.locator('#sg-export').click()
+        await libraryKey(page, 'Export the library to a file').click()
         const download = await downloadPromise
         expect(download.suggestedFilename()).toBe('My_exported_song.odbox')
         const file = testInfo.outputPath('song.odbox')
         await download.saveAs(file)
-
         await wreckSong(page)
 
+        // the same file opens from the Setup view, which a phone has too
+        await headerKey(page, 'Setup').click()
         const chooserPromise = page.waitForEvent('filechooser')
-        await page.locator('#sg-import').click()
+        await page.getByRole('button', { name: 'Open a copy…' }).click()
         await (await chooserPromise).setFiles(file)
-
-        await expect(page.locator('#sg-song-name')).toHaveText('My exported song')
-        await expect(page.locator('#sg-list .sg-item')).toHaveCount(exported.patterns.length)
-        expect(await songContent(page)).toEqual(exported)
+        await expect.poll(() => songContent(page)).toEqual(exported)
     })
 
     test('an invalid song file is refused and leaves the song alone', async ({ page }, testInfo) => {
-        await openSongView(page)
+        await openView(page, 'song')
         const before = await songContent(page)
         const file = testInfo.outputPath('bad.odbox')
         fs.writeFileSync(file, JSON.stringify({ name: 'No patterns here' }))
 
         const chooserPromise = page.waitForEvent('filechooser')
-        await page.locator('#sg-import').click()
+        await libraryKey(page, 'Import a library from a file').click()
         await (await chooserPromise).setFiles(file)
 
-        await expect(page.getByText('Invalid song file')).toBeVisible()
+        await expect(page.getByText('Load failed: invalid song file')).toBeVisible()
         expect(await songContent(page)).toEqual(before)
     })
 })

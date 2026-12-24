@@ -7,7 +7,7 @@
 // the cell.
 
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootGrid } from './fixtures.js'
 
 /** First empty step of track 0 for the current pattern. */
 async function firstEmptyCell(page) {
@@ -110,7 +110,7 @@ test.describe('Pattern grid note drag', () => {
     }
 
     test('dragging a cell up and down changes the note velocity', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         const before = await noteState(page, beat, step)
 
@@ -129,7 +129,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('dragging a cell sideways transposes the note and shows its name', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         const before = await noteState(page, beat, step)
 
@@ -142,7 +142,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('the drag axis is locked: a diagonal edits one parameter only', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         const before = await noteState(page, beat, step)
 
@@ -154,7 +154,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('the drag does not paint a text selection and does not delete the note', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
 
         await dragNote(page, cell, 0, -30)
@@ -172,7 +172,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('the gauge draws a knob-style arc and rings the edited cell', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell } = await noteCell(page)
 
         await dragNote(page, cell, 0, -40)
@@ -189,7 +189,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('the note hover tooltip stays hidden while the gauge is up', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell } = await noteCell(page)
         const box = await cell.boundingBox()
         const cx = box.x + box.width / 2
@@ -213,7 +213,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('the drag previews the note, so the edit is audible', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         await spyOnPreviews(page)
         // the create-click may have armed the module throttle (private state the
@@ -237,7 +237,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('Shift+Arrow edits the picked note and shows the gauge', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         const before = await noteState(page, beat, step)
 
@@ -259,7 +259,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('a whole drag undoes as one step', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
         const before = await noteState(page, beat, step)
 
@@ -272,7 +272,7 @@ test.describe('Pattern grid note drag', () => {
     })
 
     test('a drag too short to change anything leaves the selected note in place', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const { cell, beat, step } = await noteCell(page)
 
         // sideways, under the 12 px of a semitone: the axis is claimed, the pitch does not move

@@ -219,8 +219,7 @@ export default class AutoAssign {
         // first fuzzy hit short-circuits the chain and hides a replacement the
         // kit really has: TOM substitutes HI_TOM → MTOM → CHH, and for a kit
         // whose tom is keyed MTOM the fuzzy HI_TOM hit won first and drew
-        // GUITAR, BRASS or STRING — melodic instruments that all fall into the
-        // PERC catch-all of detectTrackType().
+        // any other sound of the PERC catch-all of detectTrackType().
         for (const targetKey of replacements) {
             for (const scope of [{ kitName: selectedDrumkitName }, {}]) {
                 const ids = this.#findExactSoundIds([normalizeName(targetKey)], scope)
@@ -291,10 +290,8 @@ export default class AutoAssign {
     getSampleIdFromTrackname = (trackName, drumkitName = null) => {
         const trackType = detectTrackType(trackName)
         const wanted = normalizeName(trackName)
-        // A drum substitute must be a drum: detectTrackType() has no rule for
-        // TOM/HI_TOM/GUITAR/BRASS/STRING, so they all share the PERC catch-all
-        // and a "same type" match for a tom could return a guitar. A melodic
-        // target keeps the loose bucket — nothing better is known about it.
+        // A drum substitute must be a drum: a kit may name a sound in a way
+        // detectTrackType() does not know, which makes it a PERC.
         const drumsOnly = instrumentsManager.findById(trackName).drum === true
         const exact = []
         const sameType = []

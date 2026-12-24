@@ -15,9 +15,6 @@ import { MATRIX_SIZE, withoutLegacyModulation } from './legacy_modulation.js'
 export const VOICE_MODES = ['poly', 'mono', 'legato']
 export const NOISE_MODES = ['white', 'long', 'short']
 export const SUB_WAVES = ['sine', 'triangle', 'square']
-export const FILTER_ENV_CURVES = ['linear', 'octaves']
-export const FILTER2_ROUTINGS = ['serial', 'parallel']
-export const OSC2_SYNCS = ['off', 'vco1']
 export const MATRIX_SOURCES = ['off', 'lfo1', 'lfo2', 'env', 'modEnv', 'velocity', 'key', 'random']
 
 /** What the matrix can move: [the worklet's slot, what a full amount adds there]. */
@@ -70,16 +67,6 @@ export const MATRIX_TARGETS = [
     ...Object.keys(SLOTS).filter((target) => target !== 'filter.filterEnvelopeAmount'),
     ...Object.keys(LATE_SLOTS),
 ]
-
-/**
- * What a full depth moves a control by, in the control's own unit.
- * @param {string} target
- */
-export function modulationScale(target) {
-    if (target in LATE_SLOTS) return 1
-    const scale = SLOTS[target]?.[1] ?? 0
-    return target.endsWith('.octave') ? scale / 1200 : scale
-}
 
 /** Warns once per unknown value: an import or a typo. */
 const warned = new Set()

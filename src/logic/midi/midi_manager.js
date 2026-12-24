@@ -101,28 +101,6 @@ export default class MidiManager extends EventTarget {
         this.dispatchEvent(new Event('statusChange'))
     }
 
-    /** @returns {string} */
-    getButtonLabel = () => {
-        if (this.isInitializing) {
-            return 'Enabling MIDI...'
-        }
-        if (this.isReady) {
-            return 'MIDI ready'
-        }
-        return 'Enable MIDI'
-    }
-
-    /** @returns {{supported: boolean, ready: boolean, inputCount: number, outputCount: number, syncEnabled: boolean}} */
-    getStatus = () => {
-        return {
-            supported: this.isSupported(),
-            ready: this.isReady,
-            inputCount: this.inputs.length,
-            outputCount: this.outputs.length,
-            syncEnabled: this.externalSyncEnabled,
-        }
-    }
-
     /** @returns {void} */
     onStateChange = () => {
         this.refreshPorts()
@@ -158,8 +136,9 @@ export default class MidiManager extends EventTarget {
             this.outputs.push(output)
         }
 
-        if (!this.selectedOutputId && this.outputs.length > 0) {
-            this.selectedOutputId = this.outputs[0].id
+        // the one chosen may have been unplugged
+        if (!this.outputs.some(({ id }) => id === this.selectedOutputId)) {
+            this.selectedOutputId = this.outputs[0]?.id ?? null
         }
 
         this.dispatchEvent(new Event('statusChange'))
@@ -300,6 +279,7 @@ export default class MidiManager extends EventTarget {
         this.resetExternalClockTracking()
     }
 
+    /** Follows the tempo. Only Start and Continue play: a machine sends its clock while stopped too. */
     handleExternalClock = () => {
         const now = performance.now()
         if (!this.clockStartTime) {
@@ -317,11 +297,6 @@ export default class MidiManager extends EventTarget {
             }
         } else {
             this.clockPulseTimes.push(now)
-        }
-
-        const seq = this.#getSeq()
-        if (!seq.isRunning) {
-            seq.toggleStartStop()
         }
     }
 

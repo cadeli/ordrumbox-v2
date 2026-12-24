@@ -32,7 +32,9 @@ async function renderBeats(page, { automations, tracks }) {
             )
             const clips = patterns.map(({ id }, i) => ({ pattern: id, startMeasure: i, measureCount: 1 }))
             const song = { id: 's', name: 'S', description: '', bpm: 120, clips, automations }
-            const blob = await new WavExporter().exportSongToWav(song, { patterns })
+            const blob = await new WavExporter({ soundRegistry: window.__e2e.soundRegistry }).exportSongToWav(song, {
+                patterns,
+            })
             const samples = new Int16Array(await blob.slice(44).arrayBuffer())
             const beatLength = 22050 * 2
             return Array.from({ length: 8 }, (_, beat) => {

@@ -1,6 +1,6 @@
 // e2e/song-wav-export.spec.js
 //
-// Tools ▸ Export ▸ "Export Song" renders the whole arrangement to a WAV: every
+// The WAV key of the song view renders the whole arrangement to a WAV: every
 // clip layered, at the song's single tempo.
 //
 // Two things the export can silently get wrong, and what each test pins down:
@@ -15,7 +15,7 @@
 // completely, so loudness alone cannot assert layering.
 
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootApp, openView } from './fixtures.js'
 
 const SR = 44100
 
@@ -32,7 +32,9 @@ async function renderSongWav(page, { bpm = 120, loopMeasureCount = 2, clips }) {
             const { appState } = window.__e2e
             const song = { id: 'e2e', name: 'E2E Song', description: '', bpm, loopMeasureCount, clips }
 
-            const blob = await new WavExporter().exportSongToWav(song, { patterns: appState.patterns })
+            const blob = await new WavExporter({ soundRegistry: window.__e2e.soundRegistry }).exportSongToWav(song, {
+                patterns: appState.patterns,
+            })
             const dv = new DataView(await blob.arrayBuffer())
 
             const channels = dv.getUint16(22, true)
@@ -68,6 +70,12 @@ async function renderSongWav(page, { bpm = 120, loopMeasureCount = 2, clips }) {
         },
         { bpm, loopMeasureCount, clips },
     )
+}
+
+/** The measures, then what rings after them: a decay or an echo, 6 s of it at most. */
+function expectLength(seconds, measuresSeconds) {
+    expect(seconds).toBeGreaterThan(measuresSeconds - 0.001)
+    expect(seconds).toBeLessThan(measuresSeconds + 6.001)
 }
 
 /** How differently two renders sound, independent of any absolute level. */
@@ -109,7 +117,7 @@ test.describe('Song WAV export', () => {
         expect(wav.bits).toBe(16)
 
         // 2 measures of 4/4 at 120 bpm = 2 * 4 * 0.5 s
-        expect(wav.seconds).toBeCloseTo(4, 3)
+        expectLength(wav.seconds, 4)
 
         // and it is actually filled, not a valid-but-empty render
         expect(wav.rms).toBeGreaterThan(0.001)
@@ -127,8 +135,15 @@ test.describe('Song WAV export', () => {
             clips: [{ pattern: a, startMeasure: 0, measureCount: 2 }],
         })
 
-        // twice the tempo, half the wall-clock time
-        expect(wav.seconds).toBeCloseTo(2, 3)
+        // the same measures at half the tempo last 2 s more, whatever rings after both
+        const slower = await renderSongWav(page, {
+            bpm: 120,
+            loopMeasureCount: 2,
+            clips: [{ pattern: a, startMeasure: 0, measureCount: 2 }],
+        })
+        expectLength(wav.seconds, 2)
+        expectLength(slower.seconds, 4)
+        expect(slower.seconds - wav.seconds).toBeGreaterThan(1)
         expect(wav.rms).toBeGreaterThan(0.001)
     })
 
@@ -166,7 +181,7 @@ test.describe('Song WAV export', () => {
         const message = await page.evaluate(async () => {
             const { default: WavExporter } = await import('/src/audio/export/wav_exporter.js')
             try {
-                await new WavExporter().exportSongToWav(
+                await new WavExporter({ soundRegistry: window.__e2e.soundRegistry }).exportSongToWav(
                     { id: 'empty', name: 'Empty', description: '', bpm: 120, clips: [] },
                     { patterns: window.__e2e.appState.patterns },
                 )
@@ -181,19 +196,16 @@ test.describe('Song WAV export', () => {
     // The button itself, on the demo song. Its loop is shortened first: the demo
     // arrangement is 52 measures (125 s of audio to render), far too long for a test,
     // and the export follows the arrangement exactly as it is configured.
-    test('the Export Song button downloads the whole arrangement', async ({ page }) => {
+    test('the WAV key of the song view downloads the whole arrangement', async ({ page }) => {
         test.setTimeout(180_000)
         await bootApp(page)
         await page.evaluate(() => (window.__e2e.appState.songs[0].loopMeasureCount = 2))
 
-        // the Export tab is not the one shown when the panel opens
-        await page.locator('.tb-tools').click()
-        await page.locator('.ne-tab-btn[data-ne-tab="export"]').click()
-        await expect(page.locator('#tp-export-song-wav')).toBeVisible()
+        await openView(page, 'song')
 
         const [download] = await Promise.all([
             page.waitForEvent('download', { timeout: 120_000 }),
-            page.locator('#tp-export-song-wav').click(),
+            page.getByRole('button', { name: 'Export the song as audio' }).click(),
         ])
 
         const stream = await download.createReadStream()
@@ -206,25 +218,66 @@ test.describe('Song WAV export', () => {
         expect(dv.getUint16(22, true)).toBe(2)
         const frames = dv.getUint32(40, true) / (2 * 2)
         // 2 measures of 4/4 at 100 bpm = 2 * 4 * 0.6 s
-        expect(frames / dv.getUint32(24, true)).toBeCloseTo(4.8, 1)
+        expectLength(frames / dv.getUint32(24, true), 4.8)
     })
 })
 
-test('the export renders a track whose generation is on', async ({ page }) => {
+test('the export renders a track whose generation is on, and leaves the pattern as it is', async ({ page }) => {
     await bootApp(page)
-    const { notesBefore, notesAfter, size } = await page.evaluate(async () => {
+    const { before, after, peak } = await page.evaluate(async () => {
         const { appState, serviceRegistry } = window.__e2e
-        const pattern = appState.selectedPattern
-        const track = serviceRegistry.cmd.addTrack(pattern, 'KICK')
-        const notesBefore = track.notes.length
+        const { cmd, history, seq } = serviceRegistry
+        const pattern = cmd.addPattern('Evolving')
+        const track = cmd.addTrack(pattern, 'KICK')
         // both are drawn at random otherwise, and some genres have no kick
         Object.assign(track, { auto: true, autoVariant: 'basic', autoDensity: 1 })
+        const song = {
+            id: 's',
+            name: 'S',
+            bpm: 120,
+            clips: [{ pattern: pattern.id, startMeasure: 0, measureCount: 1 }],
+        }
+        appState.songs = [song]
+        await seq.assignSongSounds()
+        const state = () => ({ notes: track.notes.length, undoSteps: history.pastLength })
+        const before = state()
         const exporter = await serviceRegistry.getWavExporter()
-        const blob = await exporter.exportPatternToWav(pattern, 1)
-        return { notesBefore, notesAfter: track.notes.length, size: blob.size }
+        const blob = await exporter.exportSongToWav(song, { patterns: appState.patterns })
+        const samples = new Int16Array(await blob.slice(44).arrayBuffer())
+        return { before, after: state(), peak: samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0) }
     })
 
-    expect(notesBefore).toBe(0)
-    expect(notesAfter).toBeGreaterThan(0)
-    expect(size).toBeGreaterThan(44)
+    expect(before.notes).toBe(0)
+    expect(after).toEqual(before)
+    expect(peak).toBeGreaterThan(300)
+})
+
+test('a song rings out after its last measure, and its stems have one length', async ({ page }) => {
+    await bootApp(page)
+    const { mix, stems } = await page.evaluate(async () => {
+        const { appState, serviceRegistry } = window.__e2e
+        const { cmd, seq } = serviceRegistry
+        const pattern = cmd.addPattern('Echoes')
+        for (const name of ['SNARE', 'KICK']) cmd.addNote(cmd.addTrack(pattern, name), 3, 3)
+        Object.assign(pattern.tracks[0], { delayOn: true, delayType: 'tape', delayTime: 1, delayDepth: 0.8 })
+        const song = {
+            id: 's',
+            name: 'S',
+            bpm: 120,
+            clips: [{ pattern: pattern.id, startMeasure: 0, measureCount: 1 }],
+        }
+        appState.songs = [song]
+        await seq.assignSongSounds()
+        const exporter = await serviceRegistry.getWavExporter()
+        const secondsOf = (blob) => (blob.size - 44) / 4 / 44100
+        const options = { patterns: appState.patterns }
+        const mix = secondsOf(await exporter.exportSongToWav(song, options))
+        const stems = (await exporter.exportSongStems(song, options)).map(({ blob }) => secondsOf(blob))
+        return { mix, stems }
+    })
+    // a measure lasts 2 s
+    expect(mix).toBeGreaterThan(2.2)
+    expect(stems).toHaveLength(2)
+    expect(stems[0]).toBe(stems[1])
+    expect(stems[0]).toBeGreaterThanOrEqual(mix)
 })

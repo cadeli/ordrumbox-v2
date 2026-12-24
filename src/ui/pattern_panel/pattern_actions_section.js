@@ -6,6 +6,7 @@ import { logger } from '../../core/logger.js'
 import { validatePatternJson } from '../../logic/commands/pattern_import.js'
 import { downloadJson } from '../components/download.js'
 import DemoDialog from '../components/demo_dialog.js'
+import { nextPage, prevPage } from '../page_nav.js'
 
 /** Actions that need no selected pattern. */
 const PATTERNLESS_ACTIONS = new Set(['new', 'replace', 'demos'])
@@ -13,7 +14,6 @@ const PATTERNLESS_ACTIONS = new Set(['new', 'replace', 'demos'])
 export default class PatternActionsSection {
     #editor
 
-    /** @param {import('../pattern_panel.js').default} editor */
     /** @param {import('../pattern_panel.js').default} editor */
     constructor(editor) {
         this.#editor = editor
@@ -29,6 +29,12 @@ export default class PatternActionsSection {
         const patterns = editor.serviceRegistry.flatNotes
 
         switch (action) {
+            case 'previous-page':
+                prevPage(cmd)
+                break
+            case 'next-page':
+                nextPage(cmd)
+                break
             case 'new': {
                 const newIdx = editor.appState.patterns.length
                 cmd.addPattern()

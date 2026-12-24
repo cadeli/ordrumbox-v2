@@ -119,17 +119,6 @@ describe('Player — song playback mode', () => {
         expect(played.map((n) => n.track.name)).toEqual(['lead'])
     })
 
-    it('reports its position in the song for the UI', async () => {
-        const { player } = makePlayer({ patterns, song })
-        await player.playNotes(4 * MEASURE + 64, 0)
-        expect(player.currentSongMeasure).toBeCloseTo(4.5, 5)
-    })
-
-    it('has no song tempo in pattern mode', () => {
-        const { player } = makePlayer({ patterns, song, view: 'edit' })
-        expect(player.getSongTempo()).toBeNull()
-    })
-
     // Song mode must not stop pattern mode from working.
     it('keeps looping the selected pattern outside song mode', async () => {
         const { player, played } = makePlayer({ patterns, song, view: 'edit' })

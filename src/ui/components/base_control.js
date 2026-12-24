@@ -119,17 +119,6 @@ export class BaseControl {
         return false
     }
 
-    /**
-     * Shows an LFO value without touching the real one, which stays the start
-     * point of every edit. Ignored while the user drags the control.
-     * @param {number} val
-     */
-    showModulated(val) {
-        if (this.isAdjusting || this.#modulated === val) return
-        this.#modulated = val
-        this.#paint(val)
-    }
-
     /** Puts the real value back on display once the LFO lets go. */
     clearModulated() {
         if (this.#modulated === null) return
@@ -266,20 +255,6 @@ export class BaseControl {
     /** @param {Function|null} fn — rebind the onChange callback */
     set onChange(fn) {
         this.#onChange = fn
-    }
-
-    /** Toggles the LFO indicator CSS class. */
-    setHasLfo(bool) {
-        this.#hasLfo = bool
-        this.el?.classList.toggle('has-lfo', bool)
-    }
-
-    /**
-     * Updates the upper bound (a subclass refreshes its input in an override).
-     * @param {number} max
-     */
-    setMax(max) {
-        this.#max = max
     }
 
     /** Removes the shared gestures. Call before removing the element from the DOM. */

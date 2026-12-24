@@ -114,6 +114,10 @@ export default defineConfig([
                             message:
                                 'audio/ must not import from ui/ or logic/: logic/ drives audio/, and injects what it needs.',
                         },
+                        {
+                            group: ['**/state/app_state.js', '**/state/sound_registry.js'],
+                            message: 'audio/ holds no state of the app: what it needs is injected (config of Engine).',
+                        },
                     ],
                 },
             ],
@@ -193,12 +197,10 @@ export default defineConfig([
             'no-restricted-syntax': [
                 'error',
                 ...['AssignmentExpression[left', 'UpdateExpression[argument'].flatMap((node) =>
-                    ['object.name=/^(editor|toolbar)$/', 'object.property.name=/^(editor|toolbar|panel)$/'].map(
-                        (owner) => ({
-                            selector: `${node}.${owner}]`,
-                            message: 'A section must not write to its panel: call one of its methods instead.',
-                        }),
-                    ),
+                    ['object.name="editor"', 'object.property.name=/^(editor|panel)$/'].map((owner) => ({
+                        selector: `${node}.${owner}]`,
+                        message: 'A section must not write to its panel: call one of its methods instead.',
+                    })),
                 ),
             ],
         },

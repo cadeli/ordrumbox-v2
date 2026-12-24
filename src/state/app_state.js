@@ -1,5 +1,3 @@
-import { isMobileViewport } from '../core/constants.js'
-
 /**
  * Domain shapes shared across engine, UI and persistence. Import()-typed so a
  * contract drift (e.g. a persisted key rename) surfaces at typecheck.
@@ -9,28 +7,7 @@ import { isMobileViewport } from '../core/constants.js'
  * @typedef {import('../model/song_schema.js').SongClip} SongClip
  * @typedef {import('../model/flat_note.js').default} FlatNote
  * @typedef {{ name: string, description: string, date: string }} SongInfos
- * @typedef {{ basic: boolean, filters: boolean, effects: boolean, sound: boolean, loop: boolean, lfo: boolean }} TrackEditorVisibility
- * @typedef {{ triggers: boolean, retrig: boolean, arp: boolean }} NoteEditorVisibility
  */
-
-function buildDefaultVisibility() {
-    const isMobile = isMobileViewport()
-    return {
-        trackEditorVisibility: {
-            basic: true,
-            filters: !isMobile,
-            effects: !isMobile,
-            sound: !isMobile,
-            loop: false,
-            lfo: !isMobile,
-        },
-        noteEditorVisibility: {
-            triggers: !isMobile,
-            retrig: !isMobile,
-            arp: !isMobile,
-        },
-    }
-}
 
 class AppState {
     static DEFAULTS = {
@@ -41,7 +18,6 @@ class AppState {
         selectedDrumkit: 'real',
         selectedLfo: 'pitchLfo',
         currentPage: 0,
-        currentView: 'edit',
         /** What Play and Space play: 'pattern' or 'song'. Only the mode switch changes it, never a view. */
         playMode: 'pattern',
         autoMode: false,
@@ -74,8 +50,6 @@ class AppState {
     /** @type {number} */
     currentPage
     /** @type {string} */
-    currentView
-    /** @type {string} */
     playMode
     /** @type {boolean} */
     autoMode
@@ -95,13 +69,9 @@ class AppState {
     songs
     /** @type {number} */
     selectedSongIdx
-    /** @type {TrackEditorVisibility} */
-    trackEditorVisibility
-    /** @type {NoteEditorVisibility} */
-    noteEditorVisibility
 
     constructor() {
-        Object.assign(this, structuredClone(AppState.DEFAULTS), buildDefaultVisibility())
+        Object.assign(this, structuredClone(AppState.DEFAULTS))
     }
 
     /**
@@ -119,7 +89,7 @@ class AppState {
     }
 
     reset() {
-        Object.assign(this, structuredClone(AppState.DEFAULTS), buildDefaultVisibility())
+        Object.assign(this, structuredClone(AppState.DEFAULTS))
     }
 }
 

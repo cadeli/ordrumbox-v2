@@ -5,16 +5,12 @@
  *   - Track parameter changes ARE undoable through cmd.updateTrack:
  *     values are clamped to TRACK_VALUE_RANGES, one history entry per change,
  *     `coalesce: true` merges a rapid same-key drag into a single undo step.
- *   - Master/mixer changes are NOT undoable: the output panel (and the
- *     pattern panel master shortcut) write straight to the audio mixer and
+ *   - Master/mixer changes are NOT undoable: the Mix view and the
+ *     pattern panel master slider write straight to the audio mixer and
  *     never go through cmd/HistoryManager.
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import outputPanelSrc from '../src/ui/output_panel.js?raw'
-import outputMasterSrc from '../src/ui/output_panel/master_section.js?raw'
-import outputCompressorSrc from '../src/ui/output_panel/compressor_section.js?raw'
-import outputFiltersSrc from '../src/ui/output_panel/filters_section.js?raw'
 import pointerSectionSrc from '../src/ui/pattern_panel/pointer_section.js?raw'
 import { appState } from '../src/state/app_state.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
@@ -93,12 +89,6 @@ describe('Undo policy — track parameters (cmd.updateTrack)', () => {
 })
 
 describe('Undo policy — master/mixer is never in history', () => {
-    it('output panel drives the mixer directly with no cmd/record/history wiring', () => {
-        const outputSrc = outputPanelSrc + outputMasterSrc + outputCompressorSrc + outputFiltersSrc
-        expect(outputSrc).toContain('setMasterBus')
-        expect(outputSrc).not.toMatch(/history_manager|HistoryManager|\.record\(/)
-    })
-
     it('pattern panel master shortcut also bypasses history', () => {
         expect(pointerSectionSrc).toContain('setMasterBus')
         expect(pointerSectionSrc).not.toMatch(/history_manager|HistoryManager|\.record\(/)

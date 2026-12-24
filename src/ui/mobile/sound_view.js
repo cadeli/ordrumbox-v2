@@ -8,9 +8,19 @@ import { pickRandom } from '../../core/random.js'
 import { baseTrackName } from '../../core/tracks.js'
 import { TRACK_VALUE_RANGES } from '../../model/track_schema.js'
 import { OrKnob } from '../components/or_knob.js'
-import { KNOB_PROPS, fmtVal } from '../track_editor/track_editor_constants.js'
-import { getCurrentInstrumentId, getCurrentSoundUrl, getSamplesForInstrument } from '../track_editor/sound_queries.js'
-import { INSTRUMENTS, button, card, el, panText, percent, selectedTrack, setOptions, setPressed } from './mobile_dom.js'
+import { KNOB_PROPS, fmtVal } from '../components/track_params.js'
+import { getCurrentInstrumentId, getCurrentSoundUrl, getSamplesForInstrument } from '../components/sound_queries.js'
+import {
+    INSTRUMENTS,
+    button,
+    card,
+    el,
+    panText,
+    percent,
+    selectedTrack,
+    setOptions,
+    setPressed,
+} from '../components/view_dom.js'
 import { presetChoices, presetsLike } from './preset_choices.js'
 import SynthCard from './synth_card.js'
 import TrackChips from './track_chips.js'

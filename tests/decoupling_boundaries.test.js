@@ -38,11 +38,6 @@ describe('Decoupling boundaries', () => {
         expect(src).not.toMatch(/import.*app_state/)
     })
 
-    it('sample_analyzer.js does not import ui/theme', () => {
-        const src = readSrc('audio/sample_analyzer.js')
-        expect(src).not.toMatch(/import.*ui\/theme/)
-    })
-
     it('song_service.js does not import any ui/ modules', () => {
         const src = readSrc('logic/services/song_service.js')
         expect(src).not.toMatch(/import.*\.\.\/ui\//)
@@ -56,11 +51,6 @@ describe('Decoupling boundaries', () => {
     it('midi_import_service.js does not import any ui/ modules', () => {
         const src = readSrc('logic/services/midi_import_service.js')
         expect(src).not.toMatch(/import.*\.\.\/ui\//)
-    })
-
-    it('song_panel.js does not import idb directly', () => {
-        const src = readSrc('ui/song_panel.js')
-        expect(src).not.toMatch(/import.*core\/idb/)
     })
 
     it('note_commands.js imports appState only for pattern lookup in desc', () => {
@@ -86,16 +76,6 @@ describe('Decoupling boundaries', () => {
             }
         }
         expect(violations).toEqual([])
-    })
-
-    it('appState holds currentView (session runtime source of truth)', () => {
-        const src = readSrc('state/app_state.js')
-        expect(src).toMatch(/currentView/)
-    })
-
-    it('bootstrap/startup.js does not read soundRegistry.settings.session for currentView', () => {
-        const src = readSrc('bootstrap/startup.js')
-        expect(src).not.toMatch(/soundRegistry\.settings\.session/)
     })
 
     it('main.js is a thin orchestrator that re-exports init', () => {

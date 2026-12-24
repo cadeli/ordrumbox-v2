@@ -7,12 +7,12 @@ import { test, expect } from '@playwright/test'
 
 // startAfterFirstPaint() ends with an unawaited setSelectedDrumkitIdx()
 // (src/bootstrap/startup.js), so window.__e2e.ready does not mean the boot
-// tail is done: wait for the grid to render AND for the auto-assign to land
+// tail is done: wait for the first view to show AND for the auto-assign to land
 // instead of trusting a fixed grace period.
 async function waitForBootSettle(page) {
     await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 15_000 })
     await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
-    await expect(page.locator('.pp-cell').first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.mb-dj')).toBeVisible({ timeout: 15_000 })
     await expect
         .poll(
             () =>
@@ -29,7 +29,7 @@ async function waitForBootSettle(page) {
 
 test.describe('Waiting screen', () => {
     test('button is visible with correct text on page load', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await expect(btn).toBeVisible()
@@ -37,7 +37,7 @@ test.describe('Waiting screen', () => {
     })
 
     test('waiting screen covers the full viewport', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const screen = page.locator('#waiting-screen')
         await expect(screen).toBeVisible()
@@ -45,14 +45,14 @@ test.describe('Waiting screen', () => {
     })
 
     test('button has .ready class after page load', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await expect(btn).toHaveClass(/ready/)
     })
 
     test('clicking Start hides the waiting screen', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await expect(btn).toBeVisible()
@@ -63,7 +63,7 @@ test.describe('Waiting screen', () => {
     })
 
     test('pressing Enter also dismisses the waiting screen', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const screen = page.locator('#waiting-screen')
         await expect(screen).toBeVisible()
@@ -73,7 +73,7 @@ test.describe('Waiting screen', () => {
     })
 
     test('rapid double-click does not cause errors (isStarted guard)', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const errors = []
         page.on('pageerror', (err) => errors.push(err.message))
@@ -90,7 +90,7 @@ test.describe('Waiting screen', () => {
     })
 
     test('waiting screen does not reappear after boot', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await btn.click()
@@ -104,14 +104,14 @@ test.describe('Waiting screen', () => {
     })
 
     test('app main content is behind the waiting screen initially', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const main = page.locator('#app-main')
         await expect(main).toBeAttached()
     })
 
     test('app loads successfully after waiting screen is dismissed', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await btn.click()
@@ -130,7 +130,7 @@ test.describe('Waiting screen', () => {
     test('an app that fails to load says so and offers a reload', async ({ page }) => {
         let isBroken = true
         await page.route('**/src/main.js*', (route) => (isBroken ? route.abort() : route.continue()))
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await btn.click()
@@ -153,7 +153,7 @@ test.describe('Waiting screen', () => {
             await gate
             await route.continue()
         })
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const btn = page.locator('#waiting-screen-start-btn')
         await btn.click()

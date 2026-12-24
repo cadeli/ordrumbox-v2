@@ -142,13 +142,6 @@ describe('IndexedDB helpers', () => {
         expect(val).toBeUndefined()
     })
 
-    it('idbDelete removes a stored value', async () => {
-        await idbModule.idbPut('songs', 'song1', { name: 'Test' })
-        await idbModule.idbDelete('songs', 'song1')
-        const val = await idbModule.idbGet('songs', 'song1')
-        expect(val).toBeUndefined()
-    })
-
     it('idbKeys returns all keys in a store', async () => {
         await idbModule.idbPut('songs', 'k1', 'v1')
         await idbModule.idbPut('songs', 'k2', 'v2')
@@ -195,15 +188,6 @@ describe('IndexedDB helpers', () => {
         await idbModule.idbClearStore('patterns')
         const keys = await idbModule.idbKeys('patterns')
         expect(keys).toHaveLength(0)
-    })
-
-    it('idbGetAllEntries returns all key-value pairs', async () => {
-        await idbModule.idbPut('samples', 'kick.wav', new ArrayBuffer(1024))
-        await idbModule.idbPut('samples', 'snare.wav', new ArrayBuffer(2048))
-        const entries = await idbModule.idbGetAllEntries('samples')
-        expect(entries).toHaveLength(2)
-        expect(entries.map((e) => e.key)).toContain('kick.wav')
-        expect(entries.map((e) => e.key)).toContain('snare.wav')
     })
 
     it('idbClearStore only affects the target store', async () => {

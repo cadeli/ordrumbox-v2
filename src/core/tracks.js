@@ -85,7 +85,7 @@ export function baseTrackName(name) {
 }
 
 /**
- * Keep only the melodic tracks (BASS, PIANO, ORGAN) that have notes.
+ * Keep only the melodic tracks that have notes.
  * Returns a NEW array; `tracks` is left untouched.
  *
  * @param {any[]} tracks

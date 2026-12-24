@@ -41,7 +41,7 @@ async function swipeUp(page) {
     await touch('touchEnd', [])
 }
 
-/** The toolbar pattern list and the kit list, by an option only each of them has. */
+/** The pattern list and the kit list, by an option only each of them has. */
 const LISTS = {
     pattern: (page) => page.locator('select:visible').filter({ hasText: 'More patterns' }).first(),
     kit: async (page) => {

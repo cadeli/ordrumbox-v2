@@ -1,15 +1,14 @@
 // src/ui/components/note_nudge.js
-// Shift+Arrow note editing: velocity on Up/Down, pitch on Left/Right. Shared by
-// the pattern grid and the piano roll, which use the same gesture.
+// Shift+Arrow note editing: velocity on Up/Down, pitch on Left/Right.
 //
 // The value math is pure, so the bounds can be exercised on their own;
 // applyNoteNudge() resolves which parameter a direction edits and hands the write
-// to the shared applyNoteEdit(), each panel adding its own repaint and gauge.
+// to the shared applyNoteEdit(), the grid adding its own repaint and gauge.
 
 import { toFiniteNumber } from '../../core/numbers.js'
 import { NOTE_DEFAULTS } from '../../core/note_schema.js'
 import { applyNoteEdit, AXIS_PITCH, AXIS_VELOCITY } from './note_edit.js'
-import { MIDI_MAX, MIDI_MIN, MIDDLE_C } from '../piano_roll/piano_roll_constants.js'
+import { MIDI_MAX, MIDI_MIN, MIDDLE_C } from './midi_range.js'
 
 /** Velocity increment per Shift+ArrowUp / Shift+ArrowDown. */
 export const VELOCITY_STEP = 0.05

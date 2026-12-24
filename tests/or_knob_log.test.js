@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { OrKnob } from '../src/ui/components/or_knob.js'
-import { KNOB_PROPS } from '../src/ui/track_editor/track_editor_constants.js'
+import { KNOB_PROPS } from '../src/ui/components/track_params.js'
 
 const DECAY = KNOB_PROPS.find((p) => p.key === 'decay')
 
@@ -33,7 +33,7 @@ function dragUp(knob, dy) {
 }
 
 describe('OrKnob — logarithmic scale', () => {
-    it('track editor decay knob is log-scaled with a defined (min > 0) range', () => {
+    it('a decay knob is log-scaled with a defined (min > 0) range', () => {
         expect(DECAY).toMatchObject({ min: 20, max: 5000, step: 10, scale: 'log' })
     })
 

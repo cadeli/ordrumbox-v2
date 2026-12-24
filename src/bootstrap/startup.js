@@ -6,7 +6,7 @@ import { soundRegistry } from '../state/sound_registry.js'
 import { playbackEvents, emitStructureChanged } from '../state/event_bus.js'
 import { logger } from '../core/logger.js'
 import { getStorageReport } from '../core/idb.js'
-import { EVENTS, VIEW_TOGGLE } from '../core/events.js'
+import { EVENTS } from '../core/events.js'
 
 const WELCOME_MESSAGE = 'software drum machine'
 
@@ -28,6 +28,8 @@ async function loadStartupResources() {
         if (Object.keys(soundRegistry.generatedSounds).length === 0) {
             await services.resourcesLoader.loadGeneratedSounds()
         }
+        // the generators read them without waiting: a missing scale plays as major
+        await services.resourcesLoader.loadScales()
     } catch (e) {
         logger.error('Main', 'Failed to load startup resources', e)
         showToast('Failed to load resources: ' + e.message, 'error')
@@ -49,21 +51,11 @@ function restoreInitialView() {
 
     services.cmd.setSelectedDrumkitIdx(dkIdx)
     services.cmd.setSelectedPatternIdx(patternIdx)
-
-    const savedView = appState.currentView
-    const resolvedView = savedView === 'output' ? 'master' : savedView
-    if (resolvedView && VIEW_TOGGLE[resolvedView]) {
-        playbackEvents.emit(VIEW_TOGGLE[resolvedView], true)
-    } else {
-        playbackEvents.emit(EVENTS.EDIT_TOGGLE)
-    }
-
-    if (resolvedView !== 'master') {
-        playbackEvents.emit(EVENTS.MASTER_TOGGLE, true)
-    }
 }
 
+/** Hands the app to the browser tests, and to the console in development. */
 function installE2eHook() {
+    if (!import.meta.env.DEV && navigator.webdriver !== true) return
     const win = /** @type {Window & { __e2e?: unknown }} */ (window)
     win.__e2e = {
         ready: true,

@@ -1,5 +1,5 @@
 // src/ui/components/labels.js
-// Shared toast label helpers: clipboard, context menu and piano roll messages.
+// Shared toast label helpers: clipboard and context menu messages.
 
 /** Human readable note count ("1 note" / "3 notes"). */
 export function notesLabel(count) {

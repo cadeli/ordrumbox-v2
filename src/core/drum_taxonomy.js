@@ -27,7 +27,13 @@ const PAN_MAP = [0, 0.3, 0.5, -0.4, 0.4, -0.3, -0.2, 1]
 export const DRUM_TYPES = new Set(['KICK', 'SNARE', 'HAT', 'CLAP', 'COWBELL', 'PERC'])
 
 /** Track types treated as melodic (auto-generate + empty-track pruning). */
-const MELODIC_TYPES = new Set(['BASS', 'PIANO', 'ORGAN'])
+export const MELODIC_TYPES = new Set(['BASS', 'PIANO', 'ORGAN'])
+
+/** Parts of the names of the other instruments that play notes: they are written as a piano is. */
+const MELODIC_PARTS = [
+    ...['PAD', 'LEAD', 'STRING', 'BRASS', 'GUITAR', 'SAX', 'PIPE', 'FLUTE', 'REED', 'HORN', 'TRUMPET'],
+    ...['ENSEMBLE', 'ETHNIC', 'MELO', 'CROMAPERC', 'KEYS', 'CHORD', 'RHODES'],
+]
 
 /** name → pan slot, derived from TRACK_KINDS. */
 const TRACK_NAME_TO_INDEX = Object.fromEntries(Object.entries(TRACK_KINDS).map(([name, kind]) => [name, kind.panIdx]))
@@ -54,7 +60,8 @@ export function getPanFromTrackName(trackName) {
 /**
  * Coarse type of a track. The TRACK_KINDS table answers for the canonical
  * names; anything else ("808 KICK", "SYNTH BASS") goes through the substring
- * rules below, which is why this cannot be a plain lookup.
+ * rules below, which is why this cannot be a plain lookup. An instrument that plays
+ * notes is a BASS, an ORGAN, or a PIANO for all the others.
  *
  * @param {string} name
  * @returns {string}
@@ -71,13 +78,14 @@ export function detectTrackType(name) {
     if (n.includes('PIANO')) return 'PIANO'
     if (n.includes('COWBELL') || n.includes('COW')) return 'COWBELL'
     if (n.includes('ORGAN')) return 'ORGAN'
-    if (n.includes('SYNTH')) return 'BASS'
+    if (MELODIC_PARTS.some((part) => n.includes(part))) return 'PIANO'
+    if (n.includes('SYNTH') && !n.includes('EFFECT')) return 'BASS'
     return 'PERC'
 }
 
 /**
  * @param {{name?: string}} track
- * @returns {boolean} true for BASS, PIANO and ORGAN
+ * @returns {boolean} true for a track that plays notes rather than hits
  */
 export function isMelodicTrack(track) {
     return MELODIC_TYPES.has(detectTrackType(track?.name))

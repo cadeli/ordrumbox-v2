@@ -5,7 +5,7 @@
 // click cells → Ctrl+Z → Ctrl+Y → notes come back exactly.
 
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootApp, bootGrid, headerKey } from './fixtures.js'
 
 test.describe('Undo / Redo', () => {
     const historyState = (page) =>
@@ -45,7 +45,7 @@ test.describe('Undo / Redo', () => {
         page.locator(`.pp-cell[data-track="0"][data-beat="${beat}"][data-step="${step}"]`)
 
     test('boot leaves the undo stack empty (no per-note load entries)', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
 
         const state = await historyState(page)
         expect(state.pastLength).toBe(0)
@@ -54,7 +54,7 @@ test.describe('Undo / Redo', () => {
     })
 
     test('Ctrl+Z / Ctrl+Y undo and redo grid notes losslessly', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
 
         const [{ beat: b1, step: s1 }, { beat: b2, step: s2 }] = await findTwoEmptyCells(page)
         const base = await historyState(page)
@@ -110,11 +110,11 @@ test.describe('Undo / Redo', () => {
     })
 
     test('redo button state follows the history stacks', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
 
         const [{ beat, step }] = await findTwoEmptyCells(page)
 
-        const redoBtn = page.locator('button[title^="Redo"]')
+        const redoBtn = headerKey(page, 'Redo')
 
         await cell(page, beat, step).click()
         await expect(cell(page, beat, step)).toHaveClass(/filled/)
@@ -136,7 +136,7 @@ test.describe('Undo / Redo', () => {
     })
 
     test('a range delete is one undo step, and the edits before it still undo', async ({ page }) => {
-        await bootApp(page)
+        await bootGrid(page)
         const base = await historyState(page)
         const cells = await findTwoEmptyCells(page)
         for (const { beat, step } of cells) await cell(page, beat, step).click()
@@ -155,29 +155,46 @@ test.describe('Undo / Redo', () => {
         expect(state.pastLength).toBe(base.pastLength)
         expect(state.filled).toEqual(base.filled)
     })
+})
 
-    test('changing the synth or the auto-assign of a track can be undone', async ({ page }) => {
-        await bootApp(page)
-        const sound = () =>
-            page.evaluate(() => {
-                const { sampleId, synthSoundKey, useSoftSynth, useAutoAssignSound } =
-                    window.__e2e.appState.selectedPattern.tracks[0]
-                return { sampleId, synthSoundKey, useSoftSynth, useAutoAssignSound }
-            })
-        await page.locator('.pp-track-name[data-track="0"]').click()
-        const { pastLength } = await historyState(page)
-        const original = await sound()
+test('a tempo key held down is one undo step, and one step too many is not taken', async ({ page }) => {
+    await bootApp(page)
+    const state = () =>
+        page.evaluate(() => {
+            const { appState, serviceRegistry } = window.__e2e
+            const { history, transport } = serviceRegistry
+            return { bpm: appState.selectedPattern.bpm, steps: history.pastLength, heard: transport?.bpm }
+        })
+    const before = await state()
+    await headerKey(page, 'Faster').click()
+    await expect.poll(async () => (await state()).bpm).toBe(before.bpm + 1)
 
-        await page.locator('#te-panel button[data-ne-tab="snd"]').click()
-        await page.locator('#te-panel select[data-sound="generated"]').selectOption('BASS_ANALOG')
-        await expect.poll(sound).toMatchObject({ useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' })
-        await page.locator('#te-panel button[data-action="toggle-auto"]').click()
-        await expect.poll(sound).toMatchObject({ useSoftSynth: false, useAutoAssignSound: true })
-        expect((await historyState(page)).pastLength).toBe(pastLength + 2)
+    await headerKey(page, 'Faster').hover()
+    await page.mouse.down()
+    await expect.poll(async () => (await state()).bpm).toBeGreaterThan(before.bpm + 4)
+    const held = await state()
+    await page.mouse.up()
+    const released = await state()
+    // the finger lifting is not one more tap
+    expect(released.bpm - held.bpm).toBeLessThanOrEqual(1)
+    await page.waitForTimeout(300)
+    expect((await state()).bpm).toBe(released.bpm)
 
-        await page.locator('button[title^="Undo"]').click()
-        expect(await sound()).toMatchObject({ useSoftSynth: true, synthSoundKey: 'BASS_ANALOG' })
-        await page.locator('button[title^="Undo"]').click()
-        expect(await sound()).toEqual(original)
+    for (let left = (await state()).steps; left > before.steps; left--) await headerKey(page, 'Undo').click()
+    expect((await state()).bpm).toBe(before.bpm)
+})
+
+test('a track that evolves as it plays leaves the history to the user', async ({ page }) => {
+    await bootApp(page)
+    const steps = () => page.evaluate(() => window.__e2e.serviceRegistry.history.pastLength)
+    await page.evaluate(() => {
+        const track = window.__e2e.appState.selectedPattern.tracks[0]
+        Object.assign(track, { auto: true, autoVariant: 'basic', autoDensity: 1 })
+        window.__former = track.notes
     })
+    const before = await steps()
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__e2e.appState.selectedPattern.tracks[0].notes !== window.__former)
+    await page.keyboard.press('Space')
+    expect(await steps()).toBe(before)
 })

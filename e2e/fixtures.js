@@ -13,17 +13,31 @@
  * Boots the app past the welcome screen.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} [search] - query string to boot with. By default it asks for the former
- * desktop panels, which a phone ignores; '' boots the interface everyone gets. Others: e.g. '?log=AutoAssign:info'
- * to watch a logger tag whose messages are silent at the default WARN level.
- * `page.reload()` keeps it, so the tag stays open across a reload.
+ * @param {string} [search] - query string to boot with, e.g. '?log=AutoAssign:info' to watch a
+ * logger tag whose messages are silent at the default WARN level. `page.reload()` keeps it.
  */
-export async function bootApp(page, search = '?ui=classic') {
+export async function bootApp(page, search = '') {
     await page.goto(`/${search}`)
     await page.locator('#waiting-screen-start-btn').click()
     await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 15_000 })
     await page.waitForSelector('#waiting-screen', { state: 'hidden' })
 }
+
+/** Opens a view of the shell. @param {import('@playwright/test').Page} page @param {string} view */
+export const openView = (page, view) => page.locator(`.mb-tab[data-tab="${view}"]`).click()
+
+/** Boots on the grid of the pattern, which only a wide screen has. */
+export async function bootGrid(page) {
+    await bootApp(page)
+    await openView(page, 'grid')
+}
+
+/** A key of the shell's header. */
+export const headerKey = (page, name) => page.locator('.mb-header').getByRole('button', { name, exact: true })
+
+/** Chooses what plays: 'pattern' or 'song'. */
+export const setPlayMode = (page, mode) =>
+    page.evaluate((next) => window.__e2e.serviceRegistry.cmd.setPlayMode(next), mode)
 
 /**
  * Places a second clip on a measure of the selected arrangement, so two patterns

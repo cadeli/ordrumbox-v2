@@ -40,8 +40,6 @@ export class SongService {
         this.#registry = registry
     }
 
-    #loadGeneration = 0
-
     /**
      * Build the serializable song data from current appState.
      * @param {string} songName
@@ -98,7 +96,6 @@ export class SongService {
      */
     async applyToAppState(data, fallbackName) {
         const name = data.name ?? fallbackName
-        const gen = ++this.#loadGeneration
 
         // One undoable history entry for the whole song load/import.
         // Awaited: setSelectedPatternIdx is async (samples + auto-assign) and
@@ -129,7 +126,6 @@ export class SongService {
             this.#registry.cmd.resetPage()
         })
 
-        if (this.#loadGeneration !== gen) return name
         return name
     }
 

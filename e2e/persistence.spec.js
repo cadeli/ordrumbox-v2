@@ -9,7 +9,7 @@ import { waitForPatternsPersisted } from './helpers/ui_session.js'
 
 test.describe('E2E-B: Persistence between sessions', () => {
     test('state saved in IndexedDB is restored after reload', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
@@ -52,7 +52,7 @@ test.describe('E2E-B: Persistence between sessions', () => {
     })
 
     test('IDB entry with different APP_VERSION is rejected (stale cache)', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })

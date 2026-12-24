@@ -113,21 +113,15 @@
                     monospace;
             }
 
-            pre {
-                padding: 16px;
-                overflow: auto;
+            kbd {
+                padding: 0.1em 0.45em;
+                font-family: inherit;
                 font-size: 85%;
-                line-height: 1.45;
                 background-color: #f6f8fa;
-                border-radius: 6px;
-                margin-bottom: 16px;
-            }
-
-            hr {
-                height: 0.25em;
-                background-color: var(--color-border-default);
-                border: 0;
-                margin: 24px 0;
+                border: 1px solid var(--color-border-default);
+                border-bottom-width: 2px;
+                border-radius: 5px;
+                white-space: nowrap;
             }
             a {
                 color: var(--color-accent-fg);
@@ -156,6 +150,24 @@
                 border-radius: 6px;
                 border: 1px solid var(--color-border-default);
             }
+
+            @media (max-width: 600px) {
+                main {
+                    box-sizing: border-box;
+                    width: 100%;
+                    margin: 0;
+                    padding: 20px 16px;
+                    border: 0;
+                    overflow-wrap: anywhere;
+                }
+                footer {
+                    box-sizing: border-box;
+                }
+                .header-img {
+                    width: 72px;
+                    height: 72px;
+                }
+            }
         </style>
     </head>
     <body>
@@ -170,2477 +182,759 @@
                 />
             </a>
             <h1>OrDrumbox v2 User Manual</h1>
+            <p>
+                orDrumbox is a drum machine and step sequencer that runs in the browser, on a phone or a computer. A
+                <strong>pattern</strong> is a short loop of up to 8 <strong>tracks</strong>, one per instrument. A
+                <strong>song</strong> lines patterns up along the measures. A <strong>kit</strong> is a set of samples.
+            </p>
 
             <div class="toc">
                 <h2>Table of Contents</h2>
                 <ol>
-                    <li><a href="#1-getting-started">Getting Started</a></li>
-                    <li><a href="#2-toolbar">Toolbar</a></li>
-                    <li><a href="#3-pattern-panel">Pattern Panel</a></li>
-                    <li><a href="#4-track-editor">Track Editor</a></li>
-                    <li><a href="#5-note-editor">Note Editor</a></li>
-                    <li><a href="#6-tools-panel">Tools Panel</a></li>
-                    <li><a href="#7-output-panel">Output Panel</a></li>
-                    <li><a href="#8-synth-editor">Synth Editor</a></li>
-                    <li><a href="#9-piano-roll">Piano Roll</a></li>
-                    <li><a href="#10-song-panel">Song Panel</a></li>
-                    <li><a href="#11-drumkit-manager">Drumkit Manager</a></li>
-                    <li><a href="#12-about-panel">About Panel</a></li>
-                    <li><a href="#13-mobile-layout">Mobile Layout</a></li>
-                    <li><a href="#14-keyboard-shortcuts">Keyboard Shortcuts</a></li>
-                    <li><a href="#15-audio-signal-flow">Audio Signal Flow</a></li>
-                    <li><a href="#16-installation--offline-use">Installation &amp; Offline Use</a></li>
+                    <li><a href="#getting-started">Getting Started</a></li>
+                    <li><a href="#screen">The Screen</a></li>
+                    <li><a href="#dj">DJ</a></li>
+                    <li><a href="#beat">Beat</a></li>
+                    <li><a href="#pads">Pads</a></li>
+                    <li><a href="#mix">Mix</a></li>
+                    <li><a href="#sound">Sound</a></li>
+                    <li><a href="#breed">Breed</a></li>
+                    <li><a href="#pattern">Pattern (wide screen)</a></li>
+                    <li><a href="#song">Song (wide screen)</a></li>
+                    <li><a href="#demos">Demos</a></li>
+                    <li><a href="#setup">Setup: Import, MIDI, Your Data</a></li>
+                    <li><a href="#export">Saving and Exporting</a></li>
+                    <li><a href="#shortcuts">Keyboard Shortcuts</a></li>
+                    <li><a href="#offline">Installation and Offline Use</a></li>
                 </ol>
             </div>
 
-            <hr />
-
-            <h2 id="1-getting-started">1. Getting Started</h2>
-            <p>
-                OrDrumbox v2 is a browser-based drum machine and pattern sequencer. Click <strong>Start</strong> on the
-                waiting screen to open the application. On a desktop screen you then see:
-            </p>
-            <ul>
-                <li><strong>Toolbar</strong> at the top &mdash; main controls</li>
-                <li><strong>Pattern Panel</strong> &mdash; the step sequencer grid</li>
-                <li><strong>Track Editor</strong> and <strong>Output Panel</strong> &mdash; open beside the grid</li>
-            </ul>
-
-            <h3>Basic Workflow</h3>
+            <h2 id="getting-started">1. Getting Started</h2>
             <ol>
+                <li>Press <strong>Start orDrumbox V2</strong>. Browsers only allow sound after a click or a tap.</li>
+                <li>Press <strong>▶</strong>, or the space bar, to play the pattern shown in the header.</li>
+                <li>In <strong>DJ</strong>, choose a style and press <strong>Make a beat ♫</strong>.</li>
                 <li>
-                    Select a <strong>Pattern</strong> from the Pattern dropdown; <strong>More patterns&hellip;</strong>,
-                    its last entry, opens the demo browser
+                    In <strong>Beat</strong>, choose a track and tap the wheel to add notes. On a wide screen,
+                    <strong>Pattern</strong> shows all the tracks in one grid.
                 </li>
-                <li>Click <strong>&#9654;</strong> (or press <strong>Space</strong>) to start playback</li>
-                <li>Click on the grid to add/remove notes</li>
-                <li>Click a <strong>track name</strong> to show that track in the Track Editor</li>
-                <li>Click a <strong>note</strong> to show it in the Note Editor</li>
                 <li>
-                    Use <strong>&#8635; Drum</strong>, <strong>&#8635; Bass</strong> or
-                    <strong>&#8635; Chords</strong> to generate parts
+                    Balance the tracks in <strong>Mix</strong>, and change what they play in <strong>Sound</strong>.
                 </li>
-                <li>Open the <strong>Song</strong> view to chain patterns into an arrangement</li>
+                <li>On a wide screen, line your patterns up in <strong>Song</strong> and export the result.</li>
             </ol>
-
-            <hr />
-
-            <h2 id="2-toolbar">2. Toolbar</h2>
-            <p>The toolbar is the fixed control bar at the top of the screen.</p>
-            <h3>Controls</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button / Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>&#9654; / &#9632;</strong></td>
-                        <td>Starts or stops playback. Red background when running.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Patt | Song</strong></td>
-                        <td>
-                            The play mode: what Play and <kbd>Space</kbd> play. <strong>Patt</strong> loops the selected
-                            pattern, <strong>Song</strong> runs the whole song. The mode chosen is lit, and only this
-                            switch changes it: opening another view leaves it as it is. A click also shows the Song
-                            Panel, or the grid in its place. Going back to Patt while a song plays selects the pattern
-                            it was playing.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>BPM</strong></td>
-                        <td>
-                            Click the value to open the tempo slider (range: 20&ndash;250 BPM): the pattern's tempo, or
-                            the song's in Song mode.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Pattern</strong></td>
-                        <td>Dropdown to switch between patterns.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Page</strong></td>
-                        <td>&#9664; / &#9654; move between pages of the pattern. One page is always 4 beats.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Beats</strong></td>
-                        <td>Number of beats in the pattern (1&ndash;16).</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Drumkit</strong></td>
-                        <td>
-                            Dropdown to switch drumkits (samples load on first use). Only tracks with
-                            <strong>auto</strong> enabled are re-assigned; manually assigned samples keep their sound,
-                            even when it belongs to another drumkit &mdash; it is loaded on demand, also after a
-                            restart. <strong>Click the Drumkit label</strong> to open the Drumkit Manager.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Generation</strong></td>
-                        <td>
-                            <strong>&#8635; Drum</strong>, <strong>&#8635; Bass</strong> and
-                            <strong>&#8635; Chords</strong> are toggles. Switching one on generates notes and sets the
-                            matching tracks to Auto, so they keep evolving; the button stays lit. Switching it off stops
-                            the regeneration. Drum works on the existing percussion tracks; Bass and Chords create their
-                            soft-synth track on first use.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>History</strong></td>
-                        <td>&#8630; Undo and &#8631; Redo. The tooltip names the next step.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>View</strong></td>
-                        <td>
-                            <strong>Synth</strong> (Synth Editor), <strong>Grid</strong> (Pattern Panel),
-                            <strong>proll</strong> (Piano Roll), <strong>Song</strong> (Song Panel),
-                            <strong>Kit</strong> (Drumkit Manager).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>&#9881;</strong></td>
-                        <td>Opens the Tools Panel.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>&#8942;</strong></td>
-                        <td>Opens the About Panel.</td>
-                    </tr>
-                </tbody>
-            </table>
             <p>
-                The Output Panel has no toolbar button: it opens with the application on desktop, and clicking the
-                <strong>Master</strong> row at the bottom of the pattern grid brings it back.
+                Your work is kept in the browser as you go. Use <strong>↶</strong> to take back almost any change; what
+                cannot be undone is said where it applies.
             </p>
 
-            <hr />
-
-            <h2 id="3-pattern-panel">3. Pattern Panel</h2>
-            <p>The Pattern Panel displays all tracks as horizontal step grids below the toolbar.</p>
-            <h3>Display</h3>
-            <ul>
-                <li>
-                    <strong>Pattern name</strong>, <strong>BPM</strong>, <strong>beat count</strong>,
-                    <strong>measure count</strong> and current <strong>page</strong> are shown in the header.
-                </li>
-                <li>Each track row shows: <strong>track name</strong> + <strong>step grid</strong>.</li>
-                <li><strong>Playhead</strong> — vertical line moving across the grid during playback.</li>
-                <li>
-                    <strong>Waveform overlay</strong> — real-time waveform display over the grid (toggle with V key).
-                </li>
-                <li><strong>VU meters</strong> — real-time level measures on each track row.</li>
-            </ul>
-
-            <h3>Header Action Buttons</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>+ New</strong></td>
-                        <td>Add a new pattern and select it</td>
-                    </tr>
-                    <tr>
-                        <td><strong>✕ Delete</strong></td>
-                        <td>Delete the current pattern (with confirmation; the last pattern cannot be deleted)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>⌫ Clean</strong></td>
-                        <td>Clear all notes from the current pattern (with confirmation)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>⧉ Duplicate</strong></td>
-                        <td>Duplicate the current pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>✎ Rename</strong></td>
-                        <td>Rename the current pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>↓ Save</strong></td>
-                        <td>Export pattern as JSON file</td>
-                    </tr>
-                    <tr>
-                        <td><strong>↑ Load</strong></td>
-                        <td>Import a JSON pattern file as a new pattern and select it (the current pattern is kept)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Demos</strong></td>
-                        <td>Browse the demo songs and patterns and add them to your library, as in the Song Panel</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Per-Track Controls</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Track name</strong></td>
-                        <td>Click to show that track in the Track Editor</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Volume slider</strong></td>
-                        <td>Per-track volume (range 0–1)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Mute divider</strong></td>
-                        <td>Click to toggle mute for the track</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Solo button</strong></td>
-                        <td>Click to solo the track (only this track plays)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Bottom Row</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Master</strong></td>
-                        <td>Master volume slider (range 0–2). Click the row to open the Output Panel.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>+ new track</strong></td>
-                        <td>Add a new empty track to the pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>− delete track</strong></td>
-                        <td>Delete the selected track (the last track cannot be deleted)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Cell Colors</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Appearance</th>
-                        <th>Meaning</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Dark cell</td>
-                        <td>Empty step</td>
-                    </tr>
-                    <tr>
-                        <td>Red cell (varying opacity)</td>
-                        <td>Note present — opacity proportional to velocity</td>
-                    </tr>
-                    <tr>
-                        <td>White outline</td>
-                        <td>Selected note or track</td>
-                    </tr>
-                    <tr>
-                        <td>Left border</td>
-                        <td>Start of a beat</td>
-                    </tr>
-                    <tr>
-                        <td>Right white border</td>
-                        <td>Loop point</td>
-                    </tr>
-                    <tr>
-                        <td>Pitch indicator (small bar inside cell)</td>
-                        <td>Shows pitch offset direction</td>
-                    </tr>
-                    <tr>
-                        <td>Semi-transparent red (with number)</td>
-                        <td>Note with trigger frequency > 1</td>
-                    </tr>
-                    <tr>
-                        <td>Orange (with number)</td>
-                        <td>Note with probability < 1</td>
-                    </tr>
-                    <tr>
-                        <td>Blue rectangle (half-height, semi-transparent)</td>
-                        <td>Retrigger sub-hit</td>
-                    </tr>
-                    <tr>
-                        <td>Yellow rectangle (half-height, semi-transparent)</td>
-                        <td>Euclidean fill sub-hit</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Interactions</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Action</th>
-                        <th>Result</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Click empty cell</td>
-                        <td>Creates a note and opens Note Editor</td>
-                    </tr>
-                    <tr>
-                        <td>Click a note</td>
-                        <td>Selects it and opens Note Editor</td>
-                    </tr>
-                    <tr>
-                        <td>Click a selected note</td>
-                        <td>Deletes it</td>
-                    </tr>
-                    <tr>
-                        <td>Click track name</td>
-                        <td>Shows that track in the Track Editor</td>
-                    </tr>
-                    <tr>
-                        <td>Right-click cell</td>
-                        <td>
-                            Cell menu: Copy notes, Paste notes (enabled when the clipboard holds notes), Delete note,
-                            Add rnd note
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Right-click track row</td>
-                        <td>
-                            Track menu: Rename track, Copy track, Paste tracks, Duplicate track, Delete track,
-                            Randomize, Clear notes. A name another track of the pattern already has gets a number (<em
-                                >KICK 2</em
-                            >): each track keeps its own volume, pan and effects
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Editing a note's velocity &amp; pitch</h3>
+            <h2 id="screen">2. The Screen</h2>
             <p>
-                A note can be tuned straight from the grid, without opening the Note Editor. Two gestures do the job,
-                and they work the same way in the Piano Roll.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Action</th>
-                        <th>Result</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Drag a filled cell <strong>up / down</strong></td>
-                        <td>Velocity (0&ndash;1), +0.005 per pixel &mdash; a full sweep is ~200 px</td>
-                    </tr>
-                    <tr>
-                        <td>Drag a filled cell <strong>left / right</strong></td>
-                        <td>Pitch, one semitone per 12 px</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Shift + &uarr; / &darr;</strong> (note picked with the mouse)</td>
-                        <td>Velocity &plusmn;0.05</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Shift + &larr; / &rarr;</strong> (note picked with the mouse)</td>
-                        <td>Pitch &plusmn;1 semitone</td>
-                    </tr>
-                </tbody>
-            </table>
-            <ul>
-                <li>
-                    <strong>Axis lock:</strong> the gesture commits to one axis after 3 px of movement, so a sloppy
-                    diagonal never changes both velocity and pitch at once.
-                </li>
-                <li>
-                    <strong>Chords:</strong> in a cell holding several notes, the
-                    <strong>slice under the pointer</strong>
-                    is the note edited &mdash; one voice per slice.
-                </li>
-                <li>
-                    <strong>Audible:</strong> the note is re-played as it changes (a few times per second at most), so
-                    an edit is never silent.
-                </li>
-                <li>
-                    <strong>Safe:</strong> a drag never deletes the note &mdash; the click the browser sends at the end
-                    of the gesture is swallowed. A <strong>plain</strong> click still selects the note, and a second
-                    plain click still deletes it.
-                </li>
-                <li>
-                    <strong>Undo:</strong> a whole drag (or a held key) is one history step &mdash;
-                    <strong>Ctrl/Cmd + Z</strong> restores the original value in one go.
-                </li>
-            </ul>
-            <p>
-                <strong>Shift + Arrow has two meanings in the grid.</strong> It edits the note only when that note was
-                picked <em>with the mouse</em> (a click or a drag); when the note was merely reached by walking the
-                cursor with the arrows, Shift + Arrow keeps extending the multi-step selection used for a range delete.
-                A plain arrow always hands Shift + Arrow back to range selection.
-            </p>
-
-            <h3>Editing gauge</h3>
-            <p>While a velocity or pitch is being edited, a gauge pops up over the note:</p>
-            <ul>
-                <li>
-                    a knob-style arc that fills with the value &mdash; velocity directly (0.8 fills 80&nbsp;% of the
-                    sweep), and for pitch the place the note occupies on the keyboard, so the arc moves as you
-                    transpose;
-                </li>
-                <li>
-                    the note name and its MIDI number, then the new value with a &blacktriangle; / &blacktriangledown;
-                    arrow;
-                </li>
-                <li>a coloured ring around the edited cell.</li>
-            </ul>
-            <p>
-                The gauge stays up while you drag or hold the key, then fades out about 700&nbsp;ms after the last
-                change. The note's own tooltip is hidden while the gauge is displayed, so the two never overlap, and
-                comes back afterwards. The pattern grid has no pitch axis, so this gauge is the only place a transposed
-                note can be read.
-            </p>
-
-            <hr />
-
-            <h2 id="4-track-editor">4. Track Editor</h2>
-            <p>
-                The Track Editor shows the track selected in the grid. At the top, the sample bar displays the sample's
-                pitch, duration and peak with its waveform and decay marker, and <strong>&uarr;</strong> replaces the
-                sample with an audio file (WAV/FLAC/MP3/AAC). Below it come four knobs and five tabs:
-                <strong>fx</strong>, <strong>sound</strong>, <strong>mod</strong>, <strong>loop</strong> and
-                <strong>gen</strong>.
-            </p>
-            <p>Track parameters are undoable; a whole knob drag is one undo step.</p>
-
-            <h3>Knobs</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Vel</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>1</td>
-                        <td>Track volume multiplier</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Pan</strong></td>
-                        <td>-1 to 1</td>
-                        <td>0</td>
-                        <td>Stereo panning (left/right)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Pitch</strong></td>
-                        <td>-24 to 24</td>
-                        <td>0</td>
-                        <td>Pitch offset in semitones</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Decay</strong></td>
-                        <td>20&ndash;5000 ms (log)</td>
-                        <td>sample default</td>
-                        <td>
-                            Fade-out time of the sample. It is stored with the sample, so it also shows in the Drumkit
-                            Manager and affects every track using that sample.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>fx Tab</h3>
-            <p>
-                Four effects, each with an <strong>LED</strong> and a tab. The LED is green while the effect is active.
-                Switching it on sets the depth to 0.5; switching it off sets the depth to 0.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Effect</th>
-                        <th>Control</th>
-                        <th>Options / Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Rev</strong></td>
-                        <td>Depth</td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Wet/dry mix</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Type</td>
-                        <td>none, room, hall, plate, spring, gated</td>
-                        <td>none</td>
-                        <td>room 0.8 s, hall 2.4 s, plate 1.6 s, spring with ripple 1.2 s, gated 0.7 s cut at 65%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Dly</strong></td>
-                        <td>Depth</td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Wet mix</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Time</td>
-                        <td>1/16, 1/8, 1/4, 1/2, 1, 2, 4</td>
-                        <td>1</td>
-                        <td>Delay time in beats, so it follows the tempo</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Type</td>
-                        <td>none, slap, tape, pingpong</td>
-                        <td>tape</td>
-                        <td>slap: single short echo; tape: filtered, warm feedback; pingpong: bounces left/right</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Sat</strong></td>
-                        <td>Depth</td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Drive amount</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Type</td>
-                        <td>soft, hard, tape</td>
-                        <td>soft</td>
-                        <td>soft: smooth clipping; hard: hard clipping; tape: analog warmth</td>
-                    </tr>
-                    <tr>
-                        <td><strong>fltr</strong></td>
-                        <td>Type</td>
-                        <td>LP, HP, BP</td>
-                        <td>off</td>
-                        <td>Lowpass, highpass or bandpass. Clicking the active type switches the filter off.</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Freq</td>
-                        <td>20&ndash;20000 Hz</td>
-                        <td>20 Hz</td>
-                        <td>Cutoff frequency</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Q</td>
-                        <td>0.707&ndash;18.707</td>
-                        <td>0.707</td>
-                        <td>Resonance</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>sound Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Mono</strong></td>
-                        <td>Forces monophonic playback: a new note cuts the previous one.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>auto</strong></td>
-                        <td>
-                            LED toggle (green = active). When on, automatically assigns the best sample from the
-                            selected drumkit based on the track name. When off, the assignment stays manual (the sample
-                            can belong to any drumkit).
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Instr</strong></td>
-                        <td>
-                            Instrument selector. Picking an instrument assigns its preferred sample (from the selected
-                            drumkit when available, from another kit otherwise). The track name does not change.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Sample</strong></td>
-                        <td>
-                            Lists the samples of the current instrument across <strong>all</strong> drumkits, selected
-                            kit first. A sample from another kit is loaded the moment it is selected, and again
-                            automatically after a restart.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Synth</strong></td>
-                        <td>
-                            Plays the track with a soft-synth preset instead of a sample (<strong>none</strong> returns
-                            to the sample). Use the <strong>Synth</strong> view to edit the preset.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>mod Tab</h3>
-            <p>
-                One LFO per parameter: <strong>Freq</strong>, <strong>Q</strong>, <strong>Vel</strong>,
-                <strong>Pan</strong> and <strong>Pitch</strong>. Click a name to edit its LFO; click its LED to switch
-                it on or off.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Type</strong></td>
-                        <td>sine, triangle, sawtooth, square, random</td>
-                        <td>sine</td>
-                        <td>LFO waveform. <strong>random</strong> holds a new random value for each cycle.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Freq</strong></td>
-                        <td>0.1&ndash;2</td>
-                        <td>1</td>
-                        <td>LFO rate (cycles per 4 beats)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Range</strong></td>
-                        <td>parameter range</td>
-                        <td>full range</td>
-                        <td>Minimum and maximum of the sweep</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Phase</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Phase offset</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>loop Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Steps/Beat</strong></td>
-                        <td>1&ndash;8</td>
-                        <td>4</td>
-                        <td>Number of steps per beat</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Loop Point</strong></td>
-                        <td>1&ndash;(beats&times;steps/beat)</td>
-                        <td>end</td>
-                        <td>Step where the track loops back, shown as beat.step</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Swing</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Shuffle amount for odd-numbered steps</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>The number of beats of the pattern is set in the toolbar.</p>
-
-            <h3>gen Tab</h3>
-            <p>
-                The <strong>Auto</strong> switch decides how the track varies from loop to loop, and which controls are
-                shown.
-            </p>
-            <h4>Auto off</h4>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Var Pos</strong></td>
-                        <td>0&ndash;100</td>
-                        <td>0</td>
-                        <td>
-                            Variation of position, velocity and pitch. Each loop gets a fresh budget of operations (100
-                            = 16 points), so the track never repeats exactly the same way.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Var Prop</strong></td>
-                        <td>0&ndash;100</td>
-                        <td>0</td>
-                        <td>Same idea for per-note properties such as ghost notes, retriggers and fills.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Prob</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>1</td>
-                        <td>Base probability of every note on the track (independent of per-note probability)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <h4>Auto on</h4>
-            <p>The track is regenerated at each loop boundary. Two sub-tabs set what the generator may do:</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Sub-tab</th>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Groove</strong></td>
-                        <td>Pitch, Velocity</td>
-                        <td>0&ndash;100</td>
-                        <td>50</td>
-                        <td>Per-note chance that pitch or velocity is randomized</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Silence, Fill, Ghost</td>
-                        <td>0&ndash;100</td>
-                        <td>50</td>
-                        <td>Per-note chance of a rest, a fill or a ghost note</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Pitch Rng</td>
-                        <td>1&ndash;24</td>
-                        <td>12</td>
-                        <td>Span of the pitch randomization, in semitones</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Scale Lock</td>
-                        <td>on/off</td>
-                        <td>off</td>
-                        <td>Keeps randomized pitches in the scale</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Engine</strong></td>
-                        <td>Retrig, Euclid, Arp</td>
-                        <td>0&ndash;100</td>
-                        <td>50</td>
-                        <td>Per-note chance of retriggers, a euclidean variant or an arpeggio</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Note Prob</td>
-                        <td>0&ndash;100</td>
-                        <td>50</td>
-                        <td>Per-note chance that the note's play probability is randomized</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Depth</td>
-                        <td>0&ndash;100</td>
-                        <td>100</td>
-                        <td>How far that draw goes (100 reaches down to 0.2)</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Variant</td>
-                        <td>(none), basic, fill, roll, sparse, dense</td>
-                        <td>(none)</td>
-                        <td>Variation applied at each loop</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>Density</td>
-                        <td>-1 to 1</td>
-                        <td>Auto</td>
-                        <td>Density offset per loop (-1 = automatic)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <hr />
-
-            <h2 id="5-note-editor">5. Note Editor</h2>
-            <p>
-                The Note Editor appears in the Track Editor area when you click a note in the Pattern Panel or Piano
-                Roll. It has three knobs and four tabs: <strong>Trig</strong>, <strong>Retr</strong>,
-                <strong>Eucl</strong> and <strong>Arp</strong>.
+                The header stays at the top, one view shows at a time, and the tabs at the bottom change the view. A
+                window wider than 768 pixels and taller than 480 also has the <strong>Pattern</strong> and
+                <strong>Song</strong> tabs. A colored spectrum shows what is heard.
             </p>
             <h3>Header</h3>
+            <table>
+                <tr>
+                    <th>Control</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td>▶ / ■</td>
+                    <td>Plays or stops.</td>
+                </tr>
+                <tr>
+                    <td>− / +</td>
+                    <td>
+                        Changes the tempo by 1 BPM, from 20 to 300. Hold to go on. It sets the tempo of what plays: the
+                        pattern or the song.
+                    </td>
+                </tr>
+                <tr>
+                    <td>PATT / SONG</td>
+                    <td>Chooses what ▶ plays: the selected pattern in a loop, or the whole song.</td>
+                </tr>
+                <tr>
+                    <td>↶ / ↷</td>
+                    <td>Undo and redo. Turning a knob or dragging a fader counts as one step.</td>
+                </tr>
+                <tr>
+                    <td>⚙</td>
+                    <td>Opens <a href="#setup">Setup</a>. Press it again to go back.</td>
+                </tr>
+                <tr>
+                    <td>Pattern or song list</td>
+                    <td>
+                        Chooses the pattern, or the song in SONG mode. <strong>More patterns…</strong> opens the
+                        <a href="#demos">demos</a>.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Kit list</td>
+                    <td>Chooses the kit that plays the tracks.</td>
+                </tr>
+            </table>
+            <h3>Knobs and tracks</h3>
+            <p>
+                Drag a knob up or down to turn it. In Beat, Sound and Breed, the row of faces at the top chooses the
+                track you work on. The <strong>+</strong> list, in Beat, Pads and Mix, adds a track with the instrument
+                you pick, while the pattern has fewer than 8.
+            </p>
+
+            <h2 id="dj">3. DJ</h2>
+            <h3>Ask the DJ</h3>
             <ul>
-                <li>Track name and position (beat X step Y).</li>
+                <li>
+                    <strong>Style</strong>: Techno, House, D&amp;B, Hip-hop, Rock, Funk, Disco, Reggae, or
+                    <strong>Surprise me</strong>.
+                </li>
+                <li>
+                    <strong>Key</strong> and <strong>Scale</strong>: what the bass and the melodies are built on,
+                    passing notes apart. Left on “Any”, they are drawn at random.
+                </li>
+                <li>
+                    <strong>Make a beat ♫</strong>: writes a new beat <em>in the selected pattern</em>, mixes it and
+                    plays it. Undo brings the former beat back.
+                </li>
+                <li><strong>Mix it for me</strong>: balances the tracks of the pattern.</li>
             </ul>
-
-            <h3>Vel / Pitch / Pan</h3>
+            <h3>Play it live</h3>
             <p>
-                Velocity and pitch can also be edited directly in the grid: drag a note up/down or left/right, or use
-                <strong>Shift + &uarr;/&darr;</strong> and <strong>Shift + &larr;/&rarr;</strong> on a note picked with
-                the mouse (see
-                <a href="#3-pattern-panel">Pattern Panel &rarr; Editing a note's velocity &amp; pitch</a>).
+                These keys play with the sound without changing the pattern. Fill, Break and Stutter need the beat to be
+                playing: they blink until their beat comes, then stay lit while they are heard. Hold one for as long as
+                you want it, or tap it to have it until the end of the measure.
             </p>
             <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Vel</strong></td>
-                        <td>0–1</td>
-                        <td>0.8</td>
-                        <td>Note velocity (volume)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Pitch</strong></td>
-                        <td>-24 to 24</td>
-                        <td>0</td>
-                        <td>Semitone offset from C3</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Pan</strong></td>
-                        <td>-1 to 1</td>
-                        <td>0</td>
-                        <td>Per-note panning</td>
-                    </tr>
-                </tbody>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td>Fill</td>
+                    <td>A roll of the snare, or of another drum, on the last beat of the measure.</td>
+                </tr>
+                <tr>
+                    <td>Break</td>
+                    <td>Takes the kick and the bass out.</td>
+                </tr>
+                <tr>
+                    <td>Stutter 1, 1/2, 1/4, 1/8</td>
+                    <td>Repeats the last beat, or that fraction of it.</td>
+                </tr>
+                <tr>
+                    <td>Echo</td>
+                    <td>Throws the mix into the echo while held.</td>
+                </tr>
+                <tr>
+                    <td>Dark</td>
+                    <td>Cuts the highs while held.</td>
+                </tr>
+                <tr>
+                    <td>Thin</td>
+                    <td>Cuts the lows while held.</td>
+                </tr>
             </table>
-
-            <h3>Trig</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Passes</strong></td>
-                        <td>1&ndash;16</td>
-                        <td>1</td>
-                        <td>Play every N-th loop (1 = every loop)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Phase</strong></td>
-                        <td>0&ndash;15</td>
-                        <td>0</td>
-                        <td>Which of those loops the note plays on</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Prob</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>1</td>
-                        <td>Probability of triggering (1 = 100%)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Length</strong></td>
-                        <td>0.25&ndash;64</td>
-                        <td>1</td>
-                        <td>
-                            How long the note is held, in steps of its track. It applies to synth tracks and to MIDI; a
-                            sample plays to its own end
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>A note triggers when: <code>(currentLoop + phase) % passes === 0</code></p>
-
-            <h3>Retr</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Retrig</strong></td>
-                        <td>1&ndash;16</td>
-                        <td>1</td>
-                        <td>Number of retrigger sub-hits</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Rate</strong></td>
-                        <td>1&ndash;16</td>
-                        <td>1</td>
-                        <td>Spacing between retrigger hits</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Prob</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>1</td>
-                        <td>
-                            Probability for retrig, euclidean and arp sub-notes (1 = 100%). The base note is always
-                            played.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Eucl</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Eucl</strong></td>
-                        <td>0&ndash;16</td>
-                        <td>0</td>
-                        <td>Adds N evenly-spaced sub-hits between this note and the next</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Rot</strong></td>
-                        <td>0&ndash;15</td>
-                        <td>0</td>
-                        <td>Rotates the euclidean sub-hits</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Prob</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>1</td>
-                        <td>Same probability as on the Retr tab</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Arp</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Options / Range</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Scale</strong></td>
-                        <td>
-                            chromatic, major, natural/harmonic/melodic minor, the modes, blues, pentatonic major/minor,
-                            diminished, whole tone&hellip;
-                        </td>
-                        <td>Musical scale for arp intervals</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Dir</strong></td>
-                        <td>up, down, updown, random</td>
-                        <td>Arpeggio direction</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Range</strong></td>
-                        <td>0&ndash;12</td>
-                        <td>Number of arp notes (0 = disabled)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <hr />
-
-            <h2 id="6-tools-panel">6. Tools Panel</h2>
+            <h3>Keep it evolving</h3>
             <p>
-                The Tools Panel opens with the <strong>&#9881;</strong> button in the toolbar (desktop only). It has six
-                tabs: Pattern, Export, Import, Status, MIDI and Cache.
+                <strong>↻ Drums</strong>, <strong>↻ Bass</strong> and <strong>↻ Chords</strong> have these lines written
+                again and again as the pattern plays. Press the key again to keep the notes as they are.
             </p>
 
-            <h3>Pattern Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Compact Tracks</strong></td>
-                        <td>
-                            Detects repeating note patterns across tracks and adds loop points to minimize the number of
-                            notes
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Rnd</strong></td>
-                        <td>Writes random notes into each track of the current pattern using the pattern generator</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Export Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Format</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Export MIDI</strong></td>
-                        <td><code>.mid</code></td>
-                        <td>Exports as Standard MIDI File (SMF Type 1, multi-track)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Export WAV</strong></td>
-                        <td><code>.wav</code></td>
-                        <td>Renders the selected pattern to audio</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Export Song</strong></td>
-                        <td><code>.wav</code></td>
-                        <td>Renders the selected arrangement (every clip, layered, at the song's tempo)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Loops</strong></td>
-                        <td>1–32</td>
-                        <td>1</td>
-                        <td>Number of times pattern loops in WAV/MIDI export</td>
-                    </tr>
-                </tbody>
-            </table>
-
+            <h2 id="beat">4. Beat</h2>
             <p>
-                <strong>Export MIDI and Export WAV apply to the selected pattern.</strong> Filenames:
-                <code>ordrumbox-{patternName}.{ext}</code>. To save a pattern as JSON, use <strong>↓</strong> in the
-                pattern header or <strong>Ctrl/Cmd + S</strong>.
+                The pattern as a wheel, played clockwise from the top. The wide outer ring is the chosen track; the
+                other tracks turn inside it. Tap an inner ring to choose that track, and the face in the middle to hear
+                the chosen one.
             </p>
-            <p>
-                <strong>Which tracks are exported:</strong> the same rule as playback — if at least one track is soloed,
-                only the soloed tracks are exported, otherwise every track that is not muted.
-            </p>
-
-            <p><strong>MIDI Export details:</strong></p>
             <ul>
-                <li>Standard MIDI File, <strong>Type 1</strong>, resolution 96 PPQN (1 engine tick = 3 MIDI ticks)</li>
+                <li>Tap an empty step to add a note.</li>
                 <li>
-                    Track 0 (conductor): track name <code>orDrumbox Pattern</code>, 4/4 time signature and the tempo of
-                    the pattern
+                    Tap a note to pick it: the <strong>Vel</strong> (velocity) and <strong>Pitch</strong> knobs,
+                    <strong>Delete</strong> and <strong>Done</strong> appear. Tap it again to delete it.
                 </li>
                 <li>
-                    Track 1+: one MIDI track per exported track, named after the track (a track without notes is
-                    omitted)
+                    A track shorter than the pattern repeats itself. The repeated steps are drawn lighter, and editing
+                    one edits the step it repeats.
                 </li>
-                <li>
-                    Drum instruments &rarr; MIDI channel 10; melodic instruments get their own channel plus a Program
-                    Change
-                </li>
-                <li>
-                    Base note = the instrument's GM key, otherwise C3 (48); melodic samples with a root note use it as
-                    base. Pitch = track pitch + note pitch (+ pitch LFO)
-                </li>
-                <li>Velocity (0&ndash;127) is the note velocity &times; 127; a velocity LFO scales it</li>
-                <li>Every note is written as a fixed 16th-note (24 MIDI ticks) note on/off pair</li>
-                <li>Not exported: pan, filter LFOs and other parameters without a MIDI equivalent</li>
-                <li><strong>Loops</strong> repeats the pattern in the file (each loop offset by the pattern length)</li>
+                <li><strong>◀ ▶</strong> show the other beats of a pattern longer than one turn, which is 4 beats.</li>
             </ul>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does to the chosen track</th>
+                </tr>
+                <tr>
+                    <td>🎲 New line</td>
+                    <td>Writes random notes in place of the present ones.</td>
+                </tr>
+                <tr>
+                    <td>↻ Evolve</td>
+                    <td>Has the notes written again as the pattern plays.</td>
+                </tr>
+                <tr>
+                    <td>Mute</td>
+                    <td>Silences it.</td>
+                </tr>
+                <tr>
+                    <td>Clear</td>
+                    <td>Removes all its notes.</td>
+                </tr>
+            </table>
 
-            <p><strong>WAV Export details:</strong></p>
+            <h2 id="pads">5. Pads</h2>
+            <p>
+                One pad per track. Tap a pad to play it by hand: nothing is recorded. The pads light up when the pattern
+                plays them. Each has its <strong>Mute</strong> and <strong>Solo</strong> keys, and
+                <strong>Everyone plays</strong> turns them all off.
+            </p>
+
+            <h2 id="mix">6. Mix</h2>
+            <p>The keys at the top choose what the eight faders set:</p>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>Faders</th>
+                    <th>Controls above the faders</th>
+                </tr>
+                <tr>
+                    <td>Level</td>
+                    <td>Volume of each track</td>
+                    <td><strong>Volume</strong> of the whole mix, and <strong>✨ Mix it for me</strong></td>
+                </tr>
+                <tr>
+                    <td>Echo</td>
+                    <td>What each track sends to the echo</td>
+                    <td>Time (in beats), Repeats, Tone, Level</td>
+                </tr>
+                <tr>
+                    <td>Reverb</td>
+                    <td>What each track sends to the reverb</td>
+                    <td>Size, Damp, Spring, Level</td>
+                </tr>
+                <tr>
+                    <td>Satur.</td>
+                    <td>What each track sends to the saturation</td>
+                    <td>Drive, Level, and the kind of saturation</td>
+                </tr>
+            </table>
+            <p>
+                Each channel also has a <strong>Pan</strong> knob, <strong>M</strong> (mute) and <strong>S</strong>
+                (solo). A pattern with more than 8 tracks, such as an imported one, has a key at the bottom for the next
+                ones. The master volume and the settings of the shared effects are not part of undo.
+            </p>
+
+            <h2 id="sound">7. Sound</h2>
+            <p>What the chosen track plays, and how.</p>
             <ul>
+                <li><strong>Sample / Synth</strong>: plays a sample or a synthesizer preset.</li>
                 <li>
-                    Rendered offline (OfflineAudioContext) with the same engine and mixer as playback, including track
-                    effects
+                    <strong>◀</strong>, the list and <strong>▶</strong>: choose the sound. <strong>🎲</strong> draws
+                    another one for the same instrument.
                 </li>
-                <li>Format: 16-bit PCM, stereo, 44.1 kHz</li>
-                <li>Length = <code>beats &times; 60 / BPM &times; loops</code> (8 beats at 120 BPM = 4 s per loop)</li>
-                <li>The button label changes to <strong>Exporting...</strong> until the file download starts</li>
                 <li>
-                    The sounds of the exported tracks must be loaded — samples belonging to another drumkit are loaded
-                    on demand (see Track Editor &rarr; Sound)
+                    <strong>Synth</strong>, for a synth track only: the <strong>Wave</strong>, Octave, Glide and Accent,
+                    then the filter of the preset: Cutoff, Q, Env, Decay and Sat. They change the preset, so every track
+                    that uses it.
+                </li>
+                <li>
+                    <strong>Play</strong>: volume, pan, pitch, and for a sample its decay. The decay belongs to the
+                    sample in its kit, and is not part of undo.
+                </li>
+                <li>
+                    <strong>Filter</strong>: Off, Low (keeps the lows), Band, High (keeps the highs), with Freq and Q.
+                </li>
+                <li>
+                    <strong>Shared effects</strong>: what the track sends to the echo, the reverb and the saturation of
+                    the Mix view.
+                </li>
+                <li>
+                    <strong>Instrument</strong>: has another instrument play the same notes.
+                    <strong>Empty this slot</strong> removes the track.
                 </li>
             </ul>
 
-            <h3>Import Tab</h3>
+            <h2 id="breed">8. Breed</h2>
             <p>
-                <strong>Import MIDI</strong> opens a file picker for <code>.mid</code> / <code>.midi</code> files and
-                imports the file into new patterns, at the tempo of the file (120 BPM when it sets none; tempo changes
-                after the first note are ignored). A long file is split into patterns of 32 beats, up to 16 patterns; a
-                message tells how many notes come after that.
+                Finds new synth sounds by ear. The sound of the track is the parent, in the middle, with eight children
+                around it. Tap one to hear it; if the beat is playing, it takes its place in the beat at once. A track
+                that plays a sample has to be given a synth first: <strong>Give it a synth</strong>.
             </p>
+            <table>
+                <tr>
+                    <th>Control</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td>Save this sound</td>
+                    <td>
+                        Keeps the sound heard as a new preset, played by the track. Until then nothing is changed:
+                        leaving the view gives the track its own sound back.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Children of …</td>
+                    <td>The child heard becomes the parent of eight new ones.</td>
+                </tr>
+                <tr>
+                    <td>Close cousins … Total strangers</td>
+                    <td>How far the children are from their parent.</td>
+                </tr>
+                <tr>
+                    <td>Mix with</td>
+                    <td>A second parent, among all the presets.</td>
+                </tr>
+                <tr>
+                    <td>Eight new ones</td>
+                    <td>Other children of the same parent.</td>
+                </tr>
+            </table>
+
+            <h2 id="pattern">9. Pattern (wide screen)</h2>
+            <p>All the tracks in one grid, one row per track.</p>
+            <h3>Keys above the grid</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td>+</td>
+                    <td>New pattern</td>
+                </tr>
+                <tr>
+                    <td>✕</td>
+                    <td>Delete the pattern</td>
+                </tr>
+                <tr>
+                    <td>⌫</td>
+                    <td>Clear all its notes</td>
+                </tr>
+                <tr>
+                    <td>⧉</td>
+                    <td>Duplicate it</td>
+                </tr>
+                <tr>
+                    <td>✎</td>
+                    <td>Rename it</td>
+                </tr>
+                <tr>
+                    <td>↓</td>
+                    <td>Export it to a JSON file</td>
+                </tr>
+                <tr>
+                    <td>↑</td>
+                    <td>Open a pattern file, as a new pattern</td>
+                </tr>
+                <tr>
+                    <td>Demos</td>
+                    <td>Open the <a href="#demos">demos</a></td>
+                </tr>
+                <tr>
+                    <td>◀ ▶</td>
+                    <td>Previous and next page, for a pattern too long for one</td>
+                </tr>
+            </table>
+            <h3>Rows</h3>
+            <p>
+                Each row has the name of the track, its volume slider, and two narrow keys before the first step: mute,
+                then solo. Under the grid are the master volume, <strong>+ new track</strong> and
+                <strong>− delete track</strong>, which deletes the selected one.
+            </p>
+            <h3>Notes</h3>
             <ul>
+                <li>Click an empty cell to add a note.</li>
+                <li>Click a note to pick it and hear it. Click it again to delete it.</li>
                 <li>
-                    Each instrument gets one track: drum keys and channels that map to the same instrument (both GM
-                    snares, two bass channels) are gathered on it
+                    <strong>Drag a note up or down</strong> to change its velocity, <strong>left or right</strong> to
+                    change its pitch. A gauge shows the value.
                 </li>
+                <li>A cell with several notes is cut into slices: each is picked and dragged on its own.</li>
+                <li>Right-click a cell to copy, paste or delete its notes, or to add one of random pitch.</li>
                 <li>
-                    Notes are placed on the nearest step, with 4 steps per beat, or 8 on the tracks that need it (32nd
-                    notes); the same sound twice on one step is written once, at the higher velocity
-                </li>
-                <li>A drum key without an instrument of its own plays on <code>PERC</code></li>
-            </ul>
-            <p>
-                JSON patterns are imported with <strong>↑</strong> in the pattern header; folders of samples with
-                <strong>Import Directory</strong> in the Drumkit Manager.
-            </p>
-
-            <h3>Status Tab</h3>
-            <p>
-                Shows the state of Web MIDI with one LED per line: <strong>Support</strong>, <strong>Ready</strong>,
-                <strong>Inputs</strong>, <strong>Ext Sync</strong> and <strong>Activity</strong>.
-            </p>
-
-            <h3>MIDI Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Output</strong></td>
-                        <td>
-                            MIDI output device. It receives the notes of the pattern or song being played and the
-                            previewed notes, on the same channels and keys as the MIDI export, plus the MIDI clock
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Enable MIDI</strong></td>
-                        <td>Connects or disconnects MIDI (the browser may ask for permission)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Toggle Sync</strong></td>
-                        <td>Switches between the internal clock and an external MIDI clock</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Cache Tab</h3>
-            <p>
-                Lists what the application keeps in the browser (patterns, drumkits, samples, settings, songs, synth
-                presets) with size and date. Each line can be removed with <strong>&#10005;</strong>; on desktop, all
-                but samples can also be read as JSON.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Refresh</strong></td>
-                        <td>Reloads the list</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Clear Patterns / Drumkits / Samples</strong></td>
-                        <td>Empties that part of the cache, your own work included, after a confirmation</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Factory Reset</strong></td>
-                        <td>
-                            <strong>Deletes all your data at once, saved songs included</strong>, after a confirmation.
-                            Export anything you want to keep first.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <hr />
-
-            <h2 id="7-output-panel">7. Output Panel</h2>
-            <p>
-                The Output Panel opens with the application on desktop, and when you click the
-                <strong>Master</strong> row of the pattern grid or the <strong>Master</strong> tab on mobile. It has
-                three tabs &mdash; <strong>vol</strong>, <strong>Comp</strong> and <strong>Flt</strong> &mdash; and a
-                real-time spectrum analyzer. Its settings are not part of the undo history: to revert, move the control
-                back.
-            </p>
-
-            <h3>Master</h3>
-            <p>The vol tab holds the master output volume knob.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Volume</strong></td>
-                        <td>0–2</td>
-                        <td>1.0</td>
-                        <td>Master output volume (rotary knob). Vertical drag or arrow keys to adjust.</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Filters (Master)</h3>
-            <p>The filters section is part of the master bus signal chain, applied after the compressor.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Low Cut</strong></td>
-                        <td>10–500 Hz</td>
-                        <td>35 Hz</td>
-                        <td>High-pass filter (removes low frequencies)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>High Cut</strong></td>
-                        <td>1000–20000 Hz</td>
-                        <td>18500 Hz</td>
-                        <td>Low-pass filter (removes high frequencies)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Compressor</h3>
-            <p>
-                The compressor section uses a VST-style rotary knob layout with a power button toggle. The signal chain
-                is: <code>Pre-Gain &rarr; Compressor &rarr; Low-cut &rarr; High-cut &rarr; Master Gain</code>.
-            </p>
-            <p>
-                The <strong>power button</strong> (&#9889; icon, top-right) bypasses the whole block: pre-gain,
-                compressor <strong>and</strong> both filters. Green glow = active, dimmed = bypassed.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Unit</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Pre-Gain</strong></td>
-                        <td>-20 to +20</td>
-                        <td>0</td>
-                        <td>dB</td>
-                        <td>Input gain before the compressor (rotary knob, separated below the other knobs)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Threshold</strong></td>
-                        <td>-40–0</td>
-                        <td>-18</td>
-                        <td>dB</td>
-                        <td>Compression threshold (rotary knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ratio</strong></td>
-                        <td>1–20</td>
-                        <td>8</td>
-                        <td>—</td>
-                        <td>Compression ratio (rotary knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Attack</strong></td>
-                        <td>0–1</td>
-                        <td>0.002</td>
-                        <td>s</td>
-                        <td>Response speed (rotary knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Release</strong></td>
-                        <td>0–1</td>
-                        <td>0.08</td>
-                        <td>s</td>
-                        <td>Recovery speed (rotary knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Knee</strong></td>
-                        <td>0–40</td>
-                        <td>3</td>
-                        <td>dB</td>
-                        <td>Curve softness (rotary knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Makeup</strong></td>
-                        <td>0–24</td>
-                        <td>8</td>
-                        <td>dB</td>
-                        <td>Output gain to compensate for compression (rotary knob)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                <strong>Knob interaction:</strong> Vertical drag to change value. Arrow keys move one step. Shift or
-                Alt/Option + arrows for fine mode (&times;0.1), Ctrl/Cmd + arrows for large steps (&times;10).
-                Shift+drag is fine mode too. Double-click to reset to default. Right-click opens a numeric input to type
-                an exact value (clamped to min/max and snapped to step). The same applies to the sliders.
-            </p>
-
-            <h3>Spectrum Analyzer</h3>
-            <p>
-                A real-time frequency spectrum display updated via <code>requestAnimationFrame</code>. Beats are colored
-                from dark (low amplitude) to red (high amplitude).
-            </p>
-
-            <hr />
-
-            <h2 id="8-synth-editor">8. Synth Editor</h2>
-            <p>
-                The Synth Editor edits soft-synthesizer presets. Open it with the <strong>Synth</strong> view button (or
-                the <strong>Synth</strong> tab on mobile). It shows the preset of the selected track, or the first
-                preset if the track plays a sample. Parameters are arranged in four tabs: <strong>OSC</strong>,
-                <strong>FLT</strong>, <strong>MOD</strong> and <strong>ENV</strong>.
-            </p>
-            <p>
-                Edits apply and save immediately, and they are not part of the undo history &mdash; use
-                <strong>Revert</strong> to restore the preset.
-            </p>
-
-            <h3>Preset Management</h3>
-            <p>The footer bar provides preset management controls:</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Preset selector</strong></td>
-                        <td>Dropdown to load a preset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>✕ (Delete)</strong></td>
-                        <td>Delete the current preset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>+ (New)</strong></td>
-                        <td>Create a new preset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>⧉ (Duplicate)</strong></td>
-                        <td>Duplicate the current preset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Revert</strong></td>
-                        <td>Restore the original settings of the preset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Export</strong></td>
-                        <td>Save the synth sounds as a JSON file</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Import</strong></td>
-                        <td>Load synth sounds from a JSON file</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Group Controls</h3>
-            <p>
-                Each parameter group (Oscillators, Filter, LFO, etc.) has a <strong>bypass/power button</strong> (LED
-                toggle). When dimmed, the group is bypassed and its processing is skipped.
-            </p>
-
-            <h3>Visual Displays</h3>
-            <ul>
-                <li>
-                    <strong>Waveform preview</strong> — Shows the oscillator output waveform (updated in real-time when
-                    playing)
-                </li>
-                <li>
-                    <strong>ADSR envelope canvas</strong> — Visual display of the attack/decay/sustain/release envelope
-                    shape
+                    Right-click a track name to rename, copy, paste, duplicate, delete, randomize or clear the track.
                 </li>
             </ul>
 
-            <h3>Master Volume</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>masterVolume</strong></td>
-                        <td>0–1</td>
-                        <td>0.8</td>
-                        <td>Synth output volume</td>
-                    </tr>
-                    <tr>
-                        <td><strong>subGain</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>Sub-oscillator level</td>
-                    </tr>
-                    <tr>
-                        <td><strong>pitchPunch</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>Pitch drop at the start of the note, in 60 ms: 1 starts it 24 semitones higher</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Oscillators (VCO1, VCO2, VCO3)</h3>
-            <p>Three independent oscillators with PolyBLEP anti-aliasing. Each oscillator has:</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>gain</strong></td>
-                        <td>0–1</td>
-                        <td>vco1:1, others:0</td>
-                        <td>Oscillator volume</td>
-                    </tr>
-                    <tr>
-                        <td><strong>octave</strong></td>
-                        <td>-4 to 4</td>
-                        <td>0</td>
-                        <td>Octave offset</td>
-                    </tr>
-                    <tr>
-                        <td><strong>detune</strong></td>
-                        <td>-100 to 100</td>
-                        <td>0</td>
-                        <td>Fine detuning in cents</td>
-                    </tr>
-                    <tr>
-                        <td><strong>wave</strong></td>
-                        <td>sine, triangle, sawtooth, square, random</td>
-                        <td>sine</td>
-                        <td>Waveform. <strong>random</strong> holds a new random value for each cycle.</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>FM (Frequency Modulation)</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>amount</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>
-                            FM depth. When &gt; 0, modulators affect carrier frequency. The modulation amount scales the
-                            modulator output by ×1000 Hz.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>algo</strong></td>
-                        <td>0–4</td>
-                        <td>0</td>
-                        <td>FM routing algorithm (see below)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p><strong>FM Algorithms:</strong></p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Algo</th>
-                        <th>Routing</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>0</td>
-                        <td>2 → 1</td>
-                        <td>VCO2 modulates VCO1 frequency</td>
-                    </tr>
-                    <tr>
-                        <td>1</td>
-                        <td>3 → 1</td>
-                        <td>VCO3 modulates VCO1 frequency</td>
-                    </tr>
-                    <tr>
-                        <td>2</td>
-                        <td>3 → 2 → 1</td>
-                        <td>Serial chain: VCO3 modulates VCO2, VCO2 modulates VCO1</td>
-                    </tr>
-                    <tr>
-                        <td>3</td>
-                        <td>2+3 → 1</td>
-                        <td>VCO2 and VCO3 both modulate VCO1 (parallel)</td>
-                    </tr>
-                    <tr>
-                        <td>4</td>
-                        <td>2 ↔ 1</td>
-                        <td>Cross-modulation: VCO2 modulates VCO1 and VCO1 modulates VCO2</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p><strong>How FM works:</strong></p>
-            <ul>
-                <li>At <code>amount = 0</code>, oscillators run independently (standard subtractive mode).</li>
-                <li>
-                    At <code>amount = 1</code>, maximum frequency modulation is applied, creating complex sidebands.
-                </li>
-                <li>Use the Algo selector to choose different modulation routings.</li>
-            </ul>
-
-            <h3>Filter</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>type</strong></td>
-                        <td>lowpass, highpass, bandpass</td>
-                        <td>lowpass</td>
-                        <td>Filter type (TPT SVF topology)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>freq</strong></td>
-                        <td>20–20000 Hz</td>
-                        <td>400 Hz</td>
-                        <td>Cutoff frequency</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Q</strong></td>
-                        <td>0.1–24</td>
-                        <td>1</td>
-                        <td>Resonance (higher = narrower peak at cutoff)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>drive</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>Filter drive</td>
-                    </tr>
-                    <tr>
-                        <td><strong>slope</strong></td>
-                        <td>12, 24 dB</td>
-                        <td>12 dB</td>
-                        <td>Filter slope (24 dB cuts more sharply)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Env</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>
-                            Filter envelope modulation depth. When &gt; 0, sweeps the cutoff frequency upward during the
-                            attack phase and back during the decay phase.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <h2 id="song">10. Song (wide screen)</h2>
             <p>
-                <strong>Filter envelope behavior:</strong> When <code>Env &gt; 0</code>, the cutoff frequency sweeps
-                from its base value toward 20 kHz during the attack time, then returns to the base value during the
-                decay time. At <code>Env = 1</code>, the sweep reaches the full 20 kHz range.
+                One row per pattern, with its <strong>clips</strong> along the measures. Above them, hills show the
+                energy of the clips over the numbered ruler. Below them are the automation lanes. Set the header to
+                <strong>SONG</strong> to hear the song.
             </p>
-
-            <h3>LFO</h3>
-            <p>There are two independent LFOs (LFO and LFO2) with the same parameters:</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Options/Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>target</strong></td>
-                        <td>see target list below</td>
-                        <td>NOT (disabled)</td>
-                        <td>Modulation target</td>
-                    </tr>
-                    <tr>
-                        <td><strong>wave</strong></td>
-                        <td>sine, triangle, sawtooth, square, random</td>
-                        <td>sine</td>
-                        <td>LFO waveform</td>
-                    </tr>
-                    <tr>
-                        <td><strong>freq</strong></td>
-                        <td>0.01–5 Hz (log)</td>
-                        <td>0</td>
-                        <td>LFO rate</td>
-                    </tr>
-                    <tr>
-                        <td><strong>depth</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>Modulation depth</td>
-                    </tr>
-                    <tr>
-                        <td><strong>sync</strong></td>
-                        <td>free, 1/1, 1/2, 1/4, 1/8, 1/16, 1/8T, 1/16T</td>
-                        <td>free</td>
-                        <td>
-                            Tempo sync. When set to a note value, the LFO rate locks to the pattern BPM instead of the
-                            free-running freq. T = triplet.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <p><strong>LFO Targets:</strong></p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Target</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>NOT</strong></td>
-                        <td>LFO disabled</td>
-                    </tr>
-                    <tr>
-                        <td><strong>masterVolume, subGain, pitchPunch</strong></td>
-                        <td>Master group</td>
-                    </tr>
-                    <tr>
-                        <td><strong>vco1/2/3.gain, .octave, .detune</strong></td>
-                        <td>Oscillator level and tuning</td>
-                    </tr>
-                    <tr>
-                        <td><strong>filter.freq, filter.Q, filter.drive</strong></td>
-                        <td>Filter</td>
-                    </tr>
-                    <tr>
-                        <td><strong>filterEnv.filterEnvelopeAmount</strong></td>
-                        <td>Filter envelope depth</td>
-                    </tr>
-                    <tr>
-                        <td><strong>noise.mix, noise.filterFreq, noise.filterQ</strong></td>
-                        <td>Noise generator</td>
-                    </tr>
-                    <tr>
-                        <td><strong>fm.amount, fm.algo</strong></td>
-                        <td>Frequency modulation</td>
-                    </tr>
-                    <tr>
-                        <td><strong>envelope.*, modEnvelope.*</strong></td>
-                        <td>Attack, decay, sustain and release of both envelopes</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Noise</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>mix</strong></td>
-                        <td>0–1</td>
-                        <td>0</td>
-                        <td>White noise level (xorshift32 PRNG). Mixed with oscillator output.</td>
-                    </tr>
-                    <tr>
-                        <td><strong>filterType</strong></td>
-                        <td>lowpass, highpass, bandpass</td>
-                        <td>highpass</td>
-                        <td>Noise filter type</td>
-                    </tr>
-                    <tr>
-                        <td><strong>filterFreq</strong></td>
-                        <td>20–20000</td>
-                        <td>1000 Hz</td>
-                        <td>Noise filter cutoff</td>
-                    </tr>
-                    <tr>
-                        <td><strong>filterQ</strong></td>
-                        <td>0.1–24</td>
-                        <td>1</td>
-                        <td>Noise filter resonance</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Envelope (ADSR)</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>attack</strong></td>
-                        <td>0–0.5 s</td>
-                        <td>0</td>
-                        <td>Attack time (quadratic ease-in curve)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>decay</strong></td>
-                        <td>0–1 s</td>
-                        <td>0.12</td>
-                        <td>Decay time (cubic ease-out curve)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>sustain</strong></td>
-                        <td>0–1</td>
-                        <td>1</td>
-                        <td>Sustain level</td>
-                    </tr>
-                    <tr>
-                        <td><strong>release</strong></td>
-                        <td>0–0.5 s</td>
-                        <td>0.05</td>
-                        <td>Release time (cubic ease-out curve)</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Mod Envelope</h3>
-            <p>A second envelope that modulates another part of the synth.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Parameter</th>
-                        <th>Options / Range</th>
-                        <th>Default</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>target</strong></td>
-                        <td>Off, Filter, Pitch, FM, Shape</td>
-                        <td>Off</td>
-                        <td>What the envelope modulates</td>
-                    </tr>
-                    <tr>
-                        <td><strong>attack</strong></td>
-                        <td>0&ndash;0.5 s</td>
-                        <td>0</td>
-                        <td>Attack time</td>
-                    </tr>
-                    <tr>
-                        <td><strong>decay</strong></td>
-                        <td>0&ndash;1 s</td>
-                        <td>0.12</td>
-                        <td>Decay time</td>
-                    </tr>
-                    <tr>
-                        <td><strong>sustain</strong></td>
-                        <td>0&ndash;1</td>
-                        <td>0</td>
-                        <td>Sustain level</td>
-                    </tr>
-                    <tr>
-                        <td><strong>release</strong></td>
-                        <td>0&ndash;0.5 s</td>
-                        <td>0.1</td>
-                        <td>Release time</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <hr />
-
-            <h2 id="9-piano-roll">9. Piano Roll</h2>
-            <p>
-                The Piano Roll is an alternative view to the Pattern Panel step grid. It displays notes on a vertical
-                pitch axis (MIDI-style) with time on the horizontal axis. Open it with the <strong>proll</strong> view
-                button (or the <strong>Piano</strong> tab on mobile). It edits the selected track.
-            </p>
-            <h3>Layout</h3>
-            <ul>
-                <li><strong>Keys column</strong> (left): piano keyboard showing MIDI note names (C3, C#3, D3, etc.)</li>
-                <li><strong>Grid</strong>: time flows left-to-right, pitch flows bottom-to-top</li>
-                <li><strong>Notes</strong>: horizontal rectangles — length = duration, vertical position = pitch</li>
-            </ul>
-            <h3>Interactions</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Action</th>
-                        <th>Result</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Click on empty grid</td>
-                        <td>Creates a note at that pitch and time</td>
-                    </tr>
-                    <tr>
-                        <td>Click on a note</td>
-                        <td>Selects it, opens Note Editor</td>
-                    </tr>
-                    <tr>
-                        <td>Click on selected note</td>
-                        <td>Deletes it</td>
-                    </tr>
-                    <tr>
-                        <td>Arrow keys</td>
-                        <td>Move cursor (pitch up/down, time left/right)</td>
-                    </tr>
-                    <tr>
-                        <td>Drag a note <strong>up / down</strong></td>
-                        <td>Velocity, +0.005 per pixel</td>
-                    </tr>
-                    <tr>
-                        <td>Drag a note <strong>left / right</strong></td>
-                        <td>Pitch, one semitone per 12 px (the note moves to the new row)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Shift + &uarr; / &darr;</strong> (note selected)</td>
-                        <td>Velocity &plusmn;0.05 on the selected note</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Shift + &larr; / &rarr;</strong> (note selected)</td>
-                        <td>Pitch &plusmn;1 semitone on the selected note</td>
-                    </tr>
-                    <tr>
-                        <td>Enter</td>
-                        <td>Create or toggle note at cursor position</td>
-                    </tr>
-                    <tr>
-                        <td>Delete / Backspace</td>
-                        <td>Delete the note at the cursor</td>
-                    </tr>
-                    <tr>
-                        <td>Right-click grid</td>
-                        <td>
-                            Note menu: Add note, Delete note, Add minor chord, Add major chord (chord uses the clicked
-                            pitch as root)
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Right-click keyboard</td>
-                        <td>
-                            Keys menu: Clear all (wipes track notes), Add sequence (replaces notes with one chord per
-                            4-beat measure from the standard progression library — clicked key is the tonic; sequences
-                            cycle on each use)
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                <strong>Editing velocity &amp; pitch:</strong> dragging a note and <strong>Shift + Arrow</strong> on the
-                selected note edit its velocity (up/down) and pitch (left/right), with the same
-                <a href="#3-pattern-panel">editing gauge</a> as the pattern grid: arc, note name, new value, and a ring
-                on the note. The note is previewed while it changes, a drag never deletes it, and the whole gesture
-                undoes as one step. The pitch is kept inside the visible keyboard (MIDI 12&ndash;108, shifted by the
-                track pitch), so a note can never be transposed off the grid.
-            </p>
-            <p>
-                <strong>Page navigation:</strong> The piano roll displays one page (4 beats) at a time. Use the &#9664;
-                / &#9654; buttons of the panel or the toolbar, or <strong>Shift + mouse wheel</strong>.
-            </p>
-
-            <hr />
-
-            <h2 id="10-song-panel">10. Song Panel</h2>
-            <p>
-                The Song Panel holds the pattern list and chains patterns into an arrangement. Open it with the
-                <strong>Song</strong> view button. Opening it does not change what plays: choose
-                <strong>Song</strong> on the toolbar's play mode switch to play the whole arrangement at the song's
-                tempo.
-            </p>
-            <h3>Pattern List</h3>
-            <ul>
-                <li>Click a pattern to select it</li>
-                <li>Double-click a pattern name to rename it</li>
-                <li>Right-click a pattern to add it to the arrangement at the current measure</li>
-            </ul>
-            <p>Patterns are created and deleted with the buttons of the pattern header (see Pattern Panel).</p>
-
-            <h3>Arrangement</h3>
-            <p>
-                Time runs left to right, one cell per measure. Each pattern used has its own row, and each clip is a
-                rectangle over the measures it plays. A cursor shows the position.
-            </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Action</th>
-                        <th>Result</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Click a measure number</td>
-                        <td>Moves the cursor there; the next play starts from that measure</td>
-                    </tr>
-                    <tr>
-                        <td>Right-click an empty cell</td>
-                        <td><strong>Add here</strong>: adds the pattern of that row at that measure</td>
-                    </tr>
-                    <tr>
-                        <td>Right-click a clip</td>
-                        <td>
-                            <strong>Next</strong> repeats the pattern right after the clip;
-                            <strong>Delete</strong> removes the clip
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Right-click a pattern name</td>
-                        <td>
-                            <strong>Add at measure N</strong> adds a clip at the cursor;
-                            <strong>Delete row</strong> removes every clip of that pattern
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                Clips are placed from these menus; they cannot be dragged. Render an arrangement with
-                <strong>Export Song</strong> in the Tools Panel.
-            </p>
-
-            <h3>Song Actions</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Song</strong></td>
-                        <td>Double-click the name to rename the song (default: "Untitled")</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Description</strong></td>
-                        <td>Free text, edited in place</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Arrangement</strong></td>
-                        <td>Chooses the arrangement shown in the grid</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Save / Load</strong></td>
-                        <td>Saves the song in the browser (IndexedDB), or loads one saved there</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Export / Import</strong></td>
-                        <td>
-                            Saves the song to an <code>.odbox</code> file, or loads a <code>.odbox</code> or
-                            <code>.json</code> file
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Demos</strong></td>
-                        <td>
-                            Browses the demo songs and patterns, of all styles or of one. Click one to add it to your
-                            library, <strong>All patterns</strong> to add the patterns of the chosen style, or
-                            <strong>Add everything</strong> (with <strong>All styles</strong>) to add every song and
-                            pattern; ✓ marks those you already have
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                A song may carry <strong>automations</strong>, as most demo songs do: mutes, volume fades, filter sweeps
-                and other moves of an instrument along the song. They play in Song mode and in the song's WAV export,
-                and are saved with it, but cannot be edited here. The controls of the tracks do not move: a track may be
-                silent for a few measures although its Mute is off.
-            </p>
-
-            <hr />
-
-            <h2 id="11-drumkit-manager">11. Drumkit Manager</h2>
-            <p>
-                The Drumkit Manager lets you inspect and edit the samples of a drumkit. Open it by clicking the
-                <strong>Drumkit</strong> label in the toolbar, or with the <strong>Kit</strong> view button. Your
-                changes are saved in the browser; <strong>Clear Drumkits</strong> and
-                <strong>Clear Samples</strong> (Tools, Cache tab) bring the original kits back at the next start.
-            </p>
-            <h3>Header Actions</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>↓ Save</strong></td>
-                        <td>Export current drumkit as a <code>.json</code> file</td>
-                    </tr>
-                    <tr>
-                        <td><strong>↑ Load</strong></td>
-                        <td>Import a drumkit from a <code>.json</code> file</td>
-                    </tr>
-                </tbody>
-            </table>
-            <h3>Sound List</h3>
-            <ul>
-                <li>Lists all samples in the currently loaded drumkit</li>
-                <li>Click a sample to select it and view details</li>
-                <li>Each sample row has a <strong>▶ play</strong> button to audition the sound</li>
-            </ul>
-            <h3>Sample Details</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Control</th>
-                        <th>Range</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>▶ Play</strong></td>
-                        <td>—</td>
-                        <td>Audition the selected sample</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Waveform</strong></td>
-                        <td>—</td>
-                        <td>Visual display of the sample waveform</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Info</strong></td>
-                        <td>—</td>
-                        <td>Peak dB, RMS dB, duration, detected note</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Tune</strong></td>
-                        <td>-12 to +12 st</td>
-                        <td>Coarse pitch tuning in semitones</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Decay</strong></td>
-                        <td>20–5000 ms (log)</td>
-                        <td>Decay time in milliseconds (used by Track Editor decay knob)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Gain</strong></td>
-                        <td>-24 to +6 dB</td>
-                        <td>Output gain trim</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Replace</strong></td>
-                        <td>—</td>
-                        <td>Replace sample with another audio file</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Remove</strong></td>
-                        <td>—</td>
-                        <td>Remove sample from the kit</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Kit</strong></td>
-                        <td>all kits</td>
-                        <td>Move sample to a different drumkit</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Instrument</strong></td>
-                        <td>all instruments</td>
-                        <td>Change instrument assignment (KICK, SNARE, etc.)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <h3>Footer Actions</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Button</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Add sample</strong></td>
-                        <td>Add a WAV/FLAC/MP3/AAC audio file to the current kit</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Import Directory</strong></td>
-                        <td>
-                            Import a folder of <code>.wav</code> / <code>.flac</code> files as a new drumkit, matched to
-                            instruments automatically
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Auto-detect all</strong></td>
-                        <td>Auto-detect and assign instruments for all tracks in the kit</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Normalize all</strong></td>
-                        <td>Normalize all samples to 0 dB peak</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <hr />
-
-            <h2 id="12-about-panel">12. About Panel</h2>
-            <p>
-                The About Panel displays application information and PWA installation options. Open it with the
-                <strong>&#8942;</strong> button in the toolbar.
-            </p>
-            <h3>Info Tab</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Field</th>
-                        <th>Value</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Name</strong></td>
-                        <td>OrDrumbox</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Version</strong></td>
-                        <td>2.0.1</td>
-                    </tr>
-                    <tr>
-                        <td><strong>License</strong></td>
-                        <td>MIT</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Font</strong></td>
-                        <td>Press Start 2P (SIL OFL 1.1)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <h3>PWA Tab</h3>
+            <h3>Clips</h3>
             <ul>
                 <li>
-                    <strong>Install App</strong> — Button to install orDrumbox as a Progressive Web App (appears when
-                    supported by the browser)
+                    Double-click an empty place of a row to add a clip there. <strong>+ NEW PATTERN</strong> adds a
+                    pattern at the cursor.
                 </li>
-                <li><strong>Website</strong> — Link to ordrumbox.com</li>
-                <li><strong>Source</strong> — Link to the GitHub repository</li>
+                <li>
+                    Click a clip to select it, <kbd>Shift</kbd>+click to add it to the selection, or drag a box around
+                    several.
+                </li>
+                <li>Drag a clip to move it along the song, with the others selected.</li>
+                <li>
+                    Drag its right edge to change its length, by whole turns of the pattern, or by beats with
+                    <kbd>Shift</kbd>.
+                </li>
+                <li>Double-click a clip to open its pattern in the grid.</li>
+                <li>Right-click a clip to repeat, split, open or delete it.</li>
             </ul>
-
-            <hr />
-
-            <h2 id="13-mobile-layout">13. Mobile Layout</h2>
+            <h3>Rows</h3>
             <p>
-                On small screens (width &le; 768 px or height &le; 480 px, and on phones), a bottom tab bar switches
-                between views.
+                Click a name to select the pattern, and drag it to move the row. <strong>M</strong> and
+                <strong>S</strong> mute and solo it. Right-click it to add a clip, move the row or delete it.
             </p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Tab</th>
-                        <th>View</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Sequencer</strong></td>
-                        <td>Pattern grid (default)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Track</strong></td>
-                        <td>Track Editor for the selected track</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Piano</strong></td>
-                        <td>Piano Roll</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Synth</strong></td>
-                        <td>Synth Editor</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Master</strong></td>
-                        <td>Output Panel</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                The toolbar keeps playback, BPM, pattern, page, beats, drumkit, generation and the
-                <strong>&#8942;</strong> About button. The <strong>History</strong> and <strong>View</strong> groups and
-                the Tools button are desktop only, so undo buttons, the Song Panel and the Tools Panel are not available
-                on mobile.
-            </p>
-
-            <hr />
-
-            <h2 id="14-keyboard-shortcuts">14. Keyboard Shortcuts</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Key</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Space</strong></td>
-                        <td>Start/Stop playback</td>
-                    </tr>
-                    <tr>
-                        <td><strong>B</strong></td>
-                        <td>Generate a new pattern (the current one is kept)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>F</strong></td>
-                        <td>Switch to a random pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>G</strong></td>
-                        <td>Switch to a random drumkit</td>
-                    </tr>
-                    <tr>
-                        <td><strong>H</strong></td>
-                        <td>Convert all tracks to soft-synth sounds</td>
-                    </tr>
-                    <tr>
-                        <td><strong>J</strong></td>
-                        <td>Auto-assign sounds to all tracks</td>
-                    </tr>
-                    <tr>
-                        <td><strong>K</strong></td>
-                        <td>Assign a random sample to each track</td>
-                    </tr>
-                    <tr>
-                        <td><strong>V</strong></td>
-                        <td>Toggle VU meters and waveform overlay</td>
-                    </tr>
-                    <tr>
-                        <td><strong>C</strong></td>
-                        <td>Cycle the color scheme (1 → 2 → 3 → 4, 4 being Cartoon, the default)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>1–9</strong></td>
-                        <td>Toggle mute for tracks 1–9</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Q, W, E, R, T, Y, U, I, O, P</strong></td>
-                        <td>Preview (audition) tracks 1–10</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + S</strong></td>
-                        <td>Export the current pattern as a JSON file</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + N</strong></td>
-                        <td>Add a new pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + D</strong></td>
-                        <td>Duplicate the current pattern</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + Z</strong></td>
-                        <td>Undo</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + Y</strong> or <strong>Ctrl/Cmd + Shift + Z</strong></td>
-                        <td>Redo</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Arrow</strong></td>
-                        <td>Adjust focused slider by one step · move pattern-grid cursor</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Shift + Arrow</strong></td>
-                        <td>
-                            Adjust focused slider or knob by 0.1 step (fine) · extend multi-step selection in the
-                            pattern grid ·
-                            <strong>edit the selected note</strong> (&uarr;/&darr; velocity, &larr;/&rarr; pitch) in the
-                            pattern grid (note picked with the mouse) and in the piano roll
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Drag a note</strong> (grid cell / piano roll)</td>
-                        <td>
-                            Up/down = velocity, left/right = pitch · the editing gauge appears · one undo step per
-                            gesture
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Alt/Option + Arrow</strong></td>
-                        <td>Adjust focused slider or knob by 0.1 step (fine)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + Arrow</strong></td>
-                        <td>Adjust focused slider or knob by 10 steps</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Enter</strong></td>
-                        <td>Create, select or delete the note at the cursor (pattern grid and piano roll)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Delete / Backspace</strong></td>
-                        <td>Delete selected note(s) in the pattern grid</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Escape</strong></td>
-                        <td>Clear pattern-grid cursor / selection</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + C</strong></td>
-                        <td>Copy notes at the cursor step (or the track when no cursor)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + Shift + C</strong></td>
-                        <td>Copy the whole track</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + V</strong></td>
-                        <td>Paste clipboard (step notes, or track when clipboard holds a track)</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Ctrl/Cmd + Shift + V</strong></td>
-                        <td>Paste the track from the clipboard</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Right-click track row</strong></td>
-                        <td>
-                            Track menu: Rename track, Copy track, Paste tracks, Duplicate track, Delete track,
-                            Randomize, Clear notes
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Right-click cell</strong></td>
-                        <td>Cell menu: Copy notes, Paste notes, Delete note, Add rnd note</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Right-click knob / slider</strong></td>
-                        <td>Numeric input: type an exact value instead of dragging</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>
-                <strong>Context menus</strong> (pattern grid, piano roll) show their target in the header — track name,
-                step or key. Entries that do not apply (empty clipboard, no note under the cursor) are greyed out. A
-                menu closes on outside click, on another right-click or on <strong>Escape</strong>.
-            </p>
-
-            <hr />
-
-            <h2 id="15-audio-signal-flow">15. Audio Signal Flow</h2>
-            <h3>Per-Track Signal Chain</h3>
-            <pre>
-Sample/Synth &rarr; Filter &rarr; Saturation &rarr; Dry Gain &rarr; Reverb &rarr; Delay &rarr; Stereo Panner &rarr; Mixer Bus
-    </pre>
-
-            <h3>Master Bus Signal Chain</h3>
-            <pre>
-Mixer Bus &rarr; Pre-Gain &rarr; Compressor &rarr; Low-cut Filter (35 Hz) &rarr; High-cut Filter (18.5 kHz) &rarr; Master Gain &rarr; Analyser &rarr; Speakers
-    </pre>
-            <p>
-                All tracks feed into a shared mixer bus. The master bus applies pre-gain, then compression, then filters
-                and final gain before reaching the output.
-            </p>
-
-            <hr />
-
-            <h2 id="16-installation--offline-use">16. Installation &amp; Offline Use</h2>
-            <p>orDrumbox v2 can be used in three different ways:</p>
-
-            <h3>1. Web Application</h3>
-            <p>
-                Simply visit the website in any modern browser. Note that an internet connection is required for the
-                initial load.
-            </p>
-
-            <h3>2. Progressive Web App (PWA)</h3>
-            <p>You can install orDrumbox directly from your browser:</p>
+            <h3>Energy, ruler and loop</h3>
             <ul>
-                <li><strong>Desktop (Chrome/Edge):</strong> Click the "Install" icon in the address bar.</li>
-                <li><strong>Mobile (iOS/Android):</strong> Use "Add to Home Screen" from the browser menu.</li>
+                <li>
+                    Pull a hill up or down to play its clip wilder or calmer. Right-click it for ready-made values,
+                    among them <strong>As written</strong>.
+                </li>
+                <li>
+                    Click the ruler to place the cursor. Drag along it to draw a loop, and drag an end of the loop to
+                    change it. <kbd>Shift</kbd>+click loops from the cursor to there.
+                </li>
+                <li>Right-click the ruler to insert or delete measures, or to repeat the ones in the loop.</li>
             </ul>
+            <h3>Automation</h3>
             <p>
-                Once installed, the application will have its own icon and window, and can function
-                <strong>offline</strong> thanks to the integrated Service Worker.
+                A lane changes one control of one instrument along the song: mute, solo, volume, pan, cutoff, Q, sends,
+                delay, saturation, transpose, probability or groove. Choose it in <strong>+ NEW AUTOMATION</strong>. The
+                settings of the track itself stay as they are.
+            </p>
+            <ul>
+                <li>Click or drag in a lane to draw. With <kbd>Shift</kbd> it draws step by step.</li>
+                <li>Drag a drawn line to move that stretch up or down.</li>
+                <li>Right-drag, or <kbd>Ctrl</kbd>+drag, to erase. Right-click a point to type a value.</li>
+                <li>
+                    Right-click the name of a lane to bypass, move, resize, clear or delete it. Drag its foot to change
+                    its height.
+                </li>
+            </ul>
+            <h3>Moving about</h3>
+            <p>
+                The wheel goes along the song, <kbd>Shift</kbd>+wheel through the rows, and <kbd>Ctrl</kbd>+wheel or a
+                pinch zooms. The bar under the song does the same: drag it to move, drag one of its ends to zoom.
+            </p>
+            <h3>Keys under the song</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td>NEW, DUP, REN, DEL</td>
+                    <td>New song, duplicate, rename, delete</td>
+                </tr>
+                <tr>
+                    <td>LOOP, CLEAR</td>
+                    <td>Turns the loop on or off; removes it</td>
+                </tr>
+                <tr>
+                    <td>REWIND</td>
+                    <td>Back to the start</td>
+                </tr>
+                <tr>
+                    <td>FOLLOW</td>
+                    <td>The page follows the song as it plays</td>
+                </tr>
+                <tr>
+                    <td>ZOOM −, ZOOM +, FIT</td>
+                    <td>Zooms; shows the whole song</td>
+                </tr>
+                <tr>
+                    <td>+ MEAS, − MEAS</td>
+                    <td>Inserts or deletes a measure at the cursor</td>
+                </tr>
+                <tr>
+                    <td>SWAP</td>
+                    <td>Swaps two parts of the song</td>
+                </tr>
+                <tr>
+                    <td>BREAK</td>
+                    <td>Adds a break before a part</td>
+                </tr>
+                <tr>
+                    <td>FINISH</td>
+                    <td>Builds a finish that climbs</td>
+                </tr>
+                <tr>
+                    <td>WAV, STEMS, MIDI</td>
+                    <td>See <a href="#export">Saving and Exporting</a></td>
+                </tr>
+                <tr>
+                    <td>SAVE, LOAD</td>
+                    <td>Keeps a named library in the browser; opens one</td>
+                </tr>
+                <tr>
+                    <td>DEMOS</td>
+                    <td>Opens the <a href="#demos">demos</a></td>
+                </tr>
+                <tr>
+                    <td>EXPORT, IMPORT</td>
+                    <td>Writes the library to a file; reads one</td>
+                </tr>
+            </table>
+
+            <h2 id="demos">11. Demos</h2>
+            <p>
+                Songs and patterns sorted by style, from House to Footwork. Open them from
+                <strong>More patterns…</strong> in the pattern list, or from the Pattern and Song views. Click one to
+                add it to your library: a ✓ marks those you have. A demo song also sets the header to SONG, so ▶ plays
+                it. <strong>All patterns</strong> adds a whole style, and <strong>Add everything</strong> every style.
             </p>
 
-            <h3>3. Desktop Application</h3>
-            <p>orDrumbox will be available soon</p>
+            <h2 id="setup">12. Setup: Import, MIDI, Your Data</h2>
+            <h3>Import</h3>
+            <ul>
+                <li><strong>MIDI file…</strong>: becomes a new pattern.</li>
+                <li><strong>Sounds…</strong>: WAV, FLAC, MP3 or AAC files become a new kit.</li>
+                <li><strong>Folder of sounds…</strong>: the same, for a whole folder. Not every phone offers it.</li>
+            </ul>
+            <h3>MIDI device</h3>
+            <p>
+                <strong>Connect</strong> asks the browser for access to MIDI. You can then play the drums from MIDI pads
+                on channel 10, choose an <strong>output</strong> on which the tracks play another machine, and have
+                orDrumbox <strong>Follow its clock</strong>. Drums are sent on channel 10, and each melodic track on a
+                channel of its own. Some browsers have no MIDI; the view then says so.
+            </p>
+            <h3>Your data</h3>
+            <ul>
+                <li><strong>Save a copy</strong>: writes your patterns and songs to a <code>.odbox</code> file.</li>
+                <li>
+                    <strong>Open a copy…</strong>: reads such a file. It takes the place of the present patterns and
+                    songs, so save a copy of these first.
+                </li>
+                <li>
+                    <strong>Delete everything</strong>: erases patterns, songs, kits, samples, synth sounds and settings
+                    from this browser. It cannot be undone.
+                </li>
+            </ul>
+
+            <h2 id="export">13. Saving and Exporting</h2>
+            <p>
+                Everything you do is kept in this browser, on this device, and nowhere else. Clearing the data of the
+                site erases it: save a copy of what matters.
+            </p>
+            <table>
+                <tr>
+                    <th>To get</th>
+                    <th>Go to</th>
+                    <th>File</th>
+                </tr>
+                <tr>
+                    <td>All patterns and songs</td>
+                    <td>Setup, <strong>Save a copy</strong>, or Song, <strong>EXPORT</strong></td>
+                    <td><code>.odbox</code></td>
+                </tr>
+                <tr>
+                    <td>One pattern</td>
+                    <td>Pattern, <strong>↓</strong></td>
+                    <td><code>.json</code></td>
+                </tr>
+                <tr>
+                    <td>The song as audio</td>
+                    <td>Song, <strong>WAV</strong></td>
+                    <td><code>.wav</code>, 16-bit stereo, 44.1 kHz</td>
+                </tr>
+                <tr>
+                    <td>The song, one audio file per instrument</td>
+                    <td>Song, <strong>STEMS</strong></td>
+                    <td><code>.zip</code> of WAV files, all of one length</td>
+                </tr>
+                <tr>
+                    <td>The song as notes</td>
+                    <td>Song, <strong>MIDI</strong></td>
+                    <td><code>.mid</code></td>
+                </tr>
+            </table>
+            <p>
+                The audio goes on after the last measure while the sound dies away, 6 seconds at most. An
+                <code>.odbox</code> file does not contain the sounds you imported yourself: keep those files.
+            </p>
+
+            <h2 id="shortcuts">14. Keyboard Shortcuts</h2>
+            <p>
+                Letters are given for a QWERTY keyboard: the keys <em>at the same place</em> work on any other one. On a
+                Mac, use <kbd>⌘</kbd> or <kbd>Ctrl</kbd>.
+            </p>
+            <h3>Everywhere</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td><kbd>Space</kbd></td>
+                    <td>Play or stop</td>
+                </tr>
+                <tr>
+                    <td><kbd>1</kbd> – <kbd>9</kbd></td>
+                    <td>Mute the track of that number</td>
+                </tr>
+                <tr>
+                    <td><kbd>Q</kbd> – <kbd>P</kbd></td>
+                    <td>Play the tracks by hand, from the first</td>
+                </tr>
+                <tr>
+                    <td><kbd>B</kbd></td>
+                    <td>Generate a new pattern</td>
+                </tr>
+                <tr>
+                    <td><kbd>F</kbd></td>
+                    <td>Select a pattern at random</td>
+                </tr>
+                <tr>
+                    <td><kbd>G</kbd></td>
+                    <td>Select a kit at random</td>
+                </tr>
+                <tr>
+                    <td><kbd>H</kbd></td>
+                    <td>Have every track play a synth</td>
+                </tr>
+                <tr>
+                    <td><kbd>J</kbd></td>
+                    <td>Have every track play the right sample of the kit</td>
+                </tr>
+                <tr>
+                    <td><kbd>K</kbd></td>
+                    <td>Give every track a random sample</td>
+                </tr>
+                <tr>
+                    <td><kbd>V</kbd></td>
+                    <td>Show or hide the level meters</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td>
+                    <td>Undo</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd></td>
+                    <td>Redo</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
+                    <td>Export the pattern to a file</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>N</kbd></td>
+                    <td>New pattern (most browsers keep this one for a new window)</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>D</kbd></td>
+                    <td>Duplicate the pattern</td>
+                </tr>
+            </table>
+            <h3>Beat</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does, once the wheel has the focus (<kbd>Tab</kbd>)</th>
+                </tr>
+                <tr>
+                    <td>Arrows</td>
+                    <td>Go round the steps</td>
+                </tr>
+                <tr>
+                    <td><kbd>Enter</kbd></td>
+                    <td>Same as a tap: add a note, pick it, then delete it</td>
+                </tr>
+                <tr>
+                    <td><kbd>Delete</kbd></td>
+                    <td>Empty the step</td>
+                </tr>
+            </table>
+            <h3>Mix</h3>
+            <p>The arrows move the fader that has the focus.</p>
+            <h3>Pattern</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does, once the grid has the focus</th>
+                </tr>
+                <tr>
+                    <td>Arrows</td>
+                    <td>Move the cursor</td>
+                </tr>
+                <tr>
+                    <td><kbd>Enter</kbd></td>
+                    <td>Add a note, or delete the one selected</td>
+                </tr>
+                <tr>
+                    <td><kbd>Delete</kbd></td>
+                    <td>Delete the notes of the step, or of the range selected</td>
+                </tr>
+                <tr>
+                    <td><kbd>Shift</kbd>+arrows</td>
+                    <td>On a note picked with the mouse: ↑ ↓ velocity, ← → pitch. Elsewhere: select a range</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd></td>
+                    <td>Copy and paste the step; the whole track with <kbd>Shift</kbd></td>
+                </tr>
+                <tr>
+                    <td><kbd>Escape</kbd></td>
+                    <td>Select nothing</td>
+                </tr>
+            </table>
+            <h3>Song</h3>
+            <table>
+                <tr>
+                    <th>Key</th>
+                    <th>What it does</th>
+                </tr>
+                <tr>
+                    <td><kbd>←</kbd> <kbd>→</kbd></td>
+                    <td>Move the cursor by one measure</td>
+                </tr>
+                <tr>
+                    <td><kbd>↑</kbd> <kbd>↓</kbd></td>
+                    <td>Select the pattern above or below</td>
+                </tr>
+                <tr>
+                    <td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td>
+                    <td>Move the selected clips by one measure</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>A</kbd></td>
+                    <td>Select all the clips</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd>, <kbd>V</kbd></td>
+                    <td>Copy, cut, and paste the clips at the cursor</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>D</kbd></td>
+                    <td>Repeat the selected clips after themselves</td>
+                </tr>
+                <tr>
+                    <td><kbd>Ctrl</kbd>+<kbd>L</kbd></td>
+                    <td>Loop on or off</td>
+                </tr>
+                <tr>
+                    <td><kbd>Delete</kbd></td>
+                    <td>Delete the selected clips</td>
+                </tr>
+                <tr>
+                    <td><kbd>Escape</kbd></td>
+                    <td>Give up the drag, or select nothing</td>
+                </tr>
+            </table>
+
+            <h2 id="offline">15. Installation and Offline Use</h2>
+            <p>
+                orDrumbox works in any recent browser. After one visit online it also starts without a connection. The
+                kits and demos you have not opened yet need the network.
+            </p>
+            <ul>
+                <li><strong>Computer (Chrome, Edge)</strong>: press the install icon in the address bar.</li>
+                <li><strong>iPhone and iPad</strong>: in Safari, Share, then <strong>Add to Home Screen</strong>.</li>
+                <li>
+                    <strong>Android</strong>: in the browser menu, <strong>Add to Home screen</strong> or
+                    <strong>Install app</strong>.
+                </li>
+            </ul>
         </main>
 
         <footer>

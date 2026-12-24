@@ -22,6 +22,7 @@ function makeResourcesLoader(overrides = {}) {
         loadSong: vi.fn(async () => {}),
         loadDrumkitList: vi.fn(async () => {}),
         loadGeneratedSounds: vi.fn(async () => {}),
+        loadScales: vi.fn(async () => {}),
         restoreSession: vi.fn(),
         ...overrides,
     }

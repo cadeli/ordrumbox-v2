@@ -1,6 +1,6 @@
 // The strip of tracks shown by the views that work on one of them.
 
-import { button, el, face, hueOf, selectedTrack, slotsSignature, trackSlots } from './mobile_dom.js'
+import { button, el, face, hueOf, selectedTrack, slotsSignature, trackSlots } from '../components/view_dom.js'
 
 export default class TrackChips {
     #shell

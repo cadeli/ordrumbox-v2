@@ -1,6 +1,6 @@
 // src/patterns/note_positions.js
 // Shared sub-note position math (retrigger/arp ghosts + euclidean fills)
-// for the pattern grid and the piano roll.
+// for the pattern grid.
 
 import { getNoteAbsoluteStep, getStepSpacing } from '../core/notes.js'
 import { computeEuclideanFillPositions } from '../core/euclidean.js'

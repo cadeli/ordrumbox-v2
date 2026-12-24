@@ -5,7 +5,6 @@
 // one history step), the preview, and the announcement of the note being edited
 // — a drag produces no click, so the selection it needs is made here.
 
-import { EVENTS } from '../../core/events.js'
 import { previewNote } from './note_preview.js'
 
 /** Axis names double as note property names. */
@@ -40,29 +39,4 @@ export function applyNoteEdit({ registry, track, trackIdx, note, key, value }) {
     )
     previewNote(registry?.seq, trackIdx, note)
     return true
-}
-
-/**
- * Announces the note the user is about to edit: TRACK_SELECT (the note editor
- * follows the edited track) and NOTE_SELECT (its knobs follow the note).
- *
- * @param {Object} params
- * @param {{batch: Function, emit: Function}} params.bus - playback events (injected)
- * @param {Object} params.track - owning track
- * @param {number} params.trackIdx - track row
- * @param {Object} params.note - the picked note
- */
-export function emitNotePicked({ bus, track, trackIdx, note }) {
-    if (!bus || !note) return
-    bus.batch(() => {
-        bus.emit(EVENTS.TRACK_SELECT, { track, trackIdx })
-        bus.emit(EVENTS.NOTE_SELECT, {
-            track,
-            trackIdx,
-            note,
-            pos: (note.beat ?? 0) * (track.stepsPerBeat ?? 4) + (note.beatStep ?? 0),
-            beat: note.beat ?? 0,
-            beatStep: note.beatStep ?? 0,
-        })
-    })
 }

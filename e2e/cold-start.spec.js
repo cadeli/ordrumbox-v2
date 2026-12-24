@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 test.describe('E2E-A : Cold start → first sound', () => {
     test('loadSong + init + first tick triggers at least one flatNote', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const startBtn = page.locator('#waiting-screen-start-btn')
         await expect(startBtn).toBeVisible()
@@ -35,7 +35,7 @@ test.describe('E2E-A : Cold start → first sound', () => {
     })
 
     test('audio context transitions to "running" after Start click', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         const startBtn = page.locator('#waiting-screen-start-btn')
         await startBtn.click()
@@ -49,7 +49,7 @@ test.describe('E2E-A : Cold start → first sound', () => {
         })
         expect(['suspended', 'running', 'unknown']).toContain(stateBefore)
 
-        await page.locator('button.tb-start').click()
+        await page.locator('.mb-play').click()
 
         await expect
             .poll(
@@ -65,13 +65,13 @@ test.describe('E2E-A : Cold start → first sound', () => {
     })
 
     test('tracks have sampleIds assigned (auto-assign on first start)', async ({ page }) => {
-        await page.goto('/?ui=classic')
+        await page.goto('/')
 
         await page.locator('#waiting-screen-start-btn').click()
         await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
         await page.waitForFunction(() => window.__e2e?.ready === true, { timeout: 10_000 })
 
-        await page.locator('button.tb-start').click()
+        await page.locator('.mb-play').click()
         await page.waitForFunction(() => window.__e2e.serviceRegistry.transport?.isRunning === true, { timeout: 5_000 })
 
         // the auto-assign runs asynchronously after the first start

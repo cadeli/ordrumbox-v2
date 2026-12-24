@@ -5,14 +5,14 @@ import { reportUserError } from '../../core/notify.js'
 import { breed } from '../../audio/synth_breeding.js'
 
 /**
- * Breeds synth presets. A child heard takes the place of the preset it comes from, in
- * the running app only: `putBack()` restores the original, `save()` keeps the child under
- * a name of its own.
+ * Breeds synth presets. A child heard takes the place of the preset it comes from for the
+ * audio engine only: the presets of the user, which are saved and undone, never hold it.
+ * `putBack()` has the preset play again, `save()` keeps the child under a name of its own.
  */
 export default class SynthBreeder {
     #registry
-    /** The preset a child stands in for, as it came. @type {{key: string, sound: object}|null} */
-    #home = null
+    /** What plays while a child stands in. @type {Record<string, any>|null} */
+    #standingIn = null
 
     /** @param {{registry: import('../../state/service_loader.js').ServiceRegistry}} deps */
     constructor({ registry }) {
@@ -27,19 +27,20 @@ export default class SynthBreeder {
 
     /** Plays `sound` in place of preset `key`. @param {string} key @param {Record<string, any>} sound */
     standIn(key, sound) {
-        if (this.#home?.key !== key) {
-            this.putBack()
-            this.#home = { key, sound: soundRegistry.generatedSounds[key] }
-        }
-        this.#set(key, structuredClone(sound))
+        this.#standingIn = { ...soundRegistry.generatedSounds, [key]: structuredClone(sound) }
+        this.#play()
     }
 
-    /** The original preset plays again. */
+    /** The presets to play: an audio engine made after `standIn()` starts with them. */
+    get playedPresets() {
+        return this.#standingIn ?? soundRegistry.generatedSounds
+    }
+
+    /** The preset of the user plays again. */
     putBack() {
-        if (!this.#home) return
-        const { key, sound } = this.#home
-        this.#home = null
-        this.#set(key, sound)
+        if (!this.#standingIn) return
+        this.#standingIn = null
+        this.#play()
     }
 
     /**
@@ -50,11 +51,12 @@ export default class SynthBreeder {
      * @returns {string} the key of the new preset
      */
     save(track, sound, name) {
-        this.putBack()
         const { generatedSounds } = soundRegistry
         let key = name
         for (let n = 1; key in generatedSounds; n++) key = `${name}_${n}`
-        this.#set(key, structuredClone(sound))
+        generatedSounds[key] = structuredClone(sound)
+        this.#standingIn = null
+        this.#play()
         Promise.resolve(cacheGeneratedSounds(structuredClone(generatedSounds))).catch((err) => {
             reportUserError('SynthBreeder.save', 'The new sound is not being saved', { cause: err })
         })
@@ -67,8 +69,7 @@ export default class SynthBreeder {
         return key
     }
 
-    #set(key, sound) {
-        soundRegistry.generatedSounds[key] = sound
-        this.#registry.audioEngine?.setGeneratedSounds(soundRegistry.generatedSounds)
+    #play() {
+        this.#registry.audioEngine?.setGeneratedSounds(this.playedPresets)
     }
 }

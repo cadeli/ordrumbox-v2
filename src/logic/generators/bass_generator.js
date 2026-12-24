@@ -237,29 +237,9 @@ export default class BassGenerator extends BaseGenerator {
         },
     })
 
-    #registry
-
-    /**
-     * @param {object} [deps]
-     * @param {typeof import('../../state/service_loader.js').serviceRegistry} [deps.registry]
-     */
-    constructor(deps = {}) {
+    constructor() {
         super('BASS', BassGenerator.BASS_GENERATION_CONFIGS)
-        this.#registry = deps.registry ?? null
         this.setToneThreshold(5)
-        this.isScalesLoading = false
-    }
-
-    loadScales = async () => {
-        if (this.isScalesLoading || !this.#registry?.resourcesLoader) return
-        this.isScalesLoading = true
-        await this.#registry.resourcesLoader.loadScales()
-        this.finishScalesLoad()
-    }
-
-    /** @returns {void} */
-    finishScalesLoad = () => {
-        this.isScalesLoading = false
     }
 
     static TAG = 'BassGenerator'

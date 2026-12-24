@@ -181,22 +181,6 @@ describe('bootstrap/global_listeners', () => {
             expect(s.value).toBe('50')
         })
 
-        it('works on LFO dual-range sliders (min/max)', () => {
-            const wrap = document.createElement('div')
-            wrap.className = 'ne-range-container'
-            const min = makeSlider({ min: 0, max: 1, step: 0.01, value: 0 })
-            min.dataset.lfoKey = 'min'
-            const max = makeSlider({ min: 0, max: 1, step: 0.01, value: 1 })
-            max.dataset.lfoKey = 'max'
-            wrap.append(min, max)
-            document.body.appendChild(wrap)
-
-            press(min, 'ArrowRight')
-            expect(parseFloat(min.value)).toBeCloseTo(0.01, 5)
-            press(max, 'ArrowLeft')
-            expect(parseFloat(max.value)).toBeCloseTo(0.99, 5)
-        })
-
         it('slider keeps focus after an arrow key changes the value', () => {
             const s = makeSlider({ value: 50 })
             s.focus()
@@ -257,73 +241,6 @@ describe('bootstrap/global_listeners', () => {
             const before = document.activeElement
             row.querySelector('label').click()
             expect(document.activeElement).toBe(before)
-        })
-
-        it('focuses the first slider in LFO dual-range rows', () => {
-            const row = document.createElement('div')
-            row.className = 'ne-row'
-            row.innerHTML = `
-                <label>Range</label>
-                <div class="ne-range-container">
-                    <input type="range" min="0" max="1" step="0.01" value="0" data-lfo-key="min">
-                    <input type="range" min="0" max="1" step="0.01" value="1" data-lfo-key="max">
-                </div>
-                <span class="ne-val">0.0..1.0</span>
-            `
-            document.body.appendChild(row)
-            const minSlider = row.querySelector('input[data-lfo-key="min"]')
-            row.querySelector('label').click()
-            expect(document.activeElement).toBe(minSlider)
-        })
-    })
-
-    describe('OrSlider does not double-fire with the fallback handler', () => {
-        let OrSlider
-
-        beforeAll(async () => {
-            OrSlider = (await import('../src/ui/components/or_slider.js')).OrSlider
-        })
-
-        function mountOrSlider({ value = 0.5, onChange = vi.fn() } = {}) {
-            const s = new OrSlider({
-                key: 'test',
-                label: 'T',
-                min: 0,
-                max: 1,
-                step: 0.01,
-                value,
-                onChange,
-            })
-            document.body.appendChild(s.createElement())
-            return { slider: s, input: s.input }
-        }
-
-        it('ArrowRight on an OrSlider moves by exactly ONE step (not two)', () => {
-            const { input, slider } = mountOrSlider({ value: 0.5 })
-            input.focus()
-            input.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'ArrowRight',
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            )
-            expect(parseFloat(input.value)).toBeCloseTo(0.51, 5)
-            expect(slider.getValue()).toBeCloseTo(0.51, 5)
-        })
-
-        it('onChange fires exactly once per arrow press', () => {
-            const counted = vi.fn()
-            const { input } = mountOrSlider({ onChange: counted })
-            input.focus()
-            input.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'ArrowRight',
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            )
-            expect(counted).toHaveBeenCalledTimes(1)
         })
     })
 

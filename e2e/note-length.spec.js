@@ -1,5 +1,5 @@
 // e2e/note-length.spec.js
-// The length of a note: what the synth renders, and how the Note Editor and the Piano Roll show it.
+// The length of a note: what the synth renders.
 
 import { test, expect } from '@playwright/test'
 import { bootApp } from './fixtures.js'
@@ -23,30 +23,4 @@ test('a synth note sounds for its length', async ({ page }) => {
     expect(rmsAt(short, 0.6, 0.95)).toBeLessThan(rmsAt(short, 0.02, 0.12) / 50)
     expect(rmsAt(long, 0.6, 0.95)).toBeGreaterThan(rmsAt(long, 0.02, 0.12) / 3)
     expect(rmsAt(long, 1.2, 1.4)).toBeLessThan(rmsAt(long, 0.02, 0.12) / 50)
-})
-
-test('the Length slider holds the note, and the piano roll draws it', async ({ page }) => {
-    await bootApp(page)
-    await page.evaluate(() => {
-        const { appState, serviceRegistry } = window.__e2e
-        const tracks = Object.values(appState.selectedPattern.tracks)
-        const trackIdx = tracks.findIndex((t) => t.useSoftSynth)
-        tracks[trackIdx].notes = []
-        serviceRegistry.cmd.addNote(tracks[trackIdx], 0, 0)
-        serviceRegistry.flatNotes.applyFlatNotes(appState.selectedPattern)
-        serviceRegistry.cmd.setSelectedTrackIdx(trackIdx)
-    })
-    await page.locator('.tb-view-btn[data-view="proll"], .tb-view-btn[data-view="pianoroll"]').first().click()
-    const drawn = page.locator('.pp-pr-note').first()
-    await drawn.scrollIntoViewIfNeeded()
-    const oneStep = (await drawn.boundingBox()).width
-    await drawn.click()
-    const slider = page.locator('#ne-container input[data-key="lengthSteps"]')
-    await expect(slider).toHaveValue('1')
-
-    await slider.fill('4')
-
-    await expect.poll(async () => (await drawn.boundingBox()).width).toBeGreaterThan(oneStep * 3.9)
-    await page.locator('body').press('ControlOrMeta+z')
-    await expect.poll(async () => (await drawn.boundingBox()).width).toBeCloseTo(oneStep, 0)
 })

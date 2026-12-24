@@ -510,6 +510,8 @@ test('a sound has children; one is heard, has its own, and is saved apart from t
 
     const { synthSoundKey: home } = await trackOf(page, 'KICK')
     const soundOf = (key) => page.evaluate((k) => JSON.stringify(window.__e2e.soundRegistry.generatedSounds[k]), key)
+    const playedFor = (key) =>
+        page.evaluate((k) => JSON.stringify(window.__e2e.serviceRegistry.audioEngine.generatedSounds[k]), key)
     // the preset as it ships: what is played now stands in for it
     const shipped = await page.evaluate(async (key) => {
         const presets = await (await fetch('/assets/data/synth_presets.json')).json()
@@ -520,7 +522,9 @@ test('a sound has children; one is heard, has its own, and is saved apart from t
     await expect(child).toBeEnabled({ timeout: 15_000 })
     await child.tap()
     await expect(child).toHaveClass(/active/)
-    expect(await soundOf(home)).not.toBe(shipped)
+    expect(await playedFor(home)).not.toBe(shipped)
+    // only what is heard changes, never the user's preset
+    expect(await soundOf(home)).toBe(shipped)
 
     await page.getByRole('button', { name: /^Children of/ }).tap()
     await expect(child).toBeEnabled({ timeout: 15_000 })
@@ -547,28 +551,53 @@ test('leaving Breed puts the original sound back', async ({ page }) => {
     const start = page.getByRole('button', { name: 'Give it a synth' })
     if (await start.isVisible()) await start.tap()
     const { synthSoundKey: key } = await trackOf(page, 'KICK')
-    const played = () => page.evaluate((k) => JSON.stringify(window.__e2e.soundRegistry.generatedSounds[k]), key)
+    const played = () =>
+        page.evaluate((k) => JSON.stringify(window.__e2e.serviceRegistry.audioEngine.generatedSounds[k]), key)
     const child = page.locator('.mb-member[data-child="3"]')
     await expect(child).toBeEnabled({ timeout: 15_000 })
     await child.tap()
     const heard = await played()
     await open(page, 'dj')
     expect(await played()).not.toBe(heard)
+})
 
-    // the view is left the same way when the desktop panels take its place
+test('an undo while a child is heard gives the preset back, and saves no child in its place', async ({ page }) => {
     await open(page, 'breed')
-    await expect(child).toBeEnabled({ timeout: 15_000 })
-    const original = await played()
-    await child.tap()
-    expect(await played()).not.toBe(original)
-    await page.evaluate(() => {
-        Object.defineProperty(navigator, 'userAgent', { value: 'Desktop', configurable: true })
-        Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
-        Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true })
-    })
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(page.locator('#pattern-panel')).toBeVisible()
-    expect(await played()).toBe(original)
+    await chip(page, 'breed', 'KICK').tap()
+    const start = page.getByRole('button', { name: 'Give it a synth' })
+    if (await start.isVisible()) await start.tap()
+    const { synthSoundKey: key } = await trackOf(page, 'KICK')
+    const soundOf = (k) => page.evaluate((id) => JSON.stringify(window.__e2e.soundRegistry.generatedSounds[id]), k)
+    const other = await page.evaluate(
+        (k) => Object.keys(window.__e2e.soundRegistry.generatedSounds).find((id) => id !== k),
+        key,
+    )
+    const before = { [key]: await soundOf(key), [other]: await soundOf(other) }
+
+    // the user edits both presets, hears a child, then undoes both edits
+    for (const id of [key, other]) {
+        await page.evaluate(
+            (k) => window.__e2e.serviceRegistry.synthPresetService.set(k, 'filter.Q', 1.123, 'Volume'),
+            id,
+        )
+    }
+    const child = page.locator('.mb-member[data-child="0"]')
+    for (const id of [other, key]) {
+        await expect(child).toBeEnabled({ timeout: 15_000 })
+        await child.tap()
+        await expect(child).toHaveClass(/active/)
+        await page.getByRole('button', { name: 'Undo', exact: true }).tap()
+        await expect.poll(() => soundOf(id)).toBe(before[id])
+    }
+    await open(page, 'dj')
+    expect(await soundOf(key)).toBe(before[key])
+
+    await page.waitForTimeout(500)
+    await page.reload()
+    await page.locator('#waiting-screen-start-btn').click()
+    await page.waitForFunction(() => window.__e2e?.ready === true)
+    expect(await soundOf(key)).toBe(before[key])
+    expect(await soundOf(other)).toBe(before[other])
 })
 
 test('the spectrum moves with the music and falls when it stops, and lets the finger through', async ({ page }) => {
@@ -596,4 +625,15 @@ test('the spectrum moves with the music and falls when it stops, and lets the fi
         return document.elementFromPoint(left + 40, bottom - height / 2).closest('.mb-mixer') !== null
     })
     expect(under).toBe(true)
+})
+
+test('every button of Setup is on the screen', async ({ page }) => {
+    await page.getByRole('button', { name: 'Setup' }).tap()
+    const { width } = page.viewportSize()
+    const controls = page.locator('.mb-card:visible').locator('button, select, label, a')
+    await expect(controls.filter({ hasText: 'Delete everything' })).toBeVisible()
+    for (const control of await controls.all()) {
+        const box = await control.boundingBox()
+        expect(box.x + box.width, await control.textContent()).toBeLessThanOrEqual(width)
+    }
 })

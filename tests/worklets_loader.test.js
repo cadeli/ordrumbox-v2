@@ -28,13 +28,6 @@ describe('WorkletLoader', () => {
         expect(WorkletLoader.list()).toContain('foo')
     })
 
-    it('unregister() removes a processor', () => {
-        WorkletLoader.register('foo', 'src')
-        expect(WorkletLoader.has('foo')).toBe(true)
-        WorkletLoader.unregister('foo')
-        expect(WorkletLoader.has('foo')).toBe(false)
-    })
-
     it('reset() clears all registrations', () => {
         WorkletLoader.register('a', 'src')
         WorkletLoader.register('b', 'src')

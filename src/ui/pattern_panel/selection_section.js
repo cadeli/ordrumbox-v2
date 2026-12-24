@@ -2,7 +2,7 @@
 // Track/note selection and shift-range selection for the pattern grid.
 
 import { getTracksArray } from '../../core/tracks.js'
-import { getNoteAbsoluteStep, notesAtStep } from '../../core/notes.js'
+import { notesAtStep } from '../../core/notes.js'
 import { EVENTS } from '../../core/events.js'
 
 export default class SelectionSection {
@@ -108,10 +108,7 @@ export default class SelectionSection {
             '.pp-cell.selected, .pp-track-name.selected, .pp-track.pp-selected, .pp-note-slice.selected, .pp-cell.pp-range',
         )
         selected.forEach((el) => el.classList.remove('selected', 'pp-selected', 'pp-range'))
-        this.#editor.playbackEvents.batch(() => {
-            this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, null)
-            this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, null)
-        })
+        this.#editor.playbackEvents.emit(EVENTS.TRACK_SELECT, null)
     }
 
     applySelection() {
@@ -160,18 +157,5 @@ export default class SelectionSection {
     /** @param {number} trackIdx @returns {Element|null} */
     #trackNameEl(trackIdx) {
         return this.#editor.container.querySelector(`.pp-track-name[data-track="${trackIdx}"]`)
-    }
-
-    /**
-     * Tell the note editor what the cursor is on.
-     * @param {import('../../model/track_schema.js').Track} track
-     * @param {import('../../core/note_schema.js').Note|null} note - null for an empty step
-     */
-    announceCursor(track, note) {
-        const { rowIdx: trackIdx, beat, beatStep } = this.#editor.gridSelection
-        const at = { track, trackIdx, note, beat, beatStep }
-        if (note) Object.assign(at, { pos: getNoteAbsoluteStep(note, track.stepsPerBeat ?? 4) })
-        this.#editor.playbackEvents.emit(EVENTS.NOTE_SELECT, at)
-        if (note) this.#editor.serviceRegistry.seq?.simpleBeep(trackIdx, note)
     }
 }

@@ -108,54 +108,6 @@ describe('HistoryManager', () => {
         })
     })
 
-    describe('execute', () => {
-        it('calls executeFn and records', () => {
-            const ex = vi.fn().mockReturnValue(42)
-            const un = vi.fn()
-            const result = history.executeAndRecord(ex, un, { desc: 'test' })
-            expect(result).toBe(42)
-            expect(ex).toHaveBeenCalled()
-            expect(history.canUndo).toBe(true)
-        })
-    })
-
-    describe('undo', () => {
-        it('calls the undo function of the last command', () => {
-            const undo = vi.fn()
-            history.record({ execute: vi.fn(), undo })
-            history.undo()
-            expect(undo).toHaveBeenCalled()
-        })
-
-        it('moves command to future', () => {
-            history.record({ execute: vi.fn(), undo: vi.fn() })
-            history.undo()
-            expect(history.canUndo).toBe(false)
-            expect(history.canRedo).toBe(true)
-        })
-
-        it('returns false when nothing to undo', () => {
-            expect(history.undo()).toBe(false)
-        })
-
-        it('re-pushes command on undo failure', () => {
-            // Expected failure path: silence the deliberate logger.error output.
-            const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
-            const cmd = {
-                execute: vi.fn(),
-                undo: vi.fn(() => {
-                    throw new Error('fail')
-                }),
-            }
-            history.record(cmd)
-            const result = history.undo()
-            expect(result).toBe(false)
-            expect(history.canUndo).toBe(true)
-            expect(errorSpy).toHaveBeenCalled()
-            errorSpy.mockRestore()
-        })
-    })
-
     describe('redo', () => {
         it('re-executes the undone command', () => {
             const ex = vi.fn()

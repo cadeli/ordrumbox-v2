@@ -89,25 +89,6 @@ export function withoutLegacyModulation(source) {
     return { ...preset, matrix }
 }
 
-/**
- * What an LFO moves in a preset, whichever way it says it.
- * @param {Record<string, any>} preset
- * @returns {Array<{lfo: 'lfo'|'lfo2', target: string, amount: number}>}
- */
-export function lfoRoutes(preset) {
-    const { matrix } = withoutLegacyModulation(preset)
-    const routes = []
-    for (let n = 1; n <= MATRIX_SIZE; n++) {
-        const source = LFO_SOURCES.find(([, name]) => name === matrix[`source${n}`])
-        const amount = toFiniteNumber(matrix[`amount${n}`], 0)
-        const target = matrix[`target${n}`] ?? TARGET_OFF
-        if (source && target !== TARGET_OFF && amount !== 0) {
-            routes.push({ lfo: /** @type {'lfo'|'lfo2'} */ (source[0]), target, amount })
-        }
-    }
-    return routes
-}
-
 /** Whether a source of the matrix moves something. @param {Record<string, any>} preset @param {string} source */
 export function isRouted(preset, source) {
     const { matrix } = withoutLegacyModulation(preset)

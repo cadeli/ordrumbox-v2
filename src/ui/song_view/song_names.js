@@ -7,13 +7,11 @@ import { getTracksArray } from '../../core/tracks.js'
 import { automationTarget, PLAYED_TARGETS } from '../../patterns/automation_targets.js'
 import { songPatterns } from '../../patterns/song_playback.js'
 import { silentRowTest } from '../../patterns/song_rows.js'
-import { button, el, face, setOptions, setPressed } from '../mobile/mobile_dom.js'
+import { HUE_COUNT, button, el, face, setOptions, setPressed } from '../components/view_dom.js'
 import { laneRows, ROW_HEIGHT } from './song_layout.js'
 
 /** How far the pointer goes before a press is a drag. */
 const DRAG_START = 4
-
-const HUE_COUNT = 10
 
 /** What a lane goes from and to. @param {import('../../patterns/automation_targets.js').AutomationTarget} target */
 const rangeLabel = (target) => (target.isSwitch ? 'off..on' : `${target.format(0)}..${target.format(1)}`)

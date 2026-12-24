@@ -8,7 +8,7 @@ import { logger, valueOrFallback } from '../core/logger.js'
 import { getTracksArray, hasAnySolo, shouldTrackPlay } from '../core/tracks.js'
 import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
-import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/song_playback.js'
+import { resolveSongSources } from '../patterns/song_playback.js'
 import { automationPositionAt, songAutomation } from '../patterns/song_automation.js'
 import { atEnergy } from '../patterns/song_energy.js'
 import LiveMoves from '../patterns/live_moves.js'
@@ -38,7 +38,6 @@ export default class Player {
     #trackIdxMapRef = null
     #trackIdxMapCount = -1
     #patternsById = null
-    #songMeasure = 0
     /** Fill, break and stutters played by hand over the notes. */
     liveMoves = new LiveMoves()
 
@@ -111,7 +110,6 @@ export default class Player {
             config.getBpm,
         )
         this.loop = 0
-        this.lastDisplayBeats = 0
     }
 
     #handleLoopStart = async (selectedPattern, loop = this.loop) => {
@@ -154,23 +152,6 @@ export default class Player {
      */
     get isSongMode() {
         return this.getPlaybackMode() === PLAYBACK_MODE.SONG && this.getSong() != null
-    }
-
-    /** Where the transport sits in the arrangement, in measures (fractional). */
-    get currentSongMeasure() {
-        return this.#songMeasure
-    }
-
-    /** The song's own tempo, or null outside song mode. */
-    getSongTempo = () => (this.isSongMode ? songTempo(this.getSong(), this.patternsById) : null)
-
-    #songMeasureOf = (tick) => {
-        const tickPerMeasure = this.TICK * BEATS_PER_MEASURE
-        // Measured from the clip under the playhead, so it stays unwrapped and
-        // the UI does not jump back to 0 when the arrangement loops.
-        const source = resolveSongSources(this.getSong(), this.patternsById, tick, this.TICK)[0]
-        if (!source) return tickToSongMeasures(tick, tickPerMeasure)
-        return source.clip.startMeasure + (tick - source.clip.startMeasure * tickPerMeasure) / tickPerMeasure
     }
 
     playNotes = async (tick, atTime) => {
@@ -269,7 +250,6 @@ export default class Player {
         const sources = resolveSongSources(song, this.patternsById, tick, this.TICK)
         this.liveMoves.advance(tick, this.TICK * BEATS_PER_MEASURE)
         const heardTick = this.liveMoves.heardTick(tick)
-        this.#songMeasure = this.#songMeasureOf(tick)
         // Before the gap below: a lane goes on over an empty measure, on the tails still heard
         const automation = songAutomation(song)
         const position = automation ? automationPositionAt(song, tick) : 0

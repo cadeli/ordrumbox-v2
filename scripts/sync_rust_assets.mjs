@@ -4,7 +4,7 @@
  *   node scripts/sync_rust_assets.mjs [path to ordrumbox-v2-r]
  *
  * - `kits/` and `data/kits.json`, `data/library.json`, `data/demos/*.json`: copied as they are;
- * - `images/dj.png`, `images/drummer.png`, `images/guitarist.png`: the DJ of the Cartoon scheme
+ * - `images/dj.png`, `images/drummer.png`, `images/guitarist.png`: the DJ
  *   and his two musicians, eight poses each, one under the other;
  * - `images/crew.png`: the nine faces of the Breed screen, one under the other;
  * - `data/patterns/<id>.json`: one file per pattern of the starter library;

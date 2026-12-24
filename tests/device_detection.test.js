@@ -5,10 +5,9 @@
  *  - detectDeviceClass: phone/tablet/desktop from the UA (size excluded)
  *  - isMobileViewport: UA class OR size (the union keeps narrow desktop
  *    windows compact — same verdict the CSS html.is-compact class uses)
- *  - watchOrientation: onFlip fires only when the landscape flag flips
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { detectDeviceClass, isCompactDevice, isLandscape, watchOrientation } from '../src/core/device.js'
+import { detectDeviceClass, isCompactDevice } from '../src/core/device.js'
 import { isMobileViewport } from '../src/core/constants.js'
 
 const UA = {
@@ -137,84 +136,5 @@ describe('isMobileViewport (union: UA OR size)', () => {
         expect(isMobileViewport()).toBe(true)
         setViewport(1200, 800)
         expect(isMobileViewport()).toBe(false)
-    })
-})
-
-describe('isLandscape', () => {
-    it('is true when width > height', () => {
-        setViewport(1000, 500)
-        expect(isLandscape()).toBe(true)
-    })
-    it('is false when height >= width', () => {
-        setViewport(500, 1000)
-        expect(isLandscape()).toBe(false)
-    })
-})
-
-describe('watchOrientation', () => {
-    it('fires only on a real portrait/landscape flip (debounced)', () => {
-        vi.useFakeTimers()
-        const onFlip = vi.fn()
-        setViewport(500, 1000)
-        const stop = watchOrientation(onFlip, { debounceMs: 150 })
-
-        // resize without a flip → nothing
-        setViewport(520, 980)
-        window.dispatchEvent(new Event('resize'))
-        vi.advanceTimersByTime(300)
-        expect(onFlip).not.toHaveBeenCalled()
-
-        // portrait → landscape
-        setViewport(1000, 520)
-        window.dispatchEvent(new Event('resize'))
-        vi.advanceTimersByTime(300)
-        expect(onFlip).toHaveBeenCalledTimes(1)
-        expect(onFlip).toHaveBeenCalledWith({ landscape: true })
-
-        // same orientation again → nothing
-        setViewport(1100, 500)
-        window.dispatchEvent(new Event('resize'))
-        vi.advanceTimersByTime(300)
-        expect(onFlip).toHaveBeenCalledTimes(1)
-
-        // landscape → portrait
-        setViewport(500, 1100)
-        window.dispatchEvent(new Event('orientationchange'))
-        vi.advanceTimersByTime(300)
-        expect(onFlip).toHaveBeenCalledTimes(2)
-        expect(onFlip).toHaveBeenLastCalledWith({ landscape: false })
-
-        stop()
-    })
-
-    it('stops firing after cleanup', () => {
-        vi.useFakeTimers()
-        const onFlip = vi.fn()
-        setViewport(500, 1000)
-        const stop = watchOrientation(onFlip, { debounceMs: 150 })
-        stop()
-
-        setViewport(1000, 500)
-        window.dispatchEvent(new Event('resize'))
-        vi.advanceTimersByTime(300)
-        expect(onFlip).not.toHaveBeenCalled()
-    })
-
-    it('batches a rotation storm into one callback', () => {
-        vi.useFakeTimers()
-        const onFlip = vi.fn()
-        setViewport(500, 1000)
-        const stop = watchOrientation(onFlip, { debounceMs: 150 })
-
-        for (let i = 0; i < 5; i++) {
-            setViewport(1000 - i, 500 + i)
-            window.dispatchEvent(new Event('resize'))
-            vi.advanceTimersByTime(50)
-        }
-        vi.advanceTimersByTime(300)
-        expect(onFlip).toHaveBeenCalledTimes(1)
-        expect(onFlip).toHaveBeenCalledWith({ landscape: true })
-
-        stop()
     })
 })

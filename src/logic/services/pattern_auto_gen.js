@@ -1,8 +1,6 @@
 // src/logic/services/pattern_auto_gen.js
 //
-// Shared orchestration behind the three ↻ generation buttons. The toolbar
-// (ViewSwitch) and the pattern settings panel used to copy-paste this whole
-// shape: detect whether auto-generation is already on for the target track
+// Shared orchestration behind the three ↻ generation buttons: detect whether auto-generation is already on for the target track
 // types, run the generation inside ONE undo transaction (genre/harmony
 // resolution, track creation, flat-note recompute), and publish the result as
 // a single NOTE_CHANGE + PATTERN_CHANGE batch.
@@ -54,8 +52,8 @@ export class PatternAutoGen {
      *
      * `auto` is the runtime truth (the player regenerates those tracks);
      * `_toolbarAuto` is accepted alongside it for patterns saved by older
-     * builds where the two flags could drift apart — and it stays the key the
-     * toolbar lights its buttons on. Both flags are written and cleared
+     * builds where the two flags could drift apart — and some
+     * views still light their button on it. Both flags are written and cleared
      * together so they can never disagree again.
      *
      * @param {Set<string>|string|string[]} typeOrTypes - track types the button covers
@@ -72,12 +70,14 @@ export class PatternAutoGen {
         const hasAuto = (pattern.tracks ?? []).some((t) => isAutoOn(t) && types.has(detectTrackType(t.name)))
 
         if (hasAuto) {
-            for (const track of pattern.tracks) {
-                if (types.has(detectTrackType(track.name))) {
-                    track.auto = false
-                    track._toolbarAuto = false
+            this.#registry.cmd.recordTransaction('Auto-generation off', () => {
+                for (const track of pattern.tracks) {
+                    if (types.has(detectTrackType(track.name))) {
+                        track.auto = false
+                        track._toolbarAuto = false
+                    }
                 }
-            }
+            })
         } else {
             try {
                 const autoGen = await this.#registry.getAutoGenerator()

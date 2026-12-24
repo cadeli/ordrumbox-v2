@@ -73,7 +73,7 @@ async function drag(page, canvas, from, to, options = {}) {
 const place = (measure, row) => at(measure, row).position
 
 test.beforeEach(async ({ page }) => {
-    await bootApp(page, '')
+    await bootApp(page)
     await page.locator('.mb-tab[data-tab="song"]').click()
     await page.evaluate((written) => {
         const { serviceRegistry } = window.__e2e
@@ -305,6 +305,8 @@ test('songs are made, copied, renamed, described and deleted', async ({ page }) 
 test('the page zooms, fits the whole song and goes along it', async ({ page }) => {
     const thumb = page.locator('.sv-thumb')
     const widthOf = async () => (await thumb.boundingBox()).width
+    // the scroll bar follows the song a frame after its names
+    await expect.poll(widthOf).toBeGreaterThan(400)
     const opened = await widthOf()
     await key(page, 'Zoom in').click()
     await expect.poll(widthOf).toBeLessThan(opened)

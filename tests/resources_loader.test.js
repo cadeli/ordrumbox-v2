@@ -10,7 +10,7 @@ const CACHE_STORES = ['patterns', 'drumkits', 'samples', 'generated_sounds']
 let registry
 
 vi.mock('../src/state/app_state.js', () => ({
-    appState: makeAppStateMock({ currentView: 'edit' }),
+    appState: makeAppStateMock(),
     __esModule: true,
 }))
 
@@ -444,112 +444,6 @@ describe('ResourcesLoader', () => {
             expect(appState.selectedDrumkitIdx).toBe(2)
             expect(appState.selectedPatternIdx).toBe(3)
             expect(appState.selectedTrackIdx).toBe(1)
-        })
-    })
-
-    // colorScheme is the one settings key with an external writer: the MCP
-    // setColorScheme tool drops it into settings.json, which wins over the
-    // stored copy on every boot — anything unreadable or invalid falls back
-    // to the default scheme 1.
-    describe('colorScheme', () => {
-        const putStored = async (settings) => {
-            const { idbPut } = await import('../src/core/idb.js')
-            await idbPut('settings', ResourcesLoader.SETTINGS_KEY, settings)
-        }
-
-        it('takes the scheme from settings.json over the stored copy', async () => {
-            await putStored({ colorScheme: 1 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ colorScheme: 2 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(2)
-        })
-
-        it('keeps the stored scheme when settings.json is unreachable', async () => {
-            await putStored({ colorScheme: 3 })
-            fetchSpy.mockRejectedValue(new Error('offline'))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(3)
-        })
-
-        it('normalizes an invalid scheme coming from settings.json', async () => {
-            await putStored({ colorScheme: 1 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ colorScheme: 'rainbow' }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(4)
-        })
-
-        it('normalizes an invalid stored scheme when the file has no override', async () => {
-            await putStored({ colorScheme: 42 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ version: 1 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(4)
-        })
-
-        it('defaults to Cartoon when neither store carries a scheme', async () => {
-            await putStored({ version: 1 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ version: 1 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(4)
-        })
-
-        it('moves a browser still on the former default to Cartoon, once', async () => {
-            fetchSpy.mockResolvedValue(makeJsonResponse({ version: 1 }))
-            await putStored({ colorScheme: 1 })
-            await loader.loadSettings(true)
-            expect(soundRegistry.settings.colorScheme).toBe(4)
-
-            // scheme 1 chosen since then: what is saved carries the marker
-            await putStored({ ...soundRegistry.settings, colorScheme: 1 })
-            await loader.loadSettings(true)
-            expect(soundRegistry.settings.colorScheme).toBe(1)
-        })
-
-        it('keeps the stored scheme when settings.json repeats the value already applied', async () => {
-            // 'c' cycles persist in IndexedDB: the file only wins when it
-            // carries a NEW value (an MCP write), not at every reload.
-            await putStored({ colorScheme: 3, colorSchemeFromFile: 2 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ colorScheme: 2 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(3)
-        })
-
-        it('applies a new settings.json value (MCP write) and records it as seen', async () => {
-            await putStored({ colorScheme: 1, colorSchemeFromFile: 2 })
-            fetchSpy.mockResolvedValue(makeJsonResponse({ colorScheme: 3 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(3)
-            expect(soundRegistry.settings.colorSchemeFromFile).toBe(3)
-        })
-
-        it('records the file value as seen on a fresh profile (JSON branch)', async () => {
-            await idbClearStore('settings')
-            fetchSpy.mockResolvedValue(makeJsonResponse({ colorScheme: 3 }))
-
-            await loader.loadSettings(true)
-
-            expect(soundRegistry.settings.colorScheme).toBe(3)
-            expect(soundRegistry.settings.colorSchemeFromFile).toBe(3)
-        })
-
-        it('ships settings.json without colorScheme (the key signals an MCP write)', async () => {
-            const { readFileSync } = await import('node:fs')
-            const file = JSON.parse(readFileSync(new URL('../assets/data/settings.json', import.meta.url), 'utf8'))
-
-            expect('colorScheme' in file).toBe(false)
         })
     })
 

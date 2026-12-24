@@ -5,8 +5,8 @@ import { DRUM_TYPES, detectTrackType } from '../../core/drum_taxonomy.js'
 import { pickRandom } from '../../core/random.js'
 import { MASTER_BUS_DEFAULTS, PLAYBACK_MODE } from '../../core/constants.js'
 import { STUTTERS } from '../../patterns/live_moves.js'
-import { djPose } from '../output_panel/dj_section.js'
-import { button, card, el, selectedTrack, setOptions, setPressed } from './mobile_dom.js'
+import { djPose } from './dj_pose.js'
+import { button, card, el, selectedTrack, setOptions, setPressed } from '../components/view_dom.js'
 
 const STYLE_LABELS = { drumandbass: 'D&B', hiphop: 'Hip-hop' }
 const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']

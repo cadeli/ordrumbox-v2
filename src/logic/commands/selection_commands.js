@@ -126,11 +126,6 @@ export default class SelectionCommands {
         if (heardIdx >= 0 && heardIdx !== appState.selectedPatternIdx) void this.setSelectedPatternIdx(heardIdx)
     }
 
-    /** @param {string} view */
-    setCurrentView(view) {
-        if (typeof view === 'string') appState.currentView = view
-    }
-
     /** @returns {void} */
     toggleShowVus() {
         appState.showVus = !appState.showVus

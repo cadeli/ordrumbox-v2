@@ -1,7 +1,7 @@
 // The spectrum of what is heard, in colored bars: a band under the views of a wide
 // screen, a light veil over the bottom of them on a phone.
 
-import { el } from './mobile_dom.js'
+import { el } from '../components/view_dom.js'
 
 const LOWEST_HZ = 40
 const HIGHEST_HZ = 16_000

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * Verifies that OrKnob and OrSlider never generate CLS (Cumulative Layout Shift)
+ * Verifies that an OrKnob never generates CLS (Cumulative Layout Shift)
  * by truncating long displayed values and keeping fixed-width .ne-val elements.
  *
  * Note: jsdom does not apply CSS from stylesheets, so computed-style checks
@@ -11,7 +11,6 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { OrKnob } from '../src/ui/components/or_knob.js'
-import { OrSlider } from '../src/ui/components/or_slider.js'
 
 /** Union of both controls' probe values — formatValue must clip every one. */
 const PROBE_VALUES = [
@@ -65,35 +64,6 @@ const CONTROLS = [
             step: 1,
             value: 123456.789,
             format: (v) => v.toFixed(10),
-        },
-    },
-    {
-        name: 'OrSlider',
-        unit: 'Hz',
-        /** @param {object} cfg */
-        make: (cfg) =>
-            new OrSlider({
-                key: 'test',
-                label: 'Test',
-                min: 0,
-                max: 20000,
-                step: 1,
-                value: 12345.6789012345,
-                format: (v) => v.toFixed(10),
-                unit: 'Hz',
-                ...cfg,
-            }),
-        tiny: 0.123456789012345,
-        inRange: 0.001,
-        largeCfg: {
-            key: 'big',
-            label: 'Big',
-            min: 0,
-            max: 99999999,
-            step: 1,
-            value: 12345678.12345678,
-            format: (v) => v.toFixed(8),
-            unit: 'Hz',
         },
     },
 ]

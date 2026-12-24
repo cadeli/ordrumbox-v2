@@ -2,12 +2,11 @@
  * @vitest-environment jsdom
  *
  * The euclidean / retrigger ghosts must always land on the steps the audio
- * engine actually plays: grid, piano roll and pattern engine all share the
+ * engine actually plays: the grid and the pattern engine all share the
  * same pass-scoped step resolver (patterns/step_resolver.js).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import PatternPanel from '../src/ui/pattern_panel.js'
-import PianoRollPanel from '../src/ui/piano_roll_panel.js'
 import { recomputeFlatNotes } from '../src/patterns/pattern_engine.js'
 import { TICK } from '../src/core/constants.js'
 import { appState } from '../src/state/app_state.js'
@@ -76,20 +75,6 @@ const gridGhostSteps = (panel) => cellSteps(panel, (cell) => Boolean(cell.queryS
 const gridNoteSteps = (panel) => cellSteps(panel, (cell) => cell.classList.contains('filled'))
 const gridGhostCount = (panel) => panel.container.querySelectorAll('.pp-cell .pp-ghost').length
 
-// data-step, not the pixel geometry: reading the position back out of
-// `left / cellWidth` would break on any layout change (inset, transform, %).
-function domSteps(panel, selector) {
-    const steps = new Set()
-    panel.container.querySelectorAll(selector).forEach((el) => {
-        steps.add(Number(el.dataset.step))
-    })
-    return [...steps].sort((a, b) => a - b)
-}
-
-const pianoGhostSteps = (panel) => domSteps(panel, '.pp-pr-ghost')
-const pianoNoteSteps = (panel) => domSteps(panel, '.pp-pr-note')
-const pianoGhostCount = (panel) => panel.container.querySelectorAll('.pp-pr-ghost').length
-
 function makeCmd() {
     return {
         addNote: vi.fn((track, beat, beatStep, pitch = 0) => {
@@ -104,7 +89,7 @@ function makeCmd() {
     }
 }
 
-function boot(pattern, { withPiano = true } = {}) {
+function boot(pattern) {
     appState.reset()
     soundRegistry.reset()
     serviceRegistry.reset()
@@ -121,16 +106,10 @@ function boot(pattern, { withPiano = true } = {}) {
 
     const grid = new PatternPanel({ serviceRegistry })
     grid.init()
-    let piano = null
-    if (withPiano) {
-        piano = new PianoRollPanel({ serviceRegistry })
-        piano.init()
-        piano.show()
-    }
-    return { grid, piano }
+    return grid
 }
 
-describe('ghost sync — grid, piano roll and engine agree', () => {
+describe('ghost sync — the grid and the engine agree', () => {
     let pattern
 
     beforeEach(() => {
@@ -142,16 +121,14 @@ describe('ghost sync — grid, piano roll and engine agree', () => {
     })
 
     it('renders the same steps as the engine (euclid span clamped by the next note)', () => {
-        const { grid, piano } = boot(pattern)
+        const grid = boot(pattern)
         const engine = engineSteps(pattern)
 
         const ui = [...new Set([...gridGhostSteps(grid), ...gridNoteSteps(grid)])].sort((a, b) => a - b)
-        const pianoUi = [...new Set([...pianoGhostSteps(piano), ...pianoNoteSteps(piano)])].sort((a, b) => a - b)
 
         // euclid fill of 3 over [0, next note at 10) => steps 0, 3, 6
         expect(engine).toEqual([0, 3, 6, 10, 12, 13, 14])
         expect(ui).toEqual(engine)
-        expect(pianoUi).toEqual(engine)
     })
 
     it('keeps the same span when notes are stored as a map', () => {
@@ -160,7 +137,7 @@ describe('ghost sync — grid, piano roll and engine agree', () => {
             '2:2': makeNote(2, 2),
             '3:0': makeNote(3, 0, { retriggerCount: 3, rate: 8 }),
         })
-        const { grid } = boot(mapPattern, { withPiano: false })
+        const grid = boot(mapPattern)
 
         const ui = [...new Set([...gridGhostSteps(grid), ...gridNoteSteps(grid)])].sort((a, b) => a - b)
         expect(ui).toEqual(engineSteps(mapPattern))
@@ -168,37 +145,28 @@ describe('ghost sync — grid, piano roll and engine agree', () => {
 
     it('clamps the arp ghost count like the engine (retriggerCount > 16)', () => {
         const arpPattern = makePattern([makeNote(0, 0, { retriggerCount: 20, arp: { intervals: [0, 4, 7] } })])
-        const { grid, piano } = boot(arpPattern)
+        const grid = boot(arpPattern)
 
         const engineCount = engineSteps(arpPattern).length
         expect(engineCount).toBe(16)
         expect(gridGhostCount(grid)).toBe(engineCount - 1)
-        expect(pianoGhostCount(piano)).toBe(engineCount - 1)
     })
 
     // A loop shorter than the pattern is a deliberate difference, not a drift: the
-    // engine repeats what it plays, the editors show what is stored.
-    it('a loop shorter than the pattern: the engine tiles it, the editors do not', () => {
+    // engine repeats what it plays, the grid shows what is stored.
+    it('a loop shorter than the pattern: the engine tiles it, the grid does not', () => {
         const shortLoop = makePattern(
             [makeNote(0, 0, { euclideanFill: 3 }), makeNote(2, 2), makeNote(3, 0, { retriggerCount: 3, rate: 8 })],
             SHORT_LOOP_AT_STEP,
         )
-        const { grid, piano } = boot(shortLoop)
+        const grid = boot(shortLoop)
         const engine = engineSteps(shortLoop)
         const ui = [...new Set([...gridGhostSteps(grid), ...gridNoteSteps(grid)])].sort((a, b) => a - b)
-        const pianoUi = [...new Set([...pianoGhostSteps(piano), ...pianoNoteSteps(piano)])].sort((a, b) => a - b)
 
         // the euclid fill of 3 over [0, 6[ (0, 2, 4) repeats at 6, 8, 10
         expect(engine).toEqual([0, 2, 4, 6, 8, 10, 12, 13, 14])
         expect(ui).toEqual([0, 2, 4, 10, 12, 13, 14])
         // every extra engine step is a loop copy of a stored one
         expect(engine.filter((s) => !ui.includes(s)).every((s) => ui.includes(s - SHORT_LOOP_AT_STEP))).toBe(true)
-        expect(pianoUi).toEqual(ui)
-    })
-
-    it('exposes identical ghost steps in the grid and in the piano roll', () => {
-        const { grid, piano } = boot(pattern)
-        expect(pianoGhostSteps(piano)).toEqual(gridGhostSteps(grid))
-        expect(pianoNoteSteps(piano)).toEqual(gridNoteSteps(grid))
     })
 })

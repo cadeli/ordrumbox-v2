@@ -4,7 +4,6 @@ import MASTER_BUS_SOURCE from './worklets/processors/master_bus_source.js'
 import RETURNS_SOURCE from './worklets/processors/returns_source.js'
 import { PATTERN_DEFAULTS } from '../model/pattern_schema.js'
 import { logger } from '../core/logger.js'
-import { soundRegistry } from '../state/sound_registry.js'
 import { reportUserError } from '../core/notify.js'
 import { RETURNS_DEFAULTS } from '../core/constants.js'
 
@@ -18,6 +17,8 @@ const MAX_ECHO_SECONDS = 2
 /** Smoothing of a change of the shared effects, seconds. */
 const RETURNS_RAMP = 0.02
 
+/** @typedef {{master?: Record<string, any>, returns?: Record<string, any>}} MixSettings */
+
 export default class Mixer {
     static TAG = 'Mixer'
 
@@ -25,9 +26,13 @@ export default class Mixer {
     #bpm = PATTERN_DEFAULTS.bpm
     #echoBeats = RETURNS_DEFAULTS.echoBeats
 
-    /** @param {BaseAudioContext} audioCtx */
-    constructor(audioCtx) {
+    /** The saved master and shared effects. @type {() => MixSettings|undefined} */
+    #getSettings
+
+    /** @param {BaseAudioContext} audioCtx @param {{getSettings?: () => MixSettings|undefined}} [deps] */
+    constructor(audioCtx, { getSettings = () => undefined } = {}) {
         this.audioCtx = audioCtx
+        this.#getSettings = getSettings
         this.strips = {}
 
         this.analyser = null
@@ -44,8 +49,8 @@ export default class Mixer {
     /**
      * Async factory — loads the master-bus worklet then wires the graph.
      */
-    static async create(audioCtx) {
-        const mixer = new Mixer(audioCtx)
+    static async create(audioCtx, deps) {
+        const mixer = new Mixer(audioCtx, deps)
         try {
             // ensureLoaded() resolving false used to be ignored: start() then
             // wired no bus, so nothing reached ctx.destination and the app was
@@ -85,6 +90,7 @@ export default class Mixer {
         if (!this.transportClock) {
             this.transportClock = ctx.createConstantSource()
             this.transportClock.offset.value = 0
+            this.transportClock.start()
         }
         // Recreate the master-bus worklet only if the worklets have already
         // been loaded onto this context. Cold-start (worklets still loading)
@@ -108,44 +114,24 @@ export default class Mixer {
             this.echoThrow.gain.value = 0
             this.echoThrow.connect(this.returnsNode, 0, 0)
             this.returnsNode.connect(this.busInput)
-            this.setReturns({ ...RETURNS_DEFAULTS, ...soundRegistry.settings?.returns })
+            this.setReturns({ ...RETURNS_DEFAULTS, ...this.#getSettings()?.returns })
         }
 
         // Wire the bus only when every link is present.
         // Always disconnect first — Web Audio connect() accumulates duplicate
         // connections which double the signal each time.
         if (this.busInput && this.busWorklet && this.analyser) {
-            try {
-                this.busInput.disconnect()
-            } catch (_) {
-                /* no-op */
-            }
-            try {
-                this.busWorklet.disconnect()
-            } catch (_) {
-                /* no-op */
-            }
-            try {
-                this.analyser.disconnect()
-            } catch (_) {
-                /* no-op */
-            }
+            for (const node of [this.busInput, this.busWorklet, this.analyser]) node.disconnect()
             this.busInput.connect(this.busWorklet)
             this.busWorklet.connect(this.analyser)
             this.analyser.connect(ctx.destination)
-
-            try {
-                this.transportClock.start()
-            } catch (_) {
-                /* no-op */
-            }
 
             this.#applySavedMasterSettings()
         }
     }
 
     #applySavedMasterSettings = () => {
-        const m = soundRegistry.settings?.master
+        const m = this.#getSettings()?.master
         if (!m) return
         this.setMasterBus({
             master: m.volume,
@@ -180,14 +166,8 @@ export default class Mixer {
             } catch (e) {
                 logger.error('Mixer', e)
             }
-            if (node === this.transportClock) {
-                try {
-                    node.stop()
-                } catch (_) {
-                    /* no-op */
-                }
-            }
         }
+        this.transportClock?.stop()
 
         this.busWorklet = null
         this.busInput = null

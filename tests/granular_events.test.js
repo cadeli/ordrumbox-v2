@@ -7,12 +7,7 @@ import { playbackEvents } from '../src/state/event_bus.js'
 import { serviceRegistry } from '../src/state/service_loader.js'
 import { soundRegistry } from '../src/state/sound_registry.js'
 import Commander from '../src/logic/commands/commander.js'
-import ToolsPanel from '../src/ui/tools_panel.js'
 import PatternPanel from '../src/ui/pattern_panel.js'
-import TrackEditor from '../src/ui/track_editor.js'
-import PianoRollPanel from '../src/ui/piano_roll_panel.js'
-import SongPanel from '../src/ui/song_panel.js'
-import Toolbar from '../src/ui/toolbar.js'
 import { applyFlatNotes } from '../src/patterns/flat_notes.js'
 import { EVENTS } from '../src/core/events.js'
 
@@ -59,6 +54,9 @@ describe('Granular patternChange events', () => {
         vi.restoreAllMocks()
     })
 
+    /** Clicks a key of the panel's header. */
+    const act = (panel, name) => panel.container.querySelector(`[data-pp-action="${name}"]`).click()
+
     function captureGranular() {
         const captured = {}
         for (const evt of [
@@ -83,37 +81,9 @@ describe('Granular patternChange events', () => {
             expect(cap.patternStructureChange).not.toHaveBeenCalled()
             expect(cap.patternMetaChange).not.toHaveBeenCalled()
         })
-
-        it('emitted by tools_panel compact', () => {
-            const cap = captureGranular()
-            const panel = new ToolsPanel({ serviceRegistry })
-            panel.init()
-            playbackEvents.emit(EVENTS.TOOLS_TOGGLE, true)
-            panel.container.querySelector('#tp-compact').click()
-            expect(cap.noteChange).toHaveBeenCalled()
-        })
-
-        it('emitted by tools_panel randomize', () => {
-            const cap = captureGranular()
-            const panel = new ToolsPanel({ serviceRegistry })
-            panel.init()
-            playbackEvents.emit(EVENTS.TOOLS_TOGGLE, true)
-            panel.container.querySelector('#tp-rnd').click()
-            expect(cap.noteChange).toHaveBeenCalled()
-        })
     })
 
     describe(EVENTS.TRACK_PARAM_CHANGE, () => {
-        it('emitted when track editor slider changes', () => {
-            const cap = captureGranular()
-            const te = new TrackEditor({ serviceRegistry })
-            te.init()
-            const track = appState.patterns[0].tracks[0]
-            te.setTrack(track, 0)
-            playbackEvents.emit(EVENTS.TRACK_PARAM_CHANGE, track)
-            expect(cap.trackParamChange).toHaveBeenCalled()
-        })
-
         it('not emitted on noteChange', () => {
             const cap = captureGranular()
             playbackEvents.emit(EVENTS.NOTE_CHANGE)
@@ -126,7 +96,7 @@ describe('Granular patternChange events', () => {
             const cap = captureGranular()
             const pp = new PatternPanel({ serviceRegistry })
             pp.init()
-            pp.onAction('new')
+            act(pp, 'new')
             expect(cap.patternStructureChange).toHaveBeenCalled()
         })
 
@@ -136,7 +106,7 @@ describe('Granular patternChange events', () => {
             const pp = new PatternPanel({ serviceRegistry })
             pp.init()
             vi.spyOn(window, 'confirm').mockReturnValue(true)
-            pp.onAction('delete', 1, appState.patterns[1])
+            act(pp, 'delete')
             expect(cap.patternStructureChange).toHaveBeenCalled()
         })
 
@@ -144,8 +114,8 @@ describe('Granular patternChange events', () => {
             const cap = captureGranular()
             const pp = new PatternPanel({ serviceRegistry })
             pp.init()
-            await pp.onAction('duplicate', 0, appState.patterns[0])
-            expect(cap.patternStructureChange).toHaveBeenCalled()
+            act(pp, 'duplicate')
+            await vi.waitFor(() => expect(cap.patternStructureChange).toHaveBeenCalled())
         })
 
         it('emitted by pattern_panel clean action', () => {
@@ -153,7 +123,7 @@ describe('Granular patternChange events', () => {
             const pp = new PatternPanel({ serviceRegistry })
             pp.init()
             vi.spyOn(window, 'confirm').mockReturnValue(true)
-            pp.onAction('clean', 0, appState.patterns[0])
+            act(pp, 'clean')
             expect(cap.noteChange).toHaveBeenCalled()
         })
     })
@@ -185,56 +155,7 @@ describe('Granular patternChange events', () => {
         })
     })
 
-    describe('Toolbar signal consumers', () => {
-        let toolbar
-
-        afterEach(() => {
-            toolbar?.destroy()
-        })
-
-        it('toolbar gen buttons update via signal on noteChange', () => {
-            toolbar = new Toolbar({ serviceRegistry })
-            toolbar.init()
-            playbackEvents.emit(EVENTS.PATTERN_CHANGE)
-            appState.patterns[0].tracks[0]._toolbarAuto = true
-            playbackEvents.emit(EVENTS.NOTE_CHANGE)
-            expect(toolbar.drumBtn.classList.contains('active')).toBe(true)
-        })
-
-        it('toolbar pattern select rebuilds via signal on patternStructureChange', () => {
-            toolbar = new Toolbar({ serviceRegistry })
-            toolbar.init()
-            const prevLen = toolbar.patternSelect.options.length
-            appState.patterns.push({ name: 'New', beatCount: 4, bpm: 120, tracks: [] })
-            playbackEvents.emit(EVENTS.PATTERN_STRUCTURE_CHANGE)
-            expect(toolbar.patternSelect.options.length).toBe(prevLen + 1)
-        })
-
-        it('toolbar page label updates via signal on patternMetaChange', () => {
-            toolbar = new Toolbar({ serviceRegistry })
-            toolbar.init()
-            playbackEvents.emit(EVENTS.PATTERN_META_CHANGE)
-            // a string is always "defined": pin what the label has to show
-            expect(toolbar.pageLabel.textContent).toMatch(/page|\d/i)
-        })
-
-        it('toolbar does NOT rebuild pattern select on patternChange', () => {
-            toolbar = new Toolbar({ serviceRegistry })
-            toolbar.init()
-            const len = toolbar.patternSelect.options.length
-            playbackEvents.emit(EVENTS.PATTERN_CHANGE)
-            expect(toolbar.patternSelect.options.length).toBe(len)
-        })
-
-        it('song_panel responds to patternStructureChange', () => {
-            const pp = new SongPanel({ serviceRegistry })
-            pp.init()
-            pp.show()
-            const spy = vi.spyOn(pp, 'sync')
-            playbackEvents.emit(EVENTS.PATTERN_STRUCTURE_CHANGE)
-            expect(spy).toHaveBeenCalled()
-        })
-
+    describe('Pattern panel, as a listener', () => {
         it('pattern_panel responds to noteChange', () => {
             const pp = new PatternPanel({ serviceRegistry })
             pp.init()
@@ -398,22 +319,6 @@ describe('Granular patternChange events', () => {
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
 
             expect(pp.tracksEl.querySelector('.pp-track-url').textContent).toBe('assets/sounds/kick_v2.wav')
-        })
-
-        it('piano_roll responds to noteChange', () => {
-            const prp = new PianoRollPanel({ serviceRegistry })
-            prp.init()
-            const spy = vi.spyOn(prp, 'syncNotes')
-            playbackEvents.emit(EVENTS.NOTE_CHANGE)
-            expect(spy).toHaveBeenCalled()
-        })
-
-        it('piano_roll responds to patternStructureChange', () => {
-            const prp = new PianoRollPanel({ serviceRegistry })
-            prp.init()
-            const spy = vi.spyOn(prp, 'sync')
-            playbackEvents.emit(EVENTS.PATTERN_STRUCTURE_CHANGE)
-            expect(spy).toHaveBeenCalled()
         })
     })
 })

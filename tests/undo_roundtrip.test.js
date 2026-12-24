@@ -92,6 +92,25 @@ describe('Undo Roundtrip & State Inversion', () => {
             history.undo()
             expect(appState.selectedPattern.name).toBe('A')
         })
+
+        it('keeps the same pattern selected when one before it goes and comes back', () => {
+            for (const name of ['A', 'B', 'C']) cmd.addPattern(name)
+            appState.selectedPatternIdx = 2
+            cmd.removePattern(0)
+            expect(appState.selectedPattern.name).toBe('C')
+            history.undo()
+            expect(appState.selectedPattern.name).toBe('C')
+            history.redo()
+            expect(appState.selectedPattern.name).toBe('C')
+        })
+
+        it('selects again the pattern whose removal is undone', () => {
+            for (const name of ['A', 'B', 'C']) cmd.addPattern(name)
+            appState.selectedPatternIdx = 1
+            cmd.removePattern(1)
+            history.undo()
+            expect(appState.selectedPattern.name).toBe('B')
+        })
     })
 
     describe('Roundtrip 1: 15-step Deep Mutation & Complete Inversion', () => {

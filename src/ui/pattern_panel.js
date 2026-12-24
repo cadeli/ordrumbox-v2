@@ -159,15 +159,6 @@ export default class PatternPanel extends BasePanel {
         this.#sync.updateTrackCellsInPlace(trackIdx, track, pattern)
     }
 
-    /**
-     * Repaint after the loop point moved. The model is already updated by the
-     * command that emitted LOOP_POINT_CHANGE, so this only redraws.
-     * @param {number} trackIdx
-     */
-    refreshLoopRow(trackIdx) {
-        this.#sync.refreshLoopRow(trackIdx)
-    }
-
     /** Invalidate the per-track render cache (call after bulk note changes). */
     markTrackDataDirty() {
         this.#sync.markTrackDataDirty()
@@ -293,10 +284,5 @@ export default class PatternPanel extends BasePanel {
             ) ??
             null
         )
-    }
-
-    /** Execute a panel action (new, delete, duplicate, etc.) */
-    onAction(action) {
-        return this.#actions.run(action)
     }
 }

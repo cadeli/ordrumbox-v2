@@ -6,19 +6,11 @@
 //   3. Drumkit change without network errors.
 
 import { test, expect } from '@playwright/test'
-
-async function dismissWaitingScreen(page) {
-    const btn = page.locator('#waiting-screen-start-btn')
-    if (await btn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await btn.click()
-    }
-    await page.locator('#waiting-screen').waitFor({ state: 'hidden', timeout: 15_000 })
-}
+import { bootApp, bootGrid } from './fixtures.js'
 
 test.describe('Playback and AudioContext', () => {
     test.beforeEach(async ({ page }) => {
-        await page.goto('/?ui=classic')
-        await dismissWaitingScreen(page)
+        await bootGrid(page)
     })
 
     test('welcome screen disappears after Start click', async ({ page }) => {
@@ -27,7 +19,7 @@ test.describe('Playback and AudioContext', () => {
     })
 
     test('Start button gets the "running" class during playback', async ({ page }) => {
-        const playBtn = page.locator('button.tb-start')
+        const playBtn = page.locator('.mb-play')
         await playBtn.click()
         await expect(playBtn).toHaveClass(/running/, { timeout: 3_000 })
 
@@ -36,7 +28,7 @@ test.describe('Playback and AudioContext', () => {
     })
 
     test('playhead advances on the step grid', async ({ page }) => {
-        const playBtn = page.locator('button.tb-start')
+        const playBtn = page.locator('.mb-play')
         await playBtn.click()
 
         const playhead = page.locator('.pp-playhead')
@@ -55,8 +47,7 @@ test.describe('Playback and AudioContext', () => {
 
 test.describe('Drumkit loading', () => {
     test('changing drumkit loads new samples without 404', async ({ page }) => {
-        await page.goto('/?ui=classic')
-        await dismissWaitingScreen(page)
+        await bootApp(page)
 
         const failedRequests = []
         page.on('response', (response) => {
@@ -65,7 +56,7 @@ test.describe('Drumkit loading', () => {
             }
         })
 
-        const kitSelector = page.locator('.tb-group:has(.tb-label:text-is("Drumkit")) select')
+        const kitSelector = page.locator('select[aria-label="Kit"]')
         const loaded = page.waitForResponse((response) => /\.wav$/i.test(response.url()))
         await kitSelector.selectOption({ index: 1 })
         await loaded

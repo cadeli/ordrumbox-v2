@@ -12,7 +12,7 @@ import {
     rebuildDrumkitSelect,
     rebuildPatternSelect,
 } from '../select_lists.js'
-import { button, el, setOptions, setPressed } from './mobile_dom.js'
+import { button, el, setOptions, setPressed } from '../components/view_dom.js'
 
 /** A held tempo key repeats after this long, then this often, in ms. */
 const REPEAT_DELAY = 350
@@ -28,6 +28,7 @@ export default class MobileHeader {
     #pattern
     #song
     #kit
+    #setup
     #repeat = 0
 
     /** @param {import('./mobile_shell.js').default} shell */
@@ -43,6 +44,7 @@ export default class MobileHeader {
         this.#mode = button('', { className: 'mb-key mb-mode' })
         this.#undo = button('↶', { className: 'mb-key', ariaLabel: 'Undo' })
         this.#redo = button('↷', { className: 'mb-key', ariaLabel: 'Redo' })
+        this.#setup = button('⚙', { className: 'mb-key', ariaLabel: 'Setup' })
         this.#pattern = el('select', { ariaLabel: 'Pattern' })
         this.#song = el('select', { ariaLabel: 'Song' })
         this.#kit = el('select', { ariaLabel: 'Kit' })
@@ -51,6 +53,7 @@ export default class MobileHeader {
         shell.listen(this.#play, 'click', () => shell.seq.toggleStartStop())
         shell.listen(this.#undo, 'click', () => this.#step('undo'))
         shell.listen(this.#redo, 'click', () => this.#step('redo'))
+        shell.listen(this.#setup, 'click', () => shell.toggleSetup())
         shell.listen(this.#mode, 'click', () => {
             const isSong = appState.playMode === PLAYBACK_MODE.SONG
             shell.cmd.setPlayMode(isSong ? PLAYBACK_MODE.PATTERN : PLAYBACK_MODE.SONG)
@@ -73,7 +76,15 @@ export default class MobileHeader {
         return el('header', { className: 'mb-header' }, [
             this.#play,
             el('div', { className: 'mb-header-rows' }, [
-                el('div', { className: 'mb-row' }, [slower, this.#bpm, faster, this.#mode, this.#undo, this.#redo]),
+                el('div', { className: 'mb-row' }, [
+                    slower,
+                    this.#bpm,
+                    faster,
+                    this.#mode,
+                    this.#undo,
+                    this.#redo,
+                    this.#setup,
+                ]),
                 el('div', { className: 'mb-row' }, [this.#pattern, this.#song, this.#kit]),
             ]),
         ])
@@ -88,6 +99,7 @@ export default class MobileHeader {
         this.#mode.textContent = isSong ? 'SONG' : 'PATT'
         this.#mode.title = isSong ? 'Plays the song' : 'Plays the pattern'
         setPressed(this.#mode, isSong)
+        setPressed(this.#setup, this.#shell.currentView === 'setup')
         this.#undo.disabled = !registry.history?.canUndo
         this.#redo.disabled = !registry.history?.canRedo
 
@@ -119,18 +131,25 @@ export default class MobileHeader {
         playbackEvents.emit(EVENTS.BPM_CHANGE, bpm)
     }
 
+    /** Once per tap, again and again while held: the click that ends a hold does not count. */
     #repeatWhileHeld(key, action) {
+        let hasRepeated = false
         const stop = () => {
             clearTimeout(this.#repeat)
             clearInterval(this.#repeat)
         }
         this.#shell.listen(key, 'pointerdown', () => {
             stop()
+            hasRepeated = false
             this.#repeat = window.setTimeout(() => {
+                hasRepeated = true
                 this.#repeat = window.setInterval(action, REPEAT_EVERY)
             }, REPEAT_DELAY)
         })
         for (const type of ['pointerup', 'pointercancel', 'pointerleave']) this.#shell.listen(key, type, stop)
-        this.#shell.listen(key, 'click', action)
+        this.#shell.listen(key, 'click', () => {
+            if (!hasRepeated) action()
+            hasRepeated = false
+        })
     }
 }

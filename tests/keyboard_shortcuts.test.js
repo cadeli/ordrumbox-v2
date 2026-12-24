@@ -204,48 +204,6 @@ describe('Keyboard shortcuts', () => {
         expect(showToast).toHaveBeenCalledWith('VU meters off', 'info')
     })
 
-    it('KeyC cycles the color scheme 4 → 1 → 2 → 3 → 4', () => {
-        expect(soundRegistry.settings.colorScheme).toBe(4)
-        for (const scheme of [1, 2, 3, 4]) {
-            fireKeydown('KeyC')
-            expect(soundRegistry.settings.colorScheme).toBe(scheme)
-            expect(showToast).toHaveBeenCalledWith(`Color scheme ${scheme}/4`, 'info')
-        }
-    })
-
-    it('KeyC emits COLOR_SCHEME_CHANGE and persists the new scheme', async () => {
-        const { playbackEvents } = await import('../src/state/event_bus.js')
-        const saveSpy = vi.fn()
-        serviceRegistry.resourcesLoader = { saveSettings: saveSpy }
-        const schemeSpy = vi.fn()
-        playbackEvents.on(EVENTS.COLOR_SCHEME_CHANGE, schemeSpy)
-        try {
-            fireKeydown('KeyC')
-            expect(schemeSpy).toHaveBeenCalledWith(1)
-            expect(saveSpy).toHaveBeenCalled()
-        } finally {
-            playbackEvents.off?.(EVENTS.COLOR_SCHEME_CHANGE, schemeSpy)
-        }
-    })
-
-    it('KeyC is ignored while typing in a text INPUT', () => {
-        const input = document.createElement('input')
-        input.type = 'text'
-        document.body.appendChild(input)
-
-        fireKeydownOn(input, 'KeyC')
-
-        expect(soundRegistry.settings.colorScheme).toBe(4)
-        input.remove()
-    })
-
-    it('Ctrl+C does not cycle the color scheme (copy shortcut wins)', () => {
-        fireKeydown('KeyC', 'c', { ctrlKey: true })
-
-        expect(soundRegistry.settings.colorScheme).toBe(4)
-        expect(showToast).not.toHaveBeenCalledWith(expect.stringContaining('Color scheme'), 'info')
-    })
-
     it('Ctrl+V does not toggle the VU meters (modifier guard)', () => {
         fireKeydown('KeyV', 'v', { ctrlKey: true })
 

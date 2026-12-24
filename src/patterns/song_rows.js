@@ -30,7 +30,7 @@ export function toggleRow(song, patternId, key) {
 }
 
 /** @param {Song} song @param {RowSwitch|'rowOrder'} key @param {string[]} ids */
-export function setRows(song, key, ids) {
+function setRows(song, key, ids) {
     if (ids.length > 0) song[key] = ids
     else delete song[key]
 }

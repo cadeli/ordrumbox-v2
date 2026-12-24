@@ -1,7 +1,6 @@
 // tests/pattern_auto_gen.test.js
 //
-// The orchestration behind the generation buttons, of the toolbar and of the
-// mobile shell: the toggle shell, the drum flow and the melodic
+// The orchestration behind the generation buttons: the toggle shell, the drum flow and the melodic
 // track-creation flow all live in logic/services/pattern_auto_gen.js now.
 
 /** @vitest-environment jsdom */
@@ -19,6 +18,7 @@ vi.mock('../src/state/event_bus.js', () => ({
 vi.mock('../src/state/service_loader.js', () => {
     const registry = {
         cmd: {
+            recordTransaction: vi.fn((_desc, fn) => fn()),
             beginGenerationUndo: vi.fn(),
             commitGenerationUndo: vi.fn(),
             cancelGenerationUndo: vi.fn(),
@@ -103,7 +103,7 @@ describe('PatternAutoGen', () => {
             expect(playbackEvents.batch).toHaveBeenCalled()
         })
 
-        it('toggle-off: turns a track generated from the settings panel off too (auto without _toolbarAuto)', async () => {
+        it('toggle-off: turns a track generated without the older flag off too (auto without _toolbarAuto)', async () => {
             const panelTrack = { name: 'BASS', auto: true }
             setPattern([panelTrack])
 

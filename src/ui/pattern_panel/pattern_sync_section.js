@@ -66,11 +66,6 @@ export default class PatternSyncSection {
             const slider = /** @type {HTMLInputElement|null} */ (editor.tracksEl?.querySelector('.pp-master-volume'))
             if (slider) slider.value = String(volume)
         })
-        editor.sub(editor.playbackEvents, EVENTS.LOOP_POINT_CHANGE, (data) => {
-            if (data && typeof data.trackIdx === 'number' && typeof data.loopAtStep === 'number') {
-                editor.refreshLoopRow(data.trackIdx)
-            }
-        })
         editor.sub(editor.playbackEvents, EVENTS.SELECTED_PATTERN_CHANGE, () => {
             editor.gridSelection.endRange()
             const pattern = editor.appState.selectedPattern
@@ -87,7 +82,7 @@ export default class PatternSyncSection {
             editor.overlay.resetPrevLoopTick()
             editor.overlay.stopRafLoop()
             editor.overlay.hidePlayhead()
-            editor.overlay.resetVuAndWaveform()
+            editor.overlay.resetVus()
         })
         editor.sub(editor.playbackEvents, EVENTS.PLAYBACK_START, () => {
             this.updateBeatRectsCache()
@@ -284,9 +279,9 @@ export default class PatternSyncSection {
         if (tracks.length === 0) {
             const prevHeight = container.offsetHeight
             editor.headerEl.innerHTML = editor.header.render(pattern, editor.appState.currentPage)
-            editor.tracksEl.innerHTML = `<div class="pp-toolbar-row">
+            editor.tracksEl.innerHTML = `<div class="pp-master-line">
                     ${editor.grid.renderMasterRow()}
-                    <div class="pp-toolbar-actions">
+                    <div class="pp-master-actions">
                         <div class="pp-add-track" id="pp-add-track">+ new track</div>
                     </div>
                 </div>`
@@ -377,22 +372,6 @@ export default class PatternSyncSection {
 
         editor.overlay.clearCaches()
         editor.overlay.syncVusVisibility()
-    }
-
-    /**
-     * Repaint after the loop point moved. The model is already updated by the
-     * command that emitted LOOP_POINT_CHANGE, so this only redraws.
-     * @param {number} trackIdx
-     */
-    refreshLoopRow(trackIdx) {
-        const pattern = this.#editor.appState.selectedPattern
-        const tracks = getTracksArray(pattern)
-        const track = tracks[trackIdx]
-        if (track && this.#cellMap.size > 0) {
-            this.updateTrackCellsInPlace(trackIdx, track, pattern)
-        } else {
-            this.#editor.forceSync()
-        }
     }
 
     /** Invalidate the per-track render cache (call after bulk note changes). */

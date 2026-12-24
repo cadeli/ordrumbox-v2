@@ -95,7 +95,8 @@ export default class HistoryManager {
             performance.now() - (last.coalesceAt ?? 0) < HistoryManager.COALESCE_WINDOW_MS
         ) {
             last.execute = command.execute
-            last.meta = command.meta
+            // the values before the gesture, not before its last move
+            last.meta = { ...command.meta, prev: last.meta?.prev ?? command.meta?.prev }
             last.coalesceAt = performance.now()
             this.#emitChange()
             return
@@ -110,21 +111,6 @@ export default class HistoryManager {
         }
         this.#future = []
         this.#emitChange()
-    }
-
-    /**
-     * Runs the action AND pushes an undo entry for it. The name said "execute"
-     * for a method with two effects, so a caller could not tell that reading it
-     * changed the undo stack.
-     * @param {() => void} executeFn - The action to perform
-     * @param {() => void} undoFn - The inverse action
-     * @param {{desc?: string, params?: Record<string, unknown>, prev?: Record<string, unknown>}} [meta] - Optional metadata
-     * @returns {any} Result of executeFn
-     */
-    executeAndRecord(executeFn, undoFn, meta = {}) {
-        const result = executeFn()
-        this.record({ execute: executeFn, undo: undoFn, meta })
-        return result
     }
 
     /**

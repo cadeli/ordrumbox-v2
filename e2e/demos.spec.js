@@ -2,7 +2,7 @@
 // The demo browser of the Song and Pattern views: demos load on demand and play with sounds this app has.
 
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootApp, bootGrid, openView } from './fixtures.js'
 
 test('a demo song is fetched on demand, added, and played', async ({ page }) => {
     const demoRequests = []
@@ -12,16 +12,16 @@ test('a demo song is fetched on demand, added, and played', async ({ page }) => 
     await bootApp(page)
     expect(demoRequests, 'no demo is read at startup').toEqual([])
 
-    await page.locator('.tb-view-btn[data-view="song"]').click()
-    await page.locator('#sg-demos').click()
+    await openView(page, 'song')
+    await page.getByRole('button', { name: 'Demo songs and patterns by style' }).click()
     await page.locator('#sg-demo-style').selectOption({ label: 'Space Age & Concrete (2 songs, 4 patterns)' })
     await page.locator('[data-demo-song]').first().click()
     await expect(page.locator('[data-demo-song]').first()).toContainText('✓')
     await page.locator('[data-demo-close]').click()
-    await expect(page.locator('#sa-title')).toHaveText('Moog Parade')
+    await expect(page.locator('.sv-title')).toContainText('Moog Parade')
     expect(new Set(demoRequests)).toEqual(new Set(['index.json', '15-space_age.json']))
 
-    await page.locator('button.tb-start').click()
+    await page.locator('.mb-play').click()
     await page.waitForFunction(() => window.__e2e.serviceRegistry.transport?.isRunning === true)
     const silentTracks = await page.evaluate(() => {
         const { appState, soundRegistry } = window.__e2e
@@ -39,7 +39,7 @@ test('a demo song is fetched on demand, added, and played', async ({ page }) => 
 })
 
 test('every demo is added at once from the Pattern view, and is still there after a reload', async ({ page }) => {
-    await bootApp(page)
+    await bootGrid(page)
     await page.locator('[data-pp-action="demos"]').click()
     const items = page.locator('.sg-demo-item')
     await expect(items.first()).toBeVisible()
@@ -78,7 +78,7 @@ test('every demo is added at once from the Pattern view, and is still there afte
 
 test('"More patterns…" in the pattern list opens the demo browser and keeps the selection', async ({ page }) => {
     await bootApp(page)
-    const list = page.locator('#tb select').filter({ hasText: 'More patterns…' })
+    const list = page.locator('.mb-header select').filter({ hasText: 'More patterns…' })
     const selected = () => list.evaluate((select) => /** @type {any} */ (select).selectedOptions[0].textContent)
     const before = await selected()
 

@@ -15,8 +15,8 @@ import InstrumentsManager from './src/logic/services/instruments_manager/index.j
 import { WAVE_TYPES } from './src/audio/fx_values.js'
 
 import { clamp } from './src/core/numbers.js'
-import { getTracksArray } from './src/core/tracks.js'
-import { normalizeColorScheme } from './src/core/constants.js'
+import { TRACK_COUNT } from './src/core/constants.js'
+import { getTracksArray, isTrackListFull } from './src/core/tracks.js'
 import { PATTERN_DEFAULTS } from './src/model/pattern_schema.js'
 import { normalizeTrack, TRACK_VALUE_RANGES } from './src/model/track_schema.js'
 import { compactArrayToNote, normalizeNote, NOTE_VALUE_RANGES } from './src/core/note_schema.js'
@@ -302,11 +302,19 @@ export function stepToBeat(step, stepsPerBeat) {
     return { beat: Math.floor(absoluteStep / stepsPerBeat), beatStep: absoluteStep % stepsPerBeat }
 }
 
+/** Adds a track, within the number of them a pattern can have. */
+function addTrack(cmd, pattern, trackName, stepsPerBeat) {
+    if (isTrackListFull(pattern)) {
+        throw new Error(`Pattern "${pattern.name}" already has its ${TRACK_COUNT} tracks: ${trackName} was not added`)
+    }
+    return cmd.addTrack(pattern, trackName, stepsPerBeat)
+}
+
 export function ensureTrack(cmd, pattern, trackName, stepsPerBeat = 4, loopAtStep = null) {
     const normalizedTrackName = String(trackName).trim().toUpperCase()
     let track = getTrackFromType(pattern, normalizedTrackName)
     if (!track) {
-        track = cmd.addTrack(pattern, normalizedTrackName, stepsPerBeat)
+        track = addTrack(cmd, pattern, normalizedTrackName, stepsPerBeat)
         if (loopAtStep !== null) {
             track.loopAtStep = loopAtStep
         }
@@ -574,7 +582,7 @@ export const tools = [
                         sat: bool('Saturation enabled'),
                         fxSelected: {
                             type: 'string',
-                            description: 'FX slot selected in the track editor (default "reverb")',
+                            description: 'FX slot of the track (default "reverb")',
                         },
                         loopAtStep: int('loopAtStep', 'Loop point (absolute step index)'),
                         stepsPerBeat: int('stepsPerBeat', 'Steps per beat (subdivision)'),
@@ -827,21 +835,6 @@ export const tools = [
             },
         },
     },
-    {
-        name: 'setColorScheme',
-        description:
-            'Sets the UI color scheme in settings.json: 1 = phosphor, 2 = amber terminal, 3 = electric blue, 4 = cartoon (default). Any other value falls back to 4. Applied by the app on the next boot.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                scheme: {
-                    type: 'integer',
-                    description: 'Color scheme id: 1, 2, 3 or 4 — anything else falls back to 4',
-                },
-            },
-            required: ['scheme'],
-        },
-    },
 ]
 
 let lastToolCall = Promise.resolve()
@@ -969,7 +962,7 @@ const TOOL_HANDLERS = {
         let action = 'updated'
 
         if (!track) {
-            track = cmd.addTrack(pattern, normalizedTrackName)
+            track = addTrack(cmd, pattern, normalizedTrackName)
             action = 'added'
         }
 
@@ -1226,40 +1219,6 @@ const TOOL_HANDLERS = {
             bpm: pattern.bpm,
             beatCount: pattern.beatCount,
             tracks: getTracksArray(pattern).length,
-        }
-    },
-
-    async setColorScheme({ scheme }) {
-        if (scheme === undefined || scheme === null) throw new Error('scheme is required')
-
-        const value = normalizeColorScheme(scheme)
-        const filePath = resolve(dataDir(), 'settings.json')
-
-        let raw = null
-        try {
-            raw = await readFile(filePath, 'utf8')
-        } catch (e) {
-            if (e?.code !== 'ENOENT') throw new Error(`Cannot read ${filePath}: ${e.message}`, { cause: e })
-        }
-        let settings = {}
-        if (raw !== null) {
-            try {
-                settings = JSON.parse(raw)
-            } catch (e) {
-                throw new Error(`Invalid JSON in ${filePath}: ${e.message}`, { cause: e })
-            }
-            if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {}
-        }
-
-        const previous = normalizeColorScheme(settings.colorScheme)
-        settings.colorScheme = value
-        await writeFileAtomic(filePath, `${JSON.stringify(settings, null, 4)}\n`)
-
-        return {
-            message: `Color scheme set to ${value} (applied at the next app boot)`,
-            scheme: value,
-            previous,
-            filePath,
         }
     },
 }

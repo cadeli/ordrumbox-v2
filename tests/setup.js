@@ -3,9 +3,6 @@ import { logger } from '../src/core/logger.js'
 
 logger.setLevel(logger.LEVELS.ERROR)
 
-// The panels under test are the former desktop ones, shown on a wide screen that asks for them
-if (typeof window !== 'undefined') window.history.replaceState(null, '', '?ui=classic')
-
 const stubContext = () => ({
     fillRect: vi.fn(),
     clearRect: vi.fn(),

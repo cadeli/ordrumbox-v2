@@ -13,7 +13,7 @@ import {
     setPressed,
     slotsSignature,
     trackSlots,
-} from './mobile_dom.js'
+} from '../components/view_dom.js'
 
 /** Above this level a track is heard, and its face awake. */
 const AWAKE_LEVEL = 0.01

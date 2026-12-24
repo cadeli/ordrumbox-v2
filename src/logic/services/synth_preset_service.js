@@ -1,5 +1,6 @@
 import { soundRegistry } from '../../state/sound_registry.js'
 import { cacheGeneratedSounds } from '../../cache/idb_cache.js'
+import DeferredSave from '../../core/deferred_save.js'
 import { reportUserError } from '../../core/notify.js'
 import { withFrontValue } from '../../audio/front_panel.js'
 
@@ -9,7 +10,7 @@ const SAVE_DELAY_MS = 200
 /** Edits the synth presets in place: every track that plays one hears the change. */
 export default class SynthPresetService {
     #registry
-    #saveTimer = 0
+    #saving = new DeferredSave(() => this.#save(), SAVE_DELAY_MS)
 
     /** @param {import('../../state/service_loader.js').ServiceRegistry} registry */
     constructor(registry) {
@@ -41,8 +42,7 @@ export default class SynthPresetService {
     #put(key, sound) {
         soundRegistry.generatedSounds[key] = sound
         this.#registry.audioEngine?.setGeneratedSounds(soundRegistry.generatedSounds)
-        clearTimeout(this.#saveTimer)
-        this.#saveTimer = setTimeout(() => void this.#save(), SAVE_DELAY_MS)
+        this.#saving.schedule()
     }
 
     async #save() {

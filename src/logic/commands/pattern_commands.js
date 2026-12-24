@@ -42,10 +42,24 @@ export default class PatternCommands {
         return ensurePatternId(pattern, this.#takenIds())
     }
 
-    /** Keeps the selection on an existing pattern after the list got shorter. */
-    #clampSelection() {
+    /** Takes a pattern out; the selected one stays selected, wherever it moves. @param {Pattern} pattern */
+    #takeOut(pattern) {
+        const idx = appState.patterns.indexOf(pattern)
+        if (idx < 0) return
+        appState.patterns.splice(idx, 1)
         const lastIdx = Math.max(0, appState.patterns.length - 1)
-        appState.selectedPatternIdx = Math.min(appState.selectedPatternIdx, lastIdx)
+        const selectedIdx = appState.selectedPatternIdx
+        appState.selectedPatternIdx = Math.min(idx < selectedIdx ? selectedIdx - 1 : selectedIdx, lastIdx)
+        this.#host.persist()
+    }
+
+    /** Puts a pattern back; the selected one stays selected. @param {Pattern} pattern @param {number} idx */
+    #putBack(pattern, idx) {
+        if (appState.patterns.includes(pattern)) return
+        const at = Math.min(idx, appState.patterns.length)
+        appState.patterns.splice(at, 0, pattern)
+        if (at <= appState.selectedPatternIdx) appState.selectedPatternIdx++
+        this.#host.persist()
     }
 
     /** @param {string} name @returns {Pattern} */
@@ -57,18 +71,8 @@ export default class PatternCommands {
         this.#host.record({
             desc: `Add pattern "${pattern.name}"`,
             params: { pattern: pattern.name, index: patternIdx },
-            execute: () => {
-                if (!appState.patterns.includes(pattern)) {
-                    appState.patterns.splice(Math.min(patternIdx, appState.patterns.length), 0, pattern)
-                    this.#host.persist()
-                }
-            },
-            undo: () => {
-                const i = appState.patterns.indexOf(pattern)
-                if (i >= 0) appState.patterns.splice(i, 1)
-                this.#clampSelection()
-                this.#host.persist()
-            },
+            execute: () => this.#putBack(pattern, patternIdx),
+            undo: () => this.#takeOut(pattern),
         })
         return pattern
     }
@@ -77,21 +81,15 @@ export default class PatternCommands {
     removePattern(idx) {
         if (appState.patterns.length <= 1) return false
         const removedPattern = appState.patterns[idx]
-        appState.patterns.splice(idx, 1)
-        this.#clampSelection()
-        this.#host.persist()
+        const wasSelected = idx === appState.selectedPatternIdx
+        this.#takeOut(removedPattern)
         this.#host.record({
             desc: `Remove pattern "${removedPattern.name}"`,
             params: { pattern: removedPattern.name, index: idx },
-            execute: () => {
-                const i = appState.patterns.indexOf(removedPattern)
-                if (i >= 0) appState.patterns.splice(i, 1)
-                this.#clampSelection()
-                this.#host.persist()
-            },
+            execute: () => this.#takeOut(removedPattern),
             undo: () => {
-                appState.patterns.splice(Math.min(idx, appState.patterns.length), 0, removedPattern)
-                this.#host.persist()
+                this.#putBack(removedPattern, idx)
+                if (wasSelected) appState.selectedPatternIdx = appState.patterns.indexOf(removedPattern)
             },
         })
         return true
@@ -127,8 +125,11 @@ export default class PatternCommands {
         return appState.patterns.find((pattern) => pattern?.name?.toUpperCase() === normalizedName) ?? null
     }
 
-    /** @param {Pattern} pattern @param {number} bpm */
-    setPatternBpm(pattern, bpm) {
+    /**
+     * @param {Pattern} pattern @param {number} bpm
+     * @param {{coalesce?: boolean}} [opts] - `coalesce`: a key held down is one undo step
+     */
+    setPatternBpm(pattern, bpm, { coalesce = false } = {}) {
         const bpmValue = Number(bpm)
         const oldBpm = pattern.bpm
         if (!Number.isFinite(bpmValue) || bpmValue === 0) {
@@ -141,6 +142,7 @@ export default class PatternCommands {
         this.#host.persist()
         this.#host.record({
             desc: `Set BPM → ${appliedBpm}`,
+            coalesceKey: coalesce ? `bpm:${this.#host.coalesceId(pattern)}` : undefined,
             params: { bpm: appliedBpm },
             prev: { bpm: oldBpm },
             execute: () => {

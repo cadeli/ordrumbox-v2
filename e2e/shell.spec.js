@@ -5,14 +5,12 @@
 // song-desk.spec.js.
 
 import { test, expect } from '@playwright/test'
-import { bootApp } from './fixtures.js'
+import { bootApp, openView as open } from './fixtures.js'
 
 const VIEWS = ['dj', 'circle', 'pads', 'mixer', 'sound', 'breed', 'grid', 'song']
 
-const open = (page, view) => page.locator(`.mb-tab[data-tab="${view}"]`).click()
-
 test.beforeEach(async ({ page }) => {
-    await bootApp(page, '')
+    await bootApp(page)
 })
 
 test('every view fits the window, and plays and stops with the same key', async ({ page }) => {
@@ -35,10 +33,6 @@ test('every view fits the window, and plays and stops with the same key', async 
             await play.click()
             await expect(play).not.toHaveClass(/running/)
         }
-    }
-    // nothing of the former panels
-    for (const id of ['#tb', '#te-panel', '#soft-synth-panel', '#piano-roll-panel']) {
-        await expect(page.locator(id)).toBeHidden()
     }
 })
 
@@ -102,4 +96,119 @@ test('the spectrum moves with the music and falls when it stops', async ({ page 
     await expect.poll(drawn).not.toBe(shape)
     await page.locator('.mb-play').click()
     await expect.poll(drawn).toBe(0)
+})
+
+test('a pattern of several pages shows them one after the other, whatever its steps', async ({ page }) => {
+    await open(page, 'grid')
+    const previous = page.locator('[data-pp-action="previous-page"]')
+    const next = page.locator('[data-pp-action="next-page"]')
+    const beats = () =>
+        page
+            .locator('#pattern-panel .pp-track')
+            .first()
+            .locator('.pp-cell')
+            .evaluateAll((cells) => [...new Set(cells.map((cell) => Number(cell.dataset.beat)))])
+
+    for (const [stepsPerBeat, beatCount, pages] of [
+        [4, 3, [[0, 1, 2]]],
+        [8, 4, [[0, 1, 2, 3]]],
+        [
+            1,
+            6,
+            [
+                [0, 1, 2, 3],
+                [4, 5],
+            ],
+        ],
+        [
+            8,
+            8,
+            [
+                [0, 1, 2, 3],
+                [4, 5, 6, 7],
+            ],
+        ],
+    ]) {
+        await page.evaluate(
+            ({ stepsPerBeat, beatCount }) => {
+                const { appState, playbackEvents } = window.__e2e
+                const loopAtStep = beatCount * stepsPerBeat
+                appState.selectedPattern.beatCount = beatCount
+                for (const track of appState.selectedPattern.tracks) {
+                    Object.assign(track, { beatCount, stepsPerBeat, loopAtStep })
+                }
+                appState.currentPage = 0
+                playbackEvents.emit('patternStructureChange')
+            },
+            { stepsPerBeat, beatCount },
+        )
+        await expect(page.locator('.pp-meta')).toContainText(`Page 1/${pages.length}`)
+        for (const [index, expected] of pages.entries()) {
+            if (index > 0) await next.click()
+            await expect.poll(beats).toEqual(expected)
+        }
+        if (pages.length === 1) await expect(next).toHaveCount(0)
+        else {
+            await expect(next).toBeDisabled()
+            await previous.click()
+            await expect.poll(beats).toEqual(pages[0])
+        }
+    }
+})
+
+test('each track of the grid has the face of its instrument', async ({ page }) => {
+    await open(page, 'grid')
+    const masks = await page
+        .locator('#pattern-panel .pp-track[data-character]')
+        .evaluateAll((rows) =>
+            rows.map((row) => [
+                /** @type {HTMLElement} */ (row).dataset.character,
+                getComputedStyle(row.querySelector('.pp-face'), '::before').maskImage,
+            ]),
+        )
+    for (const [, mask] of masks) expect(mask).toMatch(/^url\(/)
+    const characters = new Set(masks.map(([character]) => character))
+    expect(characters.size).toBeGreaterThan(3)
+    expect(new Set(masks.map(([, mask]) => mask)).size).toBe(characters.size)
+})
+
+test('the wheel is played from the keyboard, and Space held down plays once', async ({ page }) => {
+    await open(page, 'circle')
+    const notes = () =>
+        page.evaluate(() => {
+            const { appState } = window.__e2e
+            return appState.selectedPattern.tracks[appState.selectedTrackIdx ?? 0].notes.length
+        })
+    const empty = page.locator('.mb-step:not(.is-filled)').first()
+    const step = await empty.getAttribute('data-step')
+    const before = await notes()
+    await empty.focus()
+    await page.keyboard.press('Enter')
+    const slice = page.locator(`.mb-step[data-step="${step}"]`)
+    await expect(slice).toHaveAttribute('aria-pressed', 'true')
+    await expect(slice).toBeFocused()
+    expect(await notes()).toBe(before + 1)
+    await page.keyboard.press('Delete')
+    await expect(slice).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('ArrowRight')
+    await expect(
+        page.locator(`.mb-step[data-step="${(Number(step) + 1) % (await page.locator('.mb-step').count())}"]`),
+    ).toBeFocused()
+
+    await page.keyboard.down('Space')
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Space')
+    await page.keyboard.up('Space')
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => window.__e2e.serviceRegistry.transport?.isRunning)).toBe(true)
+})
+
+test('every scale the DJ offers is there for the melodies: a missing one plays as major', async ({ page }) => {
+    await open(page, 'dj')
+    const offered = await page
+        .getByRole('combobox', { name: 'Scale', exact: true })
+        .locator('option')
+        .evaluateAll((options) => options.map(({ value }) => value).filter(Boolean))
+    expect(offered.length).toBeGreaterThan(5)
+    const loaded = await page.evaluate(() => Object.keys(window.__e2e.soundRegistry.scales))
+    expect(offered.filter((scale) => !loaded.includes(scale))).toEqual([])
 })

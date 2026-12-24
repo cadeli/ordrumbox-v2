@@ -179,27 +179,6 @@ describe('IDB Cache', () => {
         expect(result).toBeNull()
     })
 
-    it('clearPatternsCache clears patterns store', async () => {
-        await cache.cachePatterns({ patterns: [] })
-        await cache.clearPatternsCache()
-        const result = await cache.getCachedPatterns()
-        expect(result).toBeNull()
-    })
-
-    it('clearDrumkitsCache clears drumkits store', async () => {
-        await cache.cacheDrumkits({ kick: {} })
-        await cache.clearDrumkitsCache()
-        const result = await cache.getCachedDrumkits()
-        expect(result).toBeNull()
-    })
-
-    it('clearSamplesCache clears samples store', async () => {
-        await cache.cacheSample('a.wav', new ArrayBuffer(100))
-        await cache.clearSamplesCache()
-        const result = await cache.getCachedSample('a.wav')
-        expect(result).toBeNull()
-    })
-
     it('clearAllCache clears all cache stores', async () => {
         await cache.cachePatterns({ patterns: [] })
         await cache.cacheDrumkits({ kick: {} })
@@ -208,32 +187,6 @@ describe('IDB Cache', () => {
         expect(await cache.getCachedPatterns()).toBeNull()
         expect(await cache.getCachedDrumkits()).toBeNull()
         expect(await cache.getCachedSample('a.wav')).toBeNull()
-    })
-
-    it('getCacheStats returns correct counts', async () => {
-        await cache.cachePatterns({ patterns: [] })
-        await cache.cacheDrumkits({ kick: {}, snare: {} })
-        await cache.cacheSample('kick.wav', new ArrayBuffer(1024))
-        await cache.cacheSample('snare.wav', new ArrayBuffer(2048))
-        const stats = await cache.getCacheStats()
-        expect(stats.patterns.count).toBe(1)
-        expect(stats.drumkits.count).toBe(1)
-        expect(stats.samples.count).toBe(2)
-        expect(stats.samples.bytes).toBe(3072)
-        expect(stats.totalBytes).toBeGreaterThan(0)
-        expect(Array.isArray(stats.entries)).toBe(true)
-        expect(stats.entries.length).toBe(4)
-    })
-
-    it('getCacheStats entries contain key, type, size, savedAt', async () => {
-        await cache.cachePatterns({ patterns: [] })
-        const stats = await cache.getCacheStats()
-        const entry = stats.entries.find((e) => e.type === 'patterns')
-        expect(entry).toBeDefined()
-        // the key is a historical misnomer (nothing to do with the songs store)
-        expect(entry.key).toBe('song_data')
-        expect(typeof entry.size).toBe('number')
-        expect(typeof entry.savedAt).toBe('number')
     })
 
     it('getCachedPatterns returns unwrapped data', async () => {
@@ -249,19 +202,6 @@ describe('IDB Cache', () => {
         const result = await cache.getCachedSample('test.wav')
         expect(result).toBe(buf)
         expect(result.savedAt).toBeUndefined()
-    })
-
-    it('formatBytes formats correctly', () => {
-        expect(cache.formatBytes(0)).toBe('0 B')
-        expect(cache.formatBytes(1024)).toBe('1.0 KB')
-        expect(cache.formatBytes(1048576)).toBe('1.0 MB')
-    })
-
-    it('formatDate formats timestamp correctly', () => {
-        expect(cache.formatDate(null)).toBe('-')
-        expect(cache.formatDate(0)).toMatch(/^\d{4}-\d{2}-\d{2}/)
-        const ts = new Date(2025, 5, 15, 14, 30).getTime()
-        expect(cache.formatDate(ts)).toBe('2025-06-15 14:30')
     })
 
     // ── User data never expires ─────────────────────────────────────
@@ -321,23 +261,6 @@ describe('IDB Cache', () => {
         expect(raw).toHaveProperty('store', 'patterns')
         expect(typeof raw.size).toBe('number')
         expect(typeof raw.savedAt).toBe('number')
-    })
-
-    // getCacheStats reports six stores and the Tools panel draws a delete button
-    // for every row; removeCacheEntry used to resolve only patterns/drumkits/samples,
-    // so the other three silently did nothing.
-    it.each(['patterns', 'drumkits', 'samples', 'settings', 'songs', 'generated_sounds'])(
-        'removeCacheEntry deletes from the %s store',
-        async (type) => {
-            const { idbPut, idbGet } = await import('../src/core/idb.js')
-            await idbPut(type, 'the-key', { data: 1 })
-            expect(await cache.removeCacheEntry(type, 'the-key')).toBe(true)
-            expect(await idbGet(type, 'the-key')).toBeUndefined()
-        },
-    )
-
-    it('removeCacheEntry reports an unknown type instead of silently doing nothing', async () => {
-        await expect(cache.removeCacheEntry('not_a_store', 'k')).resolves.toBe(false)
     })
 
     it('cachePatterns rethrows when idbPut fails', async () => {

@@ -56,7 +56,7 @@ test.describe('Numeric synth controls (SYNTH_PARAM_META)', () => {
 
     test('each parameter has an audible effect between min and max', async ({ page }) => {
         const { SYNTH_PARAM_META } = await page.evaluate(() =>
-            import('/src/ui/synth_editor/synth_editor_constants.js').then((m) => ({
+            import('/src/audio/synth_params.js').then((m) => ({
                 SYNTH_PARAM_META: m.SYNTH_PARAM_META,
             })),
         )
@@ -95,10 +95,7 @@ test.describe('Synth listboxes', () => {
     })
 
     test('each VCO1 waveform produces a distinct timbre', async ({ page }) => {
-        const { WAVE_ICONS } = await page.evaluate(() =>
-            import('/src/ui/synth_editor/synth_editor_constants.js').then((m) => ({ WAVE_ICONS: m.WAVE_ICONS })),
-        )
-        const waves = Object.keys(WAVE_ICONS)
+        const waves = await page.evaluate(() => import('/src/audio/fx_values.js').then((m) => m.OSC_WAVES))
 
         const pairs = []
         for (let i = 0; i < waves.length - 1; i++) {
@@ -152,10 +149,7 @@ test.describe('Synth listboxes', () => {
     })
 
     test('each filter type has a distinct effect on a rich signal', async ({ page }) => {
-        const { FILTER_ICONS } = await page.evaluate(() =>
-            import('/src/ui/synth_editor/synth_editor_constants.js').then((m) => ({ FILTER_ICONS: m.FILTER_ICONS })),
-        )
-        const types = Object.keys(FILTER_ICONS)
+        const types = await page.evaluate(() => import('/src/audio/fx_values.js').then((m) => m.FILTER_TYPES))
         const base = { vco1: { wave: 'sawtooth', gain: 1 }, filter: { freq: 800, Q: 4 } }
         const configs = []
         for (let i = 0; i < types.length - 1; i++) {

@@ -1,7 +1,7 @@
 import { detectTrackType } from '../../core/drum_taxonomy.js'
 
 /**
- * The character of an instrument in the Cartoon scheme: a silhouette its notes
+ * The character of an instrument: a silhouette its notes
  * take in the grid, and the face beside its track. Port of `character.rs` of
  * the Rust app; the shapes are the files of `src/ui/characters/`, applied by
  * `cartoon.css` from the `data-character` attribute.
@@ -12,8 +12,7 @@ const BY_NAME = [
     { character: 'dome', type: 'HAT', parts: ['OHH', 'OPEN'] },
     { character: 'star', type: 'PERC', parts: ['CRASH', 'RIDE', 'CYM', 'SPLASH', 'CHINA'] },
     { character: 'drum', type: 'PERC', parts: ['TOM', 'CONGA', 'BONGO', 'TIMBALE'] },
-    { character: 'horn', type: 'PERC', parts: ['BRASS', 'TRUMPET', 'HORN', 'SAX', 'PIPE', 'FLUTE'] },
-    { character: 'keys', type: 'PERC', parts: ['PAD', 'STRING', 'KEYS', 'GUITAR', 'CHORD', 'EPIANO'] },
+    { character: 'horn', type: 'PIANO', parts: ['BRASS', 'TRUMPET', 'HORN', 'SAX', 'PIPE', 'FLUTE'] },
 ]
 
 const BY_TYPE = {

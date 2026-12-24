@@ -1,17 +1,12 @@
 // src/ui/components/context_menu.js
-// Shared context menu, used by the pattern panel, the piano roll and the song
-// view (hence the neutral `cm-` class prefix).
+// Shared context menu, used by the pattern panel and the song view
+// (hence the neutral `cm-` class prefix).
 // Builds a menu on document.body, clamped to the viewport, dismissed by
 // outside click / right-click / Escape (capture phase).
 
 export default class ContextMenu {
     #el = null
     #unbindDismiss = null
-
-    /** True while a menu is open. */
-    get isOpen() {
-        return this.#el !== null
-    }
 
     /**
      * Open the menu (replaces any open one).

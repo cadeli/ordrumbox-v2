@@ -52,58 +52,6 @@ describe('MidiManager', () => {
         })
     })
 
-    describe('getButtonLabel', () => {
-        it('returns "Enable MIDI" when not ready', () => {
-            const mgr = createManager()
-            expect(mgr.getButtonLabel()).toBe('Enable MIDI')
-        })
-
-        it('returns "Enabling MIDI..." when initializing', () => {
-            const mgr = createManager()
-            mgr.isInitializing = true
-            expect(mgr.getButtonLabel()).toBe('Enabling MIDI...')
-        })
-
-        it('returns "MIDI ready" when ready', () => {
-            const mgr = createManager()
-            mgr.isReady = true
-            expect(mgr.getButtonLabel()).toBe('MIDI ready')
-        })
-    })
-
-    describe('getStatus', () => {
-        it('returns status object', () => {
-            const mgr = createManager()
-            const status = mgr.getStatus()
-            expect(status).toHaveProperty('supported')
-            expect(status).toHaveProperty('ready', false)
-            expect(status).toHaveProperty('inputCount', 0)
-            expect(status).toHaveProperty('outputCount', 0)
-            expect(status).toHaveProperty('syncEnabled', false)
-        })
-    })
-
-    describe('disable', () => {
-        it('resets all state', () => {
-            const mgr = createManager()
-            mgr.isReady = true
-            mgr.midiAccess = { removeEventListener: vi.fn() }
-            mgr.inputs = [{ id: 'in1', removeEventListener: vi.fn() }]
-            mgr.inputHandlers.set('in1', vi.fn())
-            mgr.outputs = [{ id: 'out1' }]
-            mgr.selectedOutputId = 'out1'
-
-            mgr.disable()
-
-            expect(mgr.isReady).toBe(false)
-            expect(mgr.midiAccess).toBeNull()
-            expect(mgr.inputs).toEqual([])
-            expect(mgr.outputs).toEqual([])
-            expect(mgr.selectedOutputId).toBeNull()
-            expect(mgr.inputHandlers.size).toBe(0)
-        })
-    })
-
     describe('setSelectedOutput', () => {
         it('sets the output id', () => {
             const mgr = createManager()
@@ -292,11 +240,11 @@ describe('MidiManager', () => {
             expect(mgr.clockStartTime).toBeTypeOf('number')
         })
 
-        it('starts transport if not running', () => {
+        it('leaves the transport stopped: only Start and Continue launch it', () => {
             serviceRegistry.seq = { isRunning: false, toggleStartStop: vi.fn(), setBpm: vi.fn() }
             const mgr = createManager()
             mgr.handleExternalClock()
-            expect(serviceRegistry.seq.toggleStartStop).toHaveBeenCalled()
+            expect(serviceRegistry.seq.toggleStartStop).not.toHaveBeenCalled()
         })
     })
 

@@ -1,5 +1,5 @@
 /**
- * The colour of a control in the Cartoon scheme, told by the words of its
+ * The colour of a control, told by the words of its
  * label: the same label has the same colour everywhere. Port of
  * `theme/family.rs` and `theme/cartoon.rs` of the Rust app.
  */

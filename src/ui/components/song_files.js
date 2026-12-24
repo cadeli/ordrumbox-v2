@@ -28,6 +28,21 @@ export default class SongFiles {
         }
     }
 
+    /**
+     * Puts a library in place of the current one, and says how it went.
+     * @param {string} done @param {(songService: any) => Promise<void>} replace
+     */
+    async #open(done, replace) {
+        try {
+            await replace(this.#host.serviceRegistry.songService)
+            emitStructureChanged()
+            this.#host.sync()
+            showToast(`Song "${songName()}" ${done}`, 'success')
+        } catch (err) {
+            showToast('Load failed: ' + err.message, 'error')
+        }
+    }
+
     async load() {
         try {
             const keys = await this.#host.serviceRegistry.songService.listKeys()
@@ -62,16 +77,11 @@ export default class SongFiles {
                 const choice = /** @type {HTMLSelectElement} */ (overlay.querySelector('#sg-load-select')).value
                 close()
 
-                const data = await this.#host.serviceRegistry.songService.load(choice)
-                if (!data) {
-                    showToast('Song not found', 'warning')
-                    return
-                }
-
-                await this.#host.serviceRegistry.songService.applyToAppState(data, choice)
-                emitStructureChanged()
-                this.#host.sync()
-                showToast(`Song "${songName()}" loaded`, 'success')
+                await this.#open('loaded', async (songService) => {
+                    const data = await songService.load(choice)
+                    if (!data) throw new Error('no such song')
+                    await songService.applyToAppState(data, choice)
+                })
             })
         } catch (err) {
             showToast('Load failed: ' + err.message, 'error')
@@ -96,22 +106,11 @@ export default class SongFiles {
             const file = input.files?.[0]
             if (!file) return
 
-            try {
-                const text = await file.text()
-                const data = this.#host.serviceRegistry.songService.parseImportedFile(text)
-                if (!data) {
-                    showToast('Invalid song file', 'error')
-                    return
-                }
-
-                const fallbackName = file.name.replace(/\.\w+$/, '')
-                await this.#host.serviceRegistry.songService.applyToAppState(data, fallbackName)
-                emitStructureChanged()
-                this.#host.sync()
-                showToast(`Song "${songName()}" imported`, 'success')
-            } catch (err) {
-                showToast('Load failed: ' + err.message, 'error')
-            }
+            await this.#open('imported', async (songService) => {
+                const data = songService.parseImportedFile(await file.text())
+                if (!data) throw new Error('invalid song file')
+                await songService.applyToAppState(data, file.name.replace(/\.\w+$/, ''))
+            })
         })
         input.click()
     }

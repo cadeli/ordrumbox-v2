@@ -696,7 +696,7 @@
 
                     // ── 4. Offline WAV export ───────────────────────────────────
                     log('[4/5] Running offline WAV export...', 'info')
-                    const exporter = new WavExporter()
+                    const exporter = new WavExporter({ soundRegistry })
                     const offlineBlob = await exporter.exportPatternToWav(testPattern, 1)
                     const offlineBuffer = await decodeWavBlob(offlineBlob)
                     log(`  Offline: ${offlineBuffer.duration.toFixed(3)}s, ${offlineBuffer.numberOfChannels}ch`, 'ok')
@@ -717,6 +717,7 @@
                         audioCtx: liveAudioCtx,
                         sounds: soundRegistry.sounds,
                         generatedSounds: soundRegistry.generatedSounds,
+                        getSettings: () => soundRegistry.settings,
                         patterns: [testPattern],
                         selectedPatternIdx: 0,
                         getSelectedPatternIdx: () => 0,

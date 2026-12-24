@@ -50,11 +50,6 @@ export default class WorkletLoader {
         return Array.from(registry.keys())
     }
 
-    /** @param {string} name */
-    static unregister(name) {
-        registry.delete(name)
-    }
-
     /** @returns {void} */
     static reset() {
         registry.clear()

@@ -43,7 +43,7 @@ globalThis.AudioWorkletNode = AudioWorkletNode
  * Chromium race (which would retry and then throw) — these tests assert the WAV
  * structure, not its samples.
  */
-const exporter = () => new WavExporter({ expectAudio: false })
+const exporter = () => new WavExporter({ soundRegistry, expectAudio: false })
 
 const SAMPLE_RATE = 44100
 const analyzer = new Analyzer()

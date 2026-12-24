@@ -244,7 +244,7 @@ export default class SongCommands {
      * @param {(song: Song) => T} edit
      * @returns {T|null} what `edit` returned, null without a song
      */
-    editSong(desc, edit) {
+    editSong(desc, edit, { coalesce = false } = {}) {
         const found = this.#requireSong()
         if (!found) return null
         const { song } = found
@@ -265,6 +265,7 @@ export default class SongCommands {
         this.#host.persist()
         this.#host.record({
             desc,
+            coalesceKey: coalesce ? `song:${this.#host.coalesceId(song)}:${desc}` : undefined,
             params: { song: song.name },
             execute: () => restore(after),
             undo: () => restore(before),

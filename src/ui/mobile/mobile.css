@@ -3,15 +3,8 @@
    on a phone, and laid out in width on a computer (at the end).
    ======================================== */
 
-html:not(.has-shell) #mobile-shell {
-    display: none;
-}
-html.has-shell {
+html {
     --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px));
-
-    :is(#tb, #app-main, .ne-panel:not(.mb-panel > *)) {
-        display: none !important;
-    }
     body {
         --toast-bottom-offset: var(--tabbar-h);
         overflow: hidden;
@@ -158,6 +151,9 @@ html.has-shell {
         align-items: center;
         gap: 6px;
         min-width: 0;
+    }
+    .mb-row-wrap {
+        flex-wrap: wrap;
     }
     .mb-grow {
         flex: 1;
@@ -581,6 +577,10 @@ html.has-shell {
         &.is-picked {
             fill: var(--ink);
         }
+        &:focus-visible {
+            outline: none;
+            stroke-width: 6;
+        }
     }
     .mb-ring {
         cursor: pointer;
@@ -950,7 +950,7 @@ html.has-shell {
 }
 
 /* On a computer: the tabs on the left, each view in the width it has */
-html.has-shell:not(.is-compact) {
+html:not(.is-compact) {
     --tabbar-h: 0px;
     --spectrum-h: clamp(48px, 13vh, 150px);
 

@@ -46,7 +46,7 @@ const NOTE_KEY_ORDER = [
     'euclideanFill',
     'euclideanRotation',
     'pos',
-    // Per-note arpeggio overrides owned by the note editor. Not playback data
+    // Per-note arpeggio overrides kept for the files that carry them. Not playback data
     // (NOTE_DEFAULTS holds undefined), but they must survive the compact
     // encoding — leaving them out silently reverted every arpeggio on reload.
     '_arpScale',
@@ -87,8 +87,8 @@ const NOTE_KEY_ORDER = [
  * @property {number} arpTriggerProbability - Probability of arpeggio trigger (0-1). Default: 1
  * @property {number} euclideanFill         - Euclidean pulses k over the span to the next note, base note included (0-16, 0=disabled). Default: 0 (disabled)
  * @property {number} euclideanRotation     - Phase offset of the euclidean pattern in steps (0-15). Default: 0
- * @property {string|undefined} [_arpScale] - arpeggio scale override (note editor only)
- * @property {string|undefined} [_arpType]   - arpeggio direction override (note editor only)
+ * @property {string|undefined} [_arpScale] - arpeggio scale override (kept for the files that carry it)
+ * @property {string|undefined} [_arpType]   - arpeggio direction override (kept for the files that carry it)
  * @property {number} lengthSteps           - How long the note is held, in steps of its track (fractions
  *                                          allowed): a synth note is released and a MIDI note
  *                                          ends there; a sample plays to its own end. Read it
@@ -119,9 +119,9 @@ export const NOTE_DEFAULTS = {
     euclideanFill: 0,
     euclideanRotation: 0,
     pos: 0,
-    /** @type {string|undefined} arpeggio scale override (note editor only) */
+    /** @type {string|undefined} arpeggio scale override (kept for the files that carry it) */
     _arpScale: undefined,
-    /** @type {string|undefined} arpeggio direction override (note editor only) */
+    /** @type {string|undefined} arpeggio direction override (kept for the files that carry it) */
     _arpType: undefined,
     lengthSteps: 1,
 }

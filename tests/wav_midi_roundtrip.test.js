@@ -44,7 +44,7 @@ import { PARAM_SETS } from './helpers/make_pattern.js'
  * Chromium race (which would retry and then throw) — these tests assert the WAV
  * structure, not its samples.
  */
-const exporter = () => new WavExporter({ expectAudio: false })
+const exporter = () => new WavExporter({ soundRegistry, expectAudio: false })
 
 // Mock OfflineAudioContext
 class MockOfflineAudioContext {

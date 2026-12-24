@@ -117,6 +117,19 @@ function copyNoteProps(note, sourceNote, track) {
     return note
 }
 
+/** Where a note is and its pitch, 0 for what is not a number. @param {Record<string, any>} sourceNote */
+function readPlace(sourceNote) {
+    const place = {}
+    for (const key of ['beat', 'beatStep', 'pitch']) {
+        const value = Number(sourceNote[key] ?? 0)
+        place[key] = Number.isFinite(value) ? value : 0
+        if (place[key] !== value) {
+            logger.warn('PatternImport', `Invalid ${key} replaced with 0`, sourceNote[key])
+        }
+    }
+    return /** @type {{beat: number, beatStep: number, pitch: number}} */ (place)
+}
+
 /**
  * Import a pattern from a JSON object.
  * Pure function that returns the imported pattern — does not mutate appState.
@@ -184,53 +197,12 @@ export function importPatternFromJson(rawPattern, addPattern, addTrack, addNote)
             continue
         }
 
-        if (isCompactFormat(sourceTrack)) {
-            for (const arr of notes) {
-                const sourceNote = compactArrayToNote(arr, noteKeys)
-                const rawBeat = Number(sourceNote.beat ?? 0)
-                const rawBeatStep = Number(sourceNote.beatStep ?? 0)
-                const rawPitch = Number(sourceNote.pitch ?? 0)
-                const beat = Number.isFinite(rawBeat) ? rawBeat : 0
-                const beatStep = Number.isFinite(rawBeatStep) ? rawBeatStep : 0
-                const pitch = Number.isFinite(rawPitch) ? rawPitch : 0
-                if (beat !== rawBeat || beatStep !== rawBeatStep || pitch !== rawPitch) {
-                    logger.warn('PatternImport', 'Invalid note values replaced with 0 in compact format', {
-                        beat: sourceNote.beat,
-                        beatStep: sourceNote.beatStep,
-                        pitch: sourceNote.pitch,
-                        replaced: {
-                            beat: beat !== rawBeat,
-                            beatStep: beatStep !== rawBeatStep,
-                            pitch: pitch !== rawPitch,
-                        },
-                    })
-                }
-                const note = addNote(track, beat, beatStep, pitch)
-                copyNoteProps(note, sourceNote, track)
-            }
-        } else {
-            for (const sourceNote of Object.values(notes)) {
-                const rawBeat = Number(sourceNote.beat ?? 0)
-                const rawBeatStep = Number(sourceNote.beatStep ?? 0)
-                const rawPitch = Number(sourceNote.pitch ?? 0)
-                const beat = Number.isFinite(rawBeat) ? rawBeat : 0
-                const beatStep = Number.isFinite(rawBeatStep) ? rawBeatStep : 0
-                const pitch = Number.isFinite(rawPitch) ? rawPitch : 0
-                if (beat !== rawBeat || beatStep !== rawBeatStep || pitch !== rawPitch) {
-                    logger.warn('PatternImport', 'Invalid note values replaced with 0 in imported note', {
-                        beat: sourceNote.beat,
-                        beatStep: sourceNote.beatStep,
-                        pitch: sourceNote.pitch,
-                        replaced: {
-                            beat: beat !== rawBeat,
-                            beatStep: beatStep !== rawBeatStep,
-                            pitch: pitch !== rawPitch,
-                        },
-                    })
-                }
-                const note = addNote(track, beat, beatStep, pitch)
-                copyNoteProps(note, sourceNote, track)
-            }
+        const sourceNotes = isCompactFormat(sourceTrack)
+            ? notes.map((values) => compactArrayToNote(values, noteKeys))
+            : Object.values(notes)
+        for (const sourceNote of sourceNotes) {
+            const { beat, beatStep, pitch } = readPlace(sourceNote)
+            copyNoteProps(addNote(track, beat, beatStep, pitch), sourceNote, track)
         }
     }
 

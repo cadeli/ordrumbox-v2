@@ -56,10 +56,11 @@ orDrumbox is a browser-based beat maker and step sequencer. It provides a creati
 ## Getting Started
 
 1. Click **Start** on the waiting screen.
-2. Choose a pattern and a drumkit with the **Pattern** and **Drumkit** dropdowns of the toolbar.
+2. Choose a pattern and a drumkit in the header.
 3. Press **▶** (or Space) to play.
-4. Click an empty cell of the grid to add a note. Click a note to select and edit it, and click it again to delete it.
-5. Click a track name to edit its sound, effects and loop.
+4. On a wide screen, open **Pattern** and click an empty cell of the grid to add a note. Click a note to select it, drag it to change its velocity or pitch, and click it again to delete it. On a phone, place the notes in **Beat**.
+5. Shape the sound of a track in **Sound**, its level and effects in **Mix**.
+6. **⚙ Setup** opens MIDI files and your own sounds, connects a MIDI device, and saves or erases your data.
 
 The keys **Q–P** play the first 10 tracks and **1–9** mute tracks 1–9.
 
@@ -133,13 +134,8 @@ MasterGain: 1.0
 
 orDrumbox is maintained by the community under the [MIT License](LICENSE).
 
-The bundled UI display font **Press Start 2P** by CodeMan38 is not covered by
-that licence: © 2012 The Press Start 2P Project Authors (cody@zone38.net), with
-Reserved Font Name "Press Start 2P", licensed under the **SIL Open Font License
-1.1**. The full license text ships with the font binary in
-[`src/ui/fonts/OFL-PressStart2P.txt`](src/ui/fonts/OFL-PressStart2P.txt).
-
-The font of the Cartoon scheme, **Maple Mono**, is under the same license:
+The bundled font **Maple Mono** is not covered by that license. It is under the
+**SIL Open Font License 1.1**:
 [`src/ui/fonts/OFL-MapleMono.txt`](src/ui/fonts/OFL-MapleMono.txt).
 
 ---

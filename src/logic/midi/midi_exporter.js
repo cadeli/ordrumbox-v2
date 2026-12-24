@@ -260,10 +260,4 @@ export default class MidiExporter {
         for (const chunk of trackChunks) allBytes.push(...chunk)
         return new Uint8Array(allBytes)
     }
-
-    /** Same as export(), as a file content. */
-    exportBlob(pattern, options = {}) {
-        const bytes = this.export(pattern, options)
-        return new Blob([/** @type {BlobPart} */ (bytes)], { type: 'audio/midi' })
-    }
 }

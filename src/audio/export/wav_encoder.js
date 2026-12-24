@@ -1,8 +1,8 @@
 import { clamp } from '../../core/numbers.js'
-/** @param {AudioBuffer} abuffer @returns {Blob} */
-export function bufferToWav(abuffer) {
+/** @param {AudioBuffer} abuffer @param {number} [frameCount] how many of its frames to keep @returns {Blob} */
+export function bufferToWav(abuffer, frameCount = abuffer.length) {
     const channelCount = abuffer.numberOfChannels,
-        length = abuffer.length * channelCount * 2 + 44,
+        length = frameCount * channelCount * 2 + 44,
         buffer = new ArrayBuffer(length),
         view = new DataView(buffer),
         channels = []

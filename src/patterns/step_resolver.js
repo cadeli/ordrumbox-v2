@@ -7,12 +7,11 @@ import { getNoteAbsoluteStep } from '../core/notes.js'
 /**
  * Single source of truth for "where does a note's sub-note span end?" —
  * used by the flat-note recompute (audio, WAV export, MIDI export) and by
- * the pattern grid / piano roll ghost rendering.
+ * the pattern grid ghost rendering.
  *
  * ── Cache strategy (ONE rule, no invalidation point to remember) ────────────
  * A resolver owns its occupied-set snapshot and lives exactly ONE pass:
- * one flat-note recompute, one grid render, one piano-roll render or
- * illumination frame. Callers create it with `createStepResolver(track)` at
+ * one flat-note recompute, one grid render or illumination frame. Callers create it with `createStepResolver(track)` at
  * the start of the pass and drop it at the end.
  *
  * Nothing is stored on the track, so a mutation of `track.notes` (membership,

@@ -39,80 +39,63 @@ export default class KeyboardSection {
 
         if (isTextEntry(e.target)) return
 
-        const isMod = e.ctrlKey || e.metaKey
-        const keyC = e.key === 'c' || e.key === 'C' || e.code === 'KeyC'
-        const keyV = e.key === 'v' || e.key === 'V' || e.code === 'KeyV'
+        if (e.ctrlKey || e.metaKey) return this.#onClipboardKey(e, pattern, tracks)
 
-        if (isMod && keyC) {
-            e.preventDefault()
-            if (e.shiftKey) this.#editor.clipboardSection.copyTrack(tracks)
-            else if (this.#editor.gridSelection.rowIdx !== -1) this.#editor.clipboardSection.copyStep(tracks)
-            else this.#editor.clipboardSection.copyTrack(tracks)
-            return
-        }
-        if (isMod && keyV) {
-            e.preventDefault()
-            if (e.shiftKey) this.#editor.clipboardSection.pasteTrack(pattern, tracks)
-            else this.#editor.clipboardSection.pasteClipboard(pattern, tracks)
-            return
-        }
-        if (isMod) return
-
+        const selection = this.#editor.gridSelection
         if (e.key === 'Escape') {
             e.preventDefault()
-            this.#editor.gridSelection.reset()
+            selection.reset()
             this.#editor.applySelection()
             return
         }
 
-        const selection = this.#editor.gridSelection
         selection.ensureCursor()
-
-        const isArrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown'
-        if (isArrow) {
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault()
             // Shift+Arrow has two meanings, told apart by what the cursor is on:
             // a note the mouse picked is nudged (velocity / pitch), anything
             // else keeps extending the range selection for a range delete.
-            if (e.shiftKey && this.#nudgeSelectedNote(e.key.slice(5))) {
-                e.preventDefault()
-                return
-            }
-            if (e.shiftKey) selection.startRange()
-            else selection.endRange()
+            if (e.shiftKey && this.#nudgeSelectedNote(e.key.slice(5))) return
+            this.#moveCursor(e, pattern, tracks)
+            this.#showCursor(tracks)
+        } else if (e.key === 'Enter') {
+            e.preventDefault()
+            this.handleNoteEnter(tracks[selection.rowIdx])
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault()
+            if (selection.rangeAnchor) this.#editor.selection.handleRangeDelete(tracks, pattern)
+            else this.handleNoteDelete(tracks)
         }
+    }
 
-        const stepsPerBeat = tracks[selection.rowIdx]?.stepsPerBeat ?? 4
-        const beatCount = pattern.beatCount ?? 4
-
-        switch (e.key) {
-            case 'ArrowRight':
-            case 'ArrowLeft':
-                e.preventDefault()
-                selection.stepCursor(e.key === 'ArrowRight' ? 1 : -1, stepsPerBeat, beatCount)
-                break
-            case 'ArrowUp':
-            case 'ArrowDown':
-                e.preventDefault()
-                selection.stepRow(e.key === 'ArrowDown' ? 1 : -1, tracks.length)
-                break
-            case 'Enter':
-                e.preventDefault()
-                {
-                    const track = tracks[selection.rowIdx]
-                    if (!track) return
-                    this.handleNoteEnter(track)
-                    break
-                }
-            case 'Delete':
-            case 'Backspace':
-                e.preventDefault()
-                if (selection.rangeAnchor) this.#editor.selection.handleRangeDelete(tracks, pattern)
-                else this.handleNoteDelete(tracks)
-                return
-            default:
-                return
+    /** Ctrl/⌘+C and V: the step under the cursor, or with Shift the whole track. */
+    #onClipboardKey(e, pattern, tracks) {
+        const { clipboardSection, gridSelection } = this.#editor
+        const isKey = (letter) => e.key.toLowerCase() === letter || e.code === `Key${letter.toUpperCase()}`
+        if (isKey('c')) {
+            e.preventDefault()
+            if (e.shiftKey || gridSelection.rowIdx === -1) clipboardSection.copyTrack(tracks)
+            else clipboardSection.copyStep(tracks)
+        } else if (isKey('v')) {
+            e.preventDefault()
+            if (e.shiftKey) clipboardSection.pasteTrack(pattern, tracks)
+            else clipboardSection.pasteClipboard(pattern, tracks)
         }
+    }
 
+    /** One step or one row, extending the range while Shift is held. */
+    #moveCursor(e, pattern, tracks) {
+        const selection = this.#editor.gridSelection
+        if (e.shiftKey) selection.startRange()
+        else selection.endRange()
+        const direction = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') selection.stepRow(direction, tracks.length)
+        else selection.stepCursor(direction, tracks[selection.rowIdx]?.stepsPerBeat ?? 4, pattern.beatCount ?? 4)
+    }
+
+    /** Turns to the page of the cursor, and selects and plays the note it is on. */
+    #showCursor(tracks) {
+        const selection = this.#editor.gridSelection
         const track = tracks[selection.rowIdx]
         if (!track) return
 
@@ -127,7 +110,7 @@ export default class KeyboardSection {
         // is still range selection.
         selection.selectNote(selection.rowIdx, note)
         this.#editor.applySelection()
-        this.#editor.selection.announceCursor(track, note)
+        if (note) this.#editor.serviceRegistry.seq?.simpleBeep(selection.rowIdx, note)
     }
 
     /**
@@ -190,7 +173,7 @@ export default class KeyboardSection {
         selection.selectNote(rowIdx, selected)
         if (!note) this.#editor.updateTrackCellsInPlace(rowIdx, track, pattern)
         this.#editor.applySelection()
-        this.#editor.selection.announceCursor(track, selected)
+        this.#editor.serviceRegistry.seq?.simpleBeep(rowIdx, selected)
     }
 
     /** @param {import('../../model/track_schema.js').Track[]} tracks */

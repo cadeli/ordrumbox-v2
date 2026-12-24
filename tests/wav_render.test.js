@@ -314,7 +314,7 @@ describe('real render — orDrumbox pattern', () => {
             ],
         }
 
-        const exporter = new WavExporter()
+        const exporter = new WavExporter({ soundRegistry })
         const blob = await exporter.exportPatternToWav(pattern, 1)
         expect(blob.type).toBe('audio/wav')
 

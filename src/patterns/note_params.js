@@ -13,7 +13,7 @@ export default class NoteParams {
      * are grouped on: the note at `beatStep % resolution === 1` is the one that
      * gets pushed late. 1 = straight (nothing is ever off-beat), 2 = every other
      * step, 4 = every fourth. It used to be hardcoded to 2, which made the knob
-     * (editable in the track editor, persisted, undoable) do nothing.
+     * (persisted, undoable) do nothing.
      *
      * @param {{beatStep?: number}} note
      * @param {number} secondsPerTick  Sequencer tick duration (a beat is TICK of them)
@@ -63,9 +63,5 @@ export default class NoteParams {
             track.swingResolution,
             track.swingAmount,
         )
-    }
-
-    static tickToTime(tick, tickCountForPattern, patternDuration) {
-        return (tick / tickCountForPattern) * patternDuration
     }
 }

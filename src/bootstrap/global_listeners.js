@@ -1,7 +1,7 @@
 import { showToast } from '../core/notify.js'
+import DeferredSave from '../core/deferred_save.js'
 import { clamp, toFiniteNumber } from '../core/numbers.js'
-import { isMobileViewport, usesShell } from '../core/constants.js'
-import { isLandscape, watchOrientation } from '../core/device.js'
+import { isMobileViewport } from '../core/constants.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { logger } from '../core/logger.js'
 import { EVENTS } from '../core/events.js'
@@ -36,6 +36,7 @@ async function enterLandscapeFullscreen() {
  * @param {object} deps
  * @param {() => import('../logic/commands/commander.js').default} deps.getCmd
  * @param {() => import('../logic/sequencer.js').default} deps.getSeq
+ * @param {() => import('../logic/history_manager.js').default} [deps.getHistory]
  * @param {() => typeof import('../patterns/flat_notes.js')} [deps.getFlatNotes]
  * @param {() => import('../loader/resources_loader.js').default} [deps.getResourcesLoader]
  * @param {() => import('../audio/engine.js').default|null} [deps.getAudioEngine]
@@ -44,25 +45,25 @@ async function enterLandscapeFullscreen() {
  * @param {(data: unknown, filename: string) => void} [deps.downloadJson]
  */
 export function initGlobalListeners(deps) {
-    // Device/orientation classes: `html.is-compact` mirrors isMobileViewport()
-    // so the CSS (converted media queries) and the JS verdict can never
-    // diverge — updated synchronously on every resize (no debounce), while
-    // ORIENTATION_CHANGE (debounced, flip only) drives layout re-application.
+    // `html.is-compact` mirrors isMobileViewport(), so the CSS (converted media
+    // queries) and the JS verdict can never diverge.
     const syncDeviceClasses = () => {
         document.documentElement.classList.toggle('is-compact', isMobileViewport())
-        document.documentElement.classList.toggle('has-shell', usesShell())
-        document.documentElement.dataset.orientation = isLandscape() ? 'landscape' : 'portrait'
     }
     syncDeviceClasses()
     window.addEventListener('resize', syncDeviceClasses)
-    watchOrientation(({ landscape }) => {
-        syncDeviceClasses()
-        playbackEvents.emit(EVENTS.ORIENTATION_CHANGE, { landscape })
-    })
 
     window.addEventListener('unhandledrejection', (event) => {
         logger.error('Main', 'Unhandled promise rejection', event.reason)
         showToast('Unexpected error: ' + (event.reason?.message ?? event.reason), 'error')
+    })
+
+    // Chromium drops what is written from `pagehide` on when the page is left, so a reload is
+    // answered at `beforeunload`; a phone may close a page in the background without telling.
+    window.addEventListener('beforeunload', () => DeferredSave.flushAll())
+    window.addEventListener('pagehide', () => DeferredSave.flushAll())
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') DeferredSave.flushAll()
     })
 
     if (window.orientation > 1) {
@@ -93,29 +94,6 @@ export function initGlobalListeners(deps) {
             showToast('Audio engine unavailable — synth and effects disabled', 'error')
         }
     })
-
-    // --tb-h drives the panel offsets below the fixed toolbar. #tb is rendered
-    // after this module runs, so watch for its insertion before observing it.
-    const watchToolbarHeight = (el) => {
-        const setHeight = () => {
-            document.documentElement.style.setProperty('--tb-h', `${Math.round(el.getBoundingClientRect().height)}px`)
-        }
-        const ro = new ResizeObserver(setHeight)
-        ro.observe(el)
-        setHeight()
-    }
-    const tbEl = document.getElementById('tb')
-    if (tbEl) {
-        watchToolbarHeight(tbEl)
-    } else if (document.body) {
-        const mo = new MutationObserver(() => {
-            const el = document.getElementById('tb')
-            if (!el) return
-            mo.disconnect()
-            watchToolbarHeight(el)
-        })
-        mo.observe(document.body, { childList: true, subtree: true })
-    }
 
     // Delegated range-slider arrow-key stepping — tested by tests/bootstrap_global_listeners.test.js
     document.addEventListener('keydown', (e) => {
@@ -158,6 +136,7 @@ export function initGlobalListeners(deps) {
     initKeyboardShortcuts({
         getCmd: deps.getCmd,
         getSeq: deps.getSeq,
+        getHistory: deps.getHistory,
         getFlatNotes: deps.getFlatNotes,
         getResourcesLoader: deps.getResourcesLoader,
         getAudioEngine: deps.getAudioEngine,
