@@ -188,6 +188,150 @@ test('the wheel adds a note, edits it and takes it away', async ({ page }) => {
     expect((await noteAt()).pitch).toBeGreaterThan(0)
 })
 
+test('a picked note has its trigger, repeats, euclidean hits and arpeggio, heard and undone', async ({ page }) => {
+    await page.evaluate(() => {
+        const { serviceRegistry, appState, playbackEvents } = window.__e2e
+        const [track] = appState.selectedPattern.tracks
+        serviceRegistry.cmd.cleanTrack(track)
+        serviceRegistry.cmd.addNote(track, 0, 0)
+        playbackEvents.emit('trackSelect', { track, trackIdx: 0 })
+    })
+    await open(page, 'circle')
+    await page.locator('.mb-step[data-step="0"]').tap()
+    const note = async () => (await patternOf(page)).tracks[0].notes[0]
+    /** What the pattern plays of the note: its ticks and pitches. */
+    const hits = () =>
+        page.evaluate(async () => {
+            const { recomputeFlatNotes } = await import('/src/patterns/pattern_engine.js')
+            const pattern = window.__e2e.appState.selectedPattern
+            const [track] = pattern.tracks
+            const flat = recomputeFlatNotes({ beatCount: pattern.beatCount, tracks: [track] }, 0)
+            const first = [...flat.entries()].sort(([a], [b]) => a - b)
+            return first.map(([tick, [{ note }]]) => [tick, note.pitch])
+        })
+    const tab = (id) => page.locator(`[data-note-tab="${id}"]`)
+    const turn = async (id, key, times = 1) => {
+        const knob = page.locator(`.mb-circle [data-or-knob="mb-note-${id}"]`)
+        await knob.focus()
+        for (let i = 0; i < times; i++) await page.keyboard.press(key)
+    }
+
+    // each tab holds in the screen, and none moves the wheel
+    const wheelAt = () => page.locator('.mb-wheel').evaluate((el) => el.getBoundingClientRect().toJSON())
+    const wheel = await wheelAt()
+    await tab('trig').tap()
+    await turn('prob', 'ArrowDown', 3)
+    await turn('every', 'ArrowUp')
+    await turn('pos', 'ArrowUp')
+    expect(await note()).toMatchObject({ prob: 0.97, every: 2, pos: 1 })
+    await expect(tab('trig')).toHaveClass(/is-set/)
+    // back to its defaults: every pass plays it
+    for (const id of ['prob', 'every', 'pos']) await page.locator(`[data-or-knob="mb-note-${id}"]`).dblclick()
+    expect(await note()).toMatchObject({ prob: 1, every: 1, pos: 0 })
+    await expect(tab('trig')).not.toHaveClass(/is-set/)
+
+    await tab('retrig').tap()
+    await turn('retriggerCount', 'ArrowUp', 2)
+    await turn('rate', 'ArrowUp', 7)
+    expect((await hits()).slice(0, 3)).toEqual([0, 8, 16].map((tick) => [tick, 0]))
+    await page.locator('[data-or-knob="mb-note-retriggerCount"]').dblclick()
+
+    await tab('eucl').tap()
+    const alone = (await hits()).length
+    await turn('euclideanFill', 'ArrowUp', 4)
+    expect((await hits()).length).toBeGreaterThan(alone)
+    await page.locator('[data-or-knob="mb-note-euclideanFill"]').dblclick()
+    expect((await hits()).length).toBe(alone)
+
+    await tab('arp').tap()
+    const scale = page.getByLabel('Scale of the arpeggio')
+    await expect(scale).toBeHidden()
+    await page.getByLabel('Arpeggio', { exact: true }).selectOption('up')
+    await scale.selectOption('major')
+    // three tones and four hits, one step apart
+    expect((await hits()).slice(0, 4).map(([, pitch]) => pitch)).toEqual([0, 2, 4, 0])
+    await turn('arp-tones', 'ArrowUp')
+    expect((await note()).arp).toEqual({ intervals: [0, 2, 4, 5], mode: 'up' })
+    await page.getByLabel('Arpeggio', { exact: true }).selectOption('down')
+    expect((await hits()).slice(0, 4).map(([, pitch]) => pitch)).toEqual([5, 4, 2, 0])
+    await undo(page)
+    await expect(page.getByLabel('Arpeggio', { exact: true })).toHaveValue('up')
+    await page.getByLabel('Arpeggio', { exact: true }).selectOption('off')
+    expect((await note()).arp).toBeNull()
+
+    // tones of no scale keep their name and their place when only the direction changes
+    await page.evaluate(() => {
+        const { serviceRegistry, appState, playbackEvents } = window.__e2e
+        const [track] = appState.selectedPattern.tracks
+        serviceRegistry.cmd.updateNote(track, track.notes[0], { arp: [0, 1, 13], _arpScale: undefined })
+        playbackEvents.emit('noteChange', { track })
+    })
+    await expect(scale).toHaveValue('')
+    await page.getByLabel('Arpeggio', { exact: true }).selectOption('updown')
+    expect((await note()).arp).toEqual({ intervals: [0, 1, 13], mode: 'updown' })
+    expect(await wheelAt()).toEqual(wheel)
+
+    for (const [width, height] of [
+        [412, 839],
+        [360, 600],
+        [839, 412],
+        [1280, 800],
+    ]) {
+        await page.setViewportSize({ width, height })
+        for (const id of ['note', 'trig', 'retrig', 'eucl', 'arp']) {
+            await tab(id).tap()
+            const spill = await page.locator('.mb-note').evaluate((card) => {
+                const { left, right } = card.getBoundingClientRect()
+                const inside = [...card.querySelectorAll('button, select, .or-knob')].filter((el) => el.offsetWidth)
+                const boxes = inside.map((el) => el.getBoundingClientRect())
+                return Math.max(...boxes.map((box) => Math.max(left - box.left, box.right - right)))
+            })
+            expect(spill, `${id} at ${width}`).toBeLessThanOrEqual(0)
+        }
+    }
+})
+
+test('a track loops at the step asked for and plays by chance, and shows every note it plays', async ({ page }) => {
+    await page.evaluate(() => {
+        const { serviceRegistry, appState, playbackEvents } = window.__e2e
+        const [track] = appState.selectedPattern.tracks
+        serviceRegistry.cmd.cleanTrack(track)
+        serviceRegistry.cmd.updateTrack(track, { auto: false, probability: 1 })
+        serviceRegistry.cmd.addNote(track, 0, 0)
+        serviceRegistry.cmd.addNote(track, 1, 2)
+        playbackEvents.emit('trackSelect', { track, trackIdx: 0 })
+    })
+    await open(page, 'circle')
+    const track = async () => (await patternOf(page)).tracks[0]
+    const knob = (id) => page.locator(`.mb-circle [data-or-knob="mb-track-${id}"]`)
+    const filled = () =>
+        page.locator('.mb-step.is-filled').evaluateAll((els) => els.map((el) => Number(el.dataset.step)))
+    await expect.poll(filled).toEqual([0, 6])
+
+    // its range is the length of the track; right-click asks for a value
+    page.once('dialog', (dialog) => dialog.accept('4'))
+    await knob('loop').click({ button: 'right' })
+    expect((await track()).loopAtStep).toBe(4)
+    // the note past the loop point still plays: it shows, and the repeats around it
+    await expect.poll(filled).toEqual([0, 4, 6, 8, 12])
+    await expect(page.locator('.mb-step[data-step="6"]')).not.toHaveClass(/is-repeat/)
+    await page.locator('.mb-step[data-step="6"]').tap()
+    await page.getByRole('button', { name: 'Delete', exact: true }).tap()
+    await expect.poll(filled).toEqual([0, 4, 8, 12])
+    await undo(page)
+    await undo(page)
+    await expect.poll(filled).toEqual([0, 6])
+
+    await knob('probability').focus()
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown')
+    expect((await track()).probability).toBeCloseTo(0.9)
+    await undo(page)
+    expect((await track()).probability).toBe(1)
+    await page.getByRole('button', { name: /Evolve/ }).tap()
+    await expect(knob('probability')).toBeHidden()
+    await expect(knob('loop')).toBeVisible()
+})
+
 test('the DJ stands in front of his drummer and his guitarist, who play along', async ({ page }) => {
     const players = await page.locator('.mb-player').evaluateAll((els) =>
         els.map((el) => {

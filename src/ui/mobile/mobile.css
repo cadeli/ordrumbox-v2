@@ -546,7 +546,8 @@ html {
     .mb-wheel {
         position: relative;
         align-self: center;
-        width: min(100%, var(--app-vh) - 392px, 520px);
+        /* what is under it is as tall as the settings of a note */
+        width: min(100%, var(--app-vh) - 466px, 520px);
         min-width: 210px;
         aspect-ratio: 1;
         svg {
@@ -642,6 +643,7 @@ html {
     }
     .mb-bar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         min-height: 72px;
@@ -651,10 +653,52 @@ html {
         .mb-key {
             flex: 1 1 auto;
         }
-        b {
-            min-width: 36px;
-            font-size: 16px;
+        .mb-bar-knobs {
+            flex: 1 0 100%;
         }
+    }
+
+    /* The settings of a note: as tall whichever tab shows, or the wheel would move */
+    .mb-note {
+        display: grid;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 14px;
+        background: var(--card);
+        > .mb-row:not(.mb-note-tabs) {
+            min-height: 94px;
+        }
+    }
+    .mb-note-tabs {
+        gap: 4px;
+        b {
+            flex: 0 0 34px;
+            font-size: 15px;
+        }
+        .mb-key {
+            flex: 1 1 auto;
+            min-width: 30px;
+            padding: 4px 2px;
+            position: relative;
+            /* this tab changes how the note plays */
+            &.is-set::after {
+                content: '';
+                position: absolute;
+                top: 4px;
+                right: 4px;
+                width: 7px;
+                height: 7px;
+                border: 1.5px solid var(--ink);
+                border-radius: 50%;
+                background: var(--red);
+            }
+        }
+    }
+    .mb-note-arp {
+        flex: 2 1 90px;
+        min-width: 0;
+        display: grid;
+        gap: 6px;
     }
 
     /* ---- Pads ---- */
@@ -941,8 +985,8 @@ html {
                 width: calc(var(--app-vh) - 150px);
                 min-width: 0;
             }
+            > .mb-note,
             > .mb-bar {
-                flex-wrap: wrap;
                 align-self: start;
             }
         }
@@ -1029,15 +1073,15 @@ html:not(.is-compact) {
 
         .mb-circle {
             display: grid;
-            grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
+            grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 390px;
             column-gap: 24px;
             > .mb-wheel {
                 grid-area: 2 / 1 / 4 / 2;
                 justify-self: center;
                 width: min(100%, var(--app-vh) - var(--spectrum-h) - 210px);
             }
+            > .mb-note,
             > .mb-bar {
-                flex-wrap: wrap;
                 align-self: start;
             }
         }

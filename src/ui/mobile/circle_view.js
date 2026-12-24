@@ -5,12 +5,11 @@ import { appState } from '../../state/app_state.js'
 import { emitNotesChanged, emitTrackChanged } from '../../state/event_bus.js'
 import { BEATS_PER_PAGE, TICK } from '../../core/constants.js'
 import { notesAtStep, stepToBeat } from '../../core/notes.js'
-import { getTrackLoopAtStep, isTrackListFull } from '../../core/tracks.js'
-import { applyNoteEdit } from '../components/note_edit.js'
-import { OrKnob } from '../components/or_knob.js'
-import { pitchToNoteName } from '../components/ui_utils.js'
+import { getTrackLoopAtStep, getTrackStepLength, isTrackListFull } from '../../core/tracks.js'
 import { nextPage, pageCountFor, prevPage } from '../page_nav.js'
-import { addTrackSelect, button, el, face, hueOf, selectedTrack, setPressed } from '../components/view_dom.js'
+import { addTrackSelect, button, el, face, hueOf, percent, selectedTrack, setPressed } from '../components/view_dom.js'
+import { OrKnob } from '../components/or_knob.js'
+import NoteCard from './note_card.js'
 import TrackChips from './track_chips.js'
 
 /** Geometry of the wheel, in units of its 400 × 400 view box. */
@@ -49,14 +48,14 @@ export default class CircleView {
     #page
     #pager
     #trackBar
-    #noteBar
-    #noteName
-    #velocity
-    #pitch
+    #noteCard
     #mute
     #evolve
+    /** Its range is the length of the track: see `#syncLoop()`. @type {OrKnob} */
+    #loop
+    #probability
     #add
-    /** The note whose knobs show. @type {{track: import('../../model/track_schema.js').Track, note: any}|null} */
+    /** The note whose settings show. @type {{track: import('../../model/track_schema.js').Track, note: any}|null} */
     #picked = null
     #turn = -1
     /** The step the keyboard is on, of those of a turn. */
@@ -66,6 +65,10 @@ export default class CircleView {
     constructor(shell) {
         this.#shell = shell
         this.#chips = new TrackChips(shell)
+        this.#noteCard = new NoteCard(shell, {
+            onDelete: () => this.#deletePicked(),
+            onDone: () => this.#pick(null),
+        })
     }
 
     createDOM() {
@@ -85,25 +88,21 @@ export default class CircleView {
         this.#evolve = button('↻ Evolve', { className: 'mb-key' })
         const dice = button('🎲 New line', { className: 'mb-key' })
         const clear = button('Clear', { className: 'mb-key' })
-        this.#trackBar = el('div', { className: 'mb-bar' }, [dice, this.#evolve, this.#mute, clear])
-
-        this.#velocity = new OrKnob({
-            ...{ key: 'mb-note-velocity', label: 'Vel', min: 0, max: 1, step: 0.01, value: 1 },
-            onChange: (value) => this.#editNote('velocity', value),
+        this.#loop = this.#loopKnob(1)
+        this.#probability = new OrKnob({
+            ...{ key: 'mb-track-probability', label: 'Prob', min: 0, max: 1, step: 0.01, value: 1 },
+            format: (v) => `${percent(v)}%`,
+            onChange: (probability) => this.#editTrack({ probability }, 'Probability of'),
         })
-        this.#pitch = new OrKnob({
-            ...{ key: 'mb-note-pitch', label: 'Pitch', min: -24, max: 24, step: 1, value: 0 },
-            onChange: (value) => this.#editNote('pitch', value),
-        })
-        this.#noteName = el('b', {})
-        const remove = button('Delete', { className: 'mb-key' })
-        const done = button('Done', { className: 'mb-key' })
-        this.#noteBar = el('div', { className: 'mb-bar' }, [
-            this.#noteName,
-            this.#velocity.createElement(),
-            this.#pitch.createElement(),
-            remove,
-            done,
+        this.#trackBar = el('div', { className: 'mb-bar' }, [
+            dice,
+            this.#evolve,
+            this.#mute,
+            clear,
+            el('div', { className: 'mb-row mb-bar-knobs' }, [
+                this.#loop.createElement(),
+                this.#probability.createElement(),
+            ]),
         ])
 
         shell.listen(this.#svg, 'click', (event) => this.#onWheel(event))
@@ -111,8 +110,6 @@ export default class CircleView {
         shell.listen(this.#hub, 'pointerdown', () => void shell.seq.simpleBeep(selectedTrack().trackIdx))
         shell.listen(previous, 'click', () => prevPage(shell.cmd))
         shell.listen(next, 'click', () => nextPage(shell.cmd))
-        shell.listen(remove, 'click', () => this.#deletePicked())
-        shell.listen(done, 'click', () => this.#pick(null))
         shell.listen(dice, 'click', () =>
             this.#onTrack((track) => {
                 shell.cmd.randomizeTrack(track, shell.pattern)
@@ -147,8 +144,38 @@ export default class CircleView {
             this.#wheel,
             this.#pager,
             this.#trackBar,
-            this.#noteBar,
+            this.#noteCard.createDOM(),
         ])
+    }
+
+    /** @param {number} max */
+    #loopKnob(max) {
+        return new OrKnob({
+            ...{ key: 'mb-track-loop', label: 'Loop', min: 1, max, step: 1, value: max },
+            format: (v) => `${v} st`,
+            onChange: (value) => this.#editTrack({ loopAtStep: Math.round(value) }, 'Loop of'),
+        })
+    }
+
+    /** @param {Record<string, number>} updates @param {string} what */
+    #editTrack(updates, what) {
+        this.#onTrack((track) => {
+            this.#shell.cmd.updateTrack(track, updates, { desc: `${what} ${track.name}`, coalesce: true })
+            emitNotesChanged(track)
+        })
+    }
+
+    #syncLoop(track) {
+        const loop = getTrackLoopAtStep(track)
+        const max = Math.max(loop, getTrackStepLength(track))
+        if (this.#loop.isAdjusting) return
+        if (this.#loop.max !== max) {
+            const { el: former } = this.#loop
+            this.#loop.destroy()
+            this.#loop = this.#loopKnob(max)
+            former.replaceWith(this.#loop.createElement())
+        }
+        this.#loop.setValue(loop)
     }
 
     leave() {
@@ -164,7 +191,8 @@ export default class CircleView {
 
     /**
      * The steps of a track one turn shows, each with the notes it plays. Past its loop
-     * point a track repeats itself: those steps show, and edit, the ones they repeat.
+     * point a track repeats itself: those steps show, and edit, the ones they repeat,
+     * unless they have notes of their own, which play over the repeated ones.
      */
     #stepsOf(track) {
         const { startBeat, beatCount } = this.#turnBeats()
@@ -172,6 +200,9 @@ export default class CircleView {
         const loop = Math.max(1, getTrackLoopAtStep(track))
         return Array.from({ length: beatCount * stepsPerBeat }, (_, i) => {
             const step = startBeat * stepsPerBeat + i
+            const own = stepToBeat(step, stepsPerBeat)
+            const ownNotes = notesAtStep(track, own.beat, own.beatStep)
+            if (step >= loop && ownNotes.length > 0) return { ...own, isRepeat: false, notes: ownNotes }
             const source = step % loop
             const { beat, beatStep } = stepToBeat(source, stepsPerBeat)
             return { beat, beatStep, isRepeat: step !== source, notes: notesAtStep(track, beat, beatStep) }
@@ -188,7 +219,7 @@ export default class CircleView {
             this.#picked = null
         }
         this.#trackBar.hidden = !track || Boolean(this.#picked)
-        this.#noteBar.hidden = !this.#picked
+        this.#noteCard.sync(this.#picked)
         if (!track) return
 
         this.#wheel.dataset.hue = hueOf(trackIdx)
@@ -201,13 +232,10 @@ export default class CircleView {
         this.#hub.replaceChildren(face(track.name))
         setPressed(this.#mute, Boolean(track.mute))
         setPressed(this.#evolve, Boolean(track.auto || track._toolbarAuto))
-
-        if (this.#picked) {
-            const { note } = this.#picked
-            this.#noteName.textContent = pitchToNoteName(note.pitch ?? 0, track.pitch ?? 0)
-            if (!this.#velocity.isAdjusting) this.#velocity.setValue(note.velocity ?? 1)
-            if (!this.#pitch.isAdjusting) this.#pitch.setValue(note.pitch ?? 0)
-        }
+        this.#syncLoop(track)
+        // the player leaves it out while the track evolves
+        this.#probability.el.hidden = Boolean(track.auto)
+        if (!this.#probability.isAdjusting) this.#probability.setValue(track.probability ?? 1)
     }
 
     #drawWheel(track, trackIdx, tracks) {
@@ -353,14 +381,6 @@ export default class CircleView {
     #pick(picked) {
         this.#picked = picked
         this.sync()
-    }
-
-    #editNote(key, value) {
-        if (!this.#picked) return
-        const { track, note } = this.#picked
-        const { trackIdx } = selectedTrack()
-        if (applyNoteEdit({ registry: this.#shell.registry, track, trackIdx, note, key, value }))
-            emitNotesChanged(track)
     }
 
     #deletePicked() {

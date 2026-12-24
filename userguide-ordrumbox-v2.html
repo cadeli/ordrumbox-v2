@@ -350,8 +350,8 @@
             <ul>
                 <li>Tap an empty step to add a note.</li>
                 <li>
-                    Tap a note to pick it: the <strong>Vel</strong> (velocity) and <strong>Pitch</strong> knobs,
-                    <strong>Delete</strong> and <strong>Done</strong> appear. Tap it again to delete it.
+                    Tap a note to pick it: its settings appear under the wheel, on five tabs. <strong>✓</strong> closes
+                    them. Tap the note again to delete it.
                 </li>
                 <li>
                     A track shorter than the pattern repeats itself. The repeated steps are drawn lighter, and editing
@@ -359,6 +359,50 @@
                 </li>
                 <li><strong>◀ ▶</strong> show the other beats of a pattern longer than one turn, which is 4 beats.</li>
             </ul>
+            <table>
+                <tr>
+                    <th>Tab</th>
+                    <th>What it sets on the picked note</th>
+                </tr>
+                <tr>
+                    <td>Note</td>
+                    <td>
+                        Velocity, pitch, pan, and the length a synth or MIDI note is held, in steps.
+                        <strong>Delete</strong> removes the note.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Trig</td>
+                    <td>
+                        <strong>Prob</strong>: the chance that the note plays. <strong>Cycle</strong>: play it once
+                        every N passes of the pattern. <strong>Shift</strong>: which of these passes.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Retrig</td>
+                    <td>
+                        <strong>Hits</strong>: how many times the note is played, the first one included.
+                        <strong>Rate</strong>: the time between two hits, in steps. <strong>Prob</strong>: the chance of
+                        each repeat.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Eucl</td>
+                    <td>
+                        <strong>Pulses</strong>: hits spread evenly up to the next note. <strong>Rotate</strong>: moves
+                        them along. <strong>Prob</strong>: the chance of each one.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Arp</td>
+                    <td>
+                        The direction of the arpeggio, its scale and how many <strong>Tones</strong> of it are used.
+                        <strong>Hits</strong> and <strong>Rate</strong> are those of the Retrig tab: they say how many
+                        notes the arpeggio plays, and how fast.
+                    </td>
+                </tr>
+            </table>
+            <p>A red dot on a tab tells that it changes how the note plays. Double-click a knob to reset it.</p>
             <table>
                 <tr>
                     <th>Key</th>
@@ -379,6 +423,20 @@
                 <tr>
                     <td>Clear</td>
                     <td>Removes all its notes.</td>
+                </tr>
+                <tr>
+                    <td>Loop</td>
+                    <td>
+                        The step it starts again from: at 4, its first four steps are repeated. Notes placed further on
+                        still play, once per pass.
+                    </td>
+                </tr>
+                <tr>
+                    <td>Prob</td>
+                    <td>
+                        The chance that each of its notes plays, on top of that of the note. Not used, so not shown,
+                        while the track evolves.
+                    </td>
                 </tr>
             </table>
 
