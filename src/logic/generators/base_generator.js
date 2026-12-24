@@ -99,13 +99,15 @@
  */
 
 /**
- * Tonal centre + scale a melodic generator plays in.
- * @typedef {{root: number, scale: string|null}} Harmony
+ * What a melodic generator plays: the root of the chord, in a scale built on `key`
+ * (on the root when there is no key).
+ * @typedef {{root: number, scale: string|null, key?: number}} Harmony
  */
 import { soundRegistry } from '../../state/sound_registry.js'
 import { TRACK_VALUE_RANGES } from '../../model/track_schema.js'
 import { clamp } from '../../core/numbers.js'
 import { pickRandom } from '../../core/random.js'
+import { scaleFitter } from '../../patterns/scale_fit.js'
 
 export default class BaseGenerator {
     #toneThreshold = 6
@@ -177,6 +179,32 @@ export default class BaseGenerator {
         const scale = context.scale ?? 1
         const result = clamp((base + accent + ghost + variationBoost + randomOffset) * scale, min, max)
         return context.toFixed !== false ? Number(result.toFixed(2)) : result
+    }
+
+    /**
+     * Brings the notes of a line, and their arpeggios, into the scale of the harmony: the
+     * variants are written with fixed intervals and passing notes. Two notes of a chord
+     * that become the same are played once.
+     * @param {import('../../model/track_schema.js').Track} track
+     * @param {Harmony} harmony
+     */
+    fitToHarmony = (track, { root = 0, key = root, scale }) => {
+        const fit = scale ? scaleFitter({ key, scale }) : null
+        if (!fit) return
+        const heard = new Set()
+        track.notes = track.notes.filter((note) => {
+            const pitch = fit(note.pitch ?? 0)
+            const place = `${note.beat}:${note.beatStep}:${pitch}`
+            if (heard.has(place)) return false
+            heard.add(place)
+            const { arp } = note
+            if (arp?.intervals) {
+                const intervals = arp.intervals.map((interval) => fit(pitch + interval) - pitch)
+                note.arp = { ...arp, intervals: [...new Set(intervals)] }
+            }
+            note.pitch = pitch
+            return true
+        })
     }
 
     /** Sets the track's single loop field: the loop length in steps. */

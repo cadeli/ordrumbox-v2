@@ -165,6 +165,7 @@ export default class MelodyGenerator extends BaseGenerator {
                 (phrase) => phrase.ghost === true,
                 density,
             )
+            this.fitToHarmony(melodyTrack, harmony)
             this.applyLoopPoint(melodyTrack, config)
             return
         }
@@ -203,6 +204,7 @@ export default class MelodyGenerator extends BaseGenerator {
             }
         }
 
+        this.fitToHarmony(melodyTrack, harmony)
         this.applyLoopPoint(melodyTrack, config)
     }
 

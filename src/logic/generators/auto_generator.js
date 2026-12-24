@@ -1,5 +1,6 @@
 import { appState } from '../../state/app_state.js'
 import { clamp } from '../../core/numbers.js'
+import { tonalityOf } from '../../patterns/scale_fit.js'
 import { detectTrackType, MELODIC_TYPES } from '../../core/drum_taxonomy.js'
 import { isTrackListFull, shownTrackIdxs } from '../../core/tracks.js'
 import CowbellGenerator from './cowbell_generator.js'
@@ -97,11 +98,10 @@ export default class AutoGenerator {
      * generation lands in a different key while staying internally coherent.
      */
     /** @param {Partial<Pattern>} pattern @param {string} genre @param {string} sectionName @param {number} [loopInElement] @returns {Harmony} */
-    #resolveHarmony = (pattern, genre, sectionName, loopInElement = 0) => {
+    resolveHarmony = (pattern, genre, sectionName, loopInElement = 0) => {
         const base = this.structureGen.resolveHarmony(genre, sectionName, loopInElement)
-        const offset = pattern?._autoGenKeyOffset ?? 0
-        const scale = pattern?._autoGenScale ?? base.scale
-        return { root: (((base.root + offset) % 12) + 12) % 12, scale }
+        const { key, scale } = tonalityOf(pattern)
+        return { root: (((base.root + key) % 12) + 12) % 12, key, scale }
     }
 
     /**
@@ -135,7 +135,7 @@ export default class AutoGenerator {
             pattern._autoGenScale = options.scale ?? pattern._autoGenScale ?? SongStructure.randomScale()
 
             const firstElement = this.structureGen.getElement(0)
-            const harmony = this.#resolveHarmony(pattern, genre, firstElement.name, firstElement.loopInElement)
+            const harmony = this.resolveHarmony(pattern, genre, firstElement.name, firstElement.loopInElement)
 
             logger.info(
                 AutoGenerator.TAG,
@@ -156,6 +156,9 @@ export default class AutoGenerator {
                     if (config) {
                         logger.info(AutoGenerator.TAG, `  track=${track.name}, variant=${config}`)
                         await this.generateTrack(track, config, this.#randomDensity(track), pattern, harmony)
+                    } else if (options.scale && MELODIC_TYPES.has(detectTrackType(track.name))) {
+                        // a line the new beat keeps follows the scale asked for
+                        this.melodyGen.fitToHarmony(track, harmony)
                     }
                 }
             }
@@ -288,7 +291,7 @@ export default class AutoGenerator {
             const isBreak = element.name === 'break'
             const density =
                 track.autoDensity >= 0 ? track.autoDensity : isSectionEnd ? 0.2 : (SECTION_DENSITY[element.name] ?? 0.7)
-            const harmony = this.#resolveHarmony(pattern, genre, element.name, element.loopInElement)
+            const harmony = this.resolveHarmony(pattern, genre, element.name, element.loopInElement)
 
             logger.info(
                 AutoGenerator.TAG,

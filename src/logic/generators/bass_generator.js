@@ -285,6 +285,7 @@ export default class BassGenerator extends BaseGenerator {
             }
         }
 
+        this.fitToHarmony(bassTrack, harmony)
         this.applyLoopPoint(bassTrack, config)
     }
 

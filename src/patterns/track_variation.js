@@ -126,10 +126,12 @@ function removeNote(flatNotes, flatNote) {
     if (notes.length === 0) flatNotes.delete(flatNote.tick)
 }
 
-function pickPitch(track) {
+/** @param {any} track @param {((pitch: number) => number)|null} fitPitch into the scale of the pattern */
+function pickPitch(track, fitPitch) {
     // pitchRange / pitchScaleLock are Groove props: inert outside auto mode.
     const range = track.auto ? (track.pitchRange ?? 12) : 12
     const raw = Math.floor(Math.random() * (2 * range + 1)) - range
+    if (fitPitch) return fitPitch(raw)
     if (!track.auto || !track.pitchScaleLock) return raw
     const scaleSteps = soundRegistry.scales?.[track.scaleName]?.scaleSteps ?? DEFAULT_MAJOR_SCALE
     const abs = Math.abs(raw)
@@ -148,7 +150,7 @@ function pickPitch(track) {
     return sign * (octave * 12 + best)
 }
 
-function applyOps(flatNotes, track, ops, budget) {
+function applyOps(flatNotes, track, ops, budget, fitPitch) {
     let remaining = budget
 
     for (const op of selectOps(ops, track)) {
@@ -164,7 +166,7 @@ function applyOps(flatNotes, track, ops, budget) {
                 remaining -= op.cost
                 break
             case 'pitch':
-                op.flatNote.note = { ...op.flatNote.note, pitch: pickPitch(track) }
+                op.flatNote.note = { ...op.flatNote.note, pitch: pickPitch(track, fitPitch) }
                 remaining -= op.cost
                 break
             case 'anticipation': {
@@ -304,8 +306,16 @@ function varyNotes(sourceNotes, budget, track) {
 }
 
 export default class TrackVariation {
-    /** @param {Map<number, import('../model/flat_note.js').default[]>} flatNotes @param {import('../model/track_schema.js').Track} track @param {number} tickCountForLoop @param {number} tickCountForPattern @param {number} tick @param {number|null} [variationOverride] */
-    static apply(flatNotes, track, tickCountForLoop, tickCountForPattern, tick, variationOverride = null) {
+    /** @param {Map<number, import('../model/flat_note.js').default[]>} flatNotes @param {import('../model/track_schema.js').Track} track @param {number} tickCountForLoop @param {number} tickCountForPattern @param {number} tick @param {number|null} [variationOverride] @param {((pitch: number) => number)|null} [fitPitch] brings a new pitch into the scale of the pattern */
+    static apply(
+        flatNotes,
+        track,
+        tickCountForLoop,
+        tickCountForPattern,
+        tick,
+        variationOverride = null,
+        fitPitch = null,
+    ) {
         const variation = variationOverride ?? variationBudget(track)
         if (variation <= 0) return
 
@@ -388,7 +398,7 @@ export default class TrackVariation {
                 })
             }
 
-            applyOps(flatNotes, track, ops, budget)
+            applyOps(flatNotes, track, ops, budget, fitPitch)
         }
     }
 

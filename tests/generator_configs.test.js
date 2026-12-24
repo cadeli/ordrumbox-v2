@@ -54,6 +54,35 @@ describe('variants written in minor', () => {
         soundRegistry.scales = previousScales
     })
 
+    it('stay in the scale of the harmony, arpeggios included, whatever the variant and the chord', () => {
+        const key = 2
+        const lines = {
+            BASS: (track, variant, harmony) => new BassGenerator().generateNewBass(track, variant, 1, harmony),
+            PIANO: (track, variant, harmony) =>
+                new MelodyGenerator().generateNewMelody(track, variant, 1, null, harmony),
+        }
+        const variants = {
+            BASS: Object.keys(new BassGenerator().configs),
+            PIANO: Object.keys(new MelodyGenerator().configs),
+        }
+        const strays = new Set()
+        for (const scale of SongStructure.SCALES) {
+            for (const [name, generate] of Object.entries(lines)) {
+                for (const variant of variants[name]) {
+                    const track = normalizeTrack({ name, beatCount: 4, stepsPerBeat: 4 })
+                    generate(track, variant, { root: 9, key, scale })
+                    for (const { pitch, arp } of track.notes) {
+                        for (const interval of [0, ...(arp?.intervals ?? [])]) {
+                            const degree = (((pitch + interval - key) % 12) + 12) % 12
+                            if (!SCALES[scale].scaleSteps.includes(degree)) strays.add(`${scale} ${name} ${variant}`)
+                        }
+                    }
+                }
+            }
+        }
+        expect([...strays]).toEqual([])
+    })
+
     it('never play a major third, sixth or seventh when the pattern imposes no scale', () => {
         const minorSteps = SCALES['natural minor'].scaleSteps
         const pitches = new Set()

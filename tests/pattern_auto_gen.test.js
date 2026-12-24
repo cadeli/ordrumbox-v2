@@ -244,10 +244,10 @@ describe('PatternAutoGen', () => {
     describe('toggleMelodic()', () => {
         function mockStructureGen(structure = { BASS: 'walking' }) {
             return {
+                resolveHarmony: vi.fn(() => 'E-minor'),
                 structureGen: {
                     getRandomGenre: vi.fn(() => 'rock'),
                     getElement: vi.fn(() => ({ name: 'verse', loopInElement: 0 })),
-                    resolveHarmony: vi.fn(() => 'E-minor'),
                     generateStructure: vi.fn(() => structure),
                 },
                 generateTrack: vi.fn(),

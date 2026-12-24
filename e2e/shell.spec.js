@@ -202,13 +202,37 @@ test('the wheel is played from the keyboard, and Space held down plays once', as
     expect(await page.evaluate(() => window.__e2e.serviceRegistry.transport?.isRunning)).toBe(true)
 })
 
-test('every scale the DJ offers is there for the melodies: a missing one plays as major', async ({ page }) => {
+test('a beat asked in a scale has no note out of it, even as its lines evolve', async ({ page }) => {
     await open(page, 'dj')
-    const offered = await page
-        .getByRole('combobox', { name: 'Scale', exact: true })
+    const scales = await page.evaluate(async () => (await fetch('/assets/data/scales.json')).json())
+    const list = (name) => page.getByRole('combobox', { name, exact: true })
+    const offered = await list('Scale')
         .locator('option')
         .evaluateAll((options) => options.map(({ value }) => value).filter(Boolean))
     expect(offered.length).toBeGreaterThan(5)
-    const loaded = await page.evaluate(() => Object.keys(window.__e2e.soundRegistry.scales))
-    expect(offered.filter((scale) => !loaded.includes(scale))).toEqual([])
+    await list('Key').selectOption({ label: 'D' })
+
+    for (const scale of offered) {
+        await list('Scale').selectOption(scale)
+        await page.getByRole('button', { name: 'Make a beat' }).click()
+        await expect(page.locator('.mb-bubble')).not.toHaveText('Hold on…')
+        const line = page.getByRole('button', { name: '↻ Bass' })
+        // it stays on from one beat to the next
+        if ((await line.getAttribute('aria-pressed')) === 'false') await line.click()
+        await expect(line).toHaveAttribute('aria-pressed', 'true')
+
+        const degrees = await page.evaluate(async () => {
+            const { recomputeFlatNotes } = await import('/src/patterns/pattern_engine.js')
+            const { appState } = window.__e2e
+            const heard = Array.from({ length: 20 }, (_, loop) => recomputeFlatNotes(appState.selectedPattern, loop))
+            const pitches = heard
+                .flatMap((flatNotes) => [...flatNotes.values()].flat())
+                .filter(({ track }) => /^(BASS|PIANO|ORGAN)/.test(track.name))
+                .map(({ note }) => note.pitch)
+            return [...new Set(pitches.map((pitch) => (((pitch - 2) % 12) + 12) % 12))]
+        })
+        expect(degrees.length).toBeGreaterThan(0)
+        const strays = degrees.filter((degree) => !scales[scale].scaleSteps.includes(degree))
+        expect(strays, scale).toEqual([])
+    }
 })

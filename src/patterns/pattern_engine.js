@@ -4,6 +4,8 @@ import { getNoteAbsoluteStep, getStepSpacing, stepToTick } from '../core/notes.j
 import FlatNote from '../model/flat_note.js'
 import Defaults from './defaults.js'
 import TrackVariation from './track_variation.js'
+import { scaleFitter, tonalityOf } from './scale_fit.js'
+import { detectTrackType, MELODIC_TYPES } from '../core/drum_taxonomy.js'
 import { TICK } from '../core/constants.js'
 import { computeEuclideanFillPositions } from '../core/euclidean.js'
 import { createStepResolver } from './step_resolver.js'
@@ -300,7 +302,10 @@ export function recomputeFlatNotes(pattern, loop = 0, tick = TICK, drawnInstrume
             }
         }
 
-        TrackVariation.apply(flatNotes, track, tickCountForLoop, tickCountForPattern, tick)
+        // a line that evolves stays in the scale its notes were written in
+        const fitPitch =
+            track.auto && MELODIC_TYPES.has(detectTrackType(track.name)) ? scaleFitter(tonalityOf(pattern)) : null
+        TrackVariation.apply(flatNotes, track, tickCountForLoop, tickCountForPattern, tick, null, fitPitch)
     }
 
     return flatNotes

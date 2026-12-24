@@ -165,11 +165,7 @@ export class PatternAutoGen {
                 if (!pattern._autoGenGenre) pattern._autoGenGenre = autoGen.structureGen.getRandomGenre()
                 const genre = pattern._autoGenGenre
                 const firstElement = autoGen.structureGen.getElement(0)
-                const harmony = autoGen.structureGen.resolveHarmony(
-                    genre,
-                    firstElement.name,
-                    firstElement.loopInElement,
-                )
+                const harmony = autoGen.resolveHarmony(pattern, genre, firstElement.name, firstElement.loopInElement)
                 const structure = autoGen.structureGen.generateStructure(genre)
                 const variant = structure[trackType] ?? preset.defaultVariant
 
