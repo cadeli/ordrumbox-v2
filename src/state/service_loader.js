@@ -22,6 +22,7 @@
  * @typedef {import('../logic/services/drumkit_service.js').DrumkitService} DrumkitServiceService
  * @typedef {import('../logic/services/song_service.js').SongService} SongServiceService
  * @typedef {import('../logic/services/demo_service.js').DemoService} DemoServiceService
+ * @typedef {import('../logic/services/synth_preset_service.js').default} SynthPresetServiceService
  * @typedef {import('../logic/services/audio_import_service.js').default} AudioImportServiceService
  * @typedef {import('../logic/services/midi_import_service.js').default} MidiImportServiceService
  */
@@ -86,6 +87,7 @@ export class ServiceRegistry {
         drumkitService: null,
         songService: null,
         demoService: null,
+        synthPresetService: null,
         audioImportService: null,
         midiImportService: null,
     }
@@ -131,6 +133,8 @@ export class ServiceRegistry {
     songService
     /** @type {DemoServiceService|null} */
     demoService
+    /** @type {SynthPresetServiceService|null} */
+    synthPresetService
     /** @type {AudioImportServiceService|null} */
     audioImportService
     /** @type {MidiImportServiceService|null} */
@@ -275,6 +279,7 @@ export async function initServices() {
         { DemoService },
         { default: AudioImportService },
         { default: MidiImportService },
+        { default: SynthPresetService },
     ] = await Promise.all([
         import('../logic/services/pattern_auto_gen.js'),
         import('../logic/services/drumkit_service.js'),
@@ -282,8 +287,10 @@ export async function initServices() {
         import('../logic/services/demo_service.js'),
         import('../logic/services/audio_import_service.js'),
         import('../logic/services/midi_import_service.js'),
+        import('../logic/services/synth_preset_service.js'),
     ])
     services.patternAutoGen = new PatternAutoGen(services)
+    services.synthPresetService = new SynthPresetService(services)
     services.drumkitService = new DrumkitService(services)
     services.songService = new SongService(services)
     services.demoService = new DemoService(services)

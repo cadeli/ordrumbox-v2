@@ -183,7 +183,10 @@ test.describe('User data retention', () => {
         await bootApp(page)
         const file = testInfo.outputPath('mine.wav')
         fs.writeFileSync(file, Buffer.from(await buildWav({ duration: 0.321, onsets: [{ sample: 0, freq: 300 }] })))
-        const url = await page.evaluate(() => window.__e2e.appState.selectedPattern.tracks[0].sampleId)
+        // the tracks get their sample a moment after the app is ready
+        const sampleId = () => page.evaluate(() => window.__e2e.appState.selectedPattern.tracks[0].sampleId)
+        await expect.poll(sampleId).toContain('/')
+        const url = await sampleId()
         await page.locator('.te-load-input').setInputFiles(file)
         await expect(page.locator('.te-sample-info')).toContainText('321 ms')
         await expect.poll(() => storedText(page, 'drumkits', 'drumkits_data')).toContain('mine.wav')

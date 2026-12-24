@@ -63,12 +63,12 @@ export function trackSlots() {
 /** Tells whether slots must be laid out again. @param {Array<{track: any, trackIdx: number}|null>} slots */
 export const slotsSignature = (slots) => JSON.stringify(slots.map((slot) => slot && [slot.track.name, slot.trackIdx]))
 
-const ADDED_TRACKS = [...Object.keys(TRACK_KINDS), 'BASS', 'PIANO', 'ORGAN', 'PERC']
+export const INSTRUMENTS = [...Object.keys(TRACK_KINDS), 'BASS', 'PIANO', 'ORGAN', 'PERC']
 
 /** The list of instruments that adds a track. @param {string} [className] */
 export function addTrackSelect(className = '') {
     const select = el('select', { className: `mb-add ${className}`.trim(), ariaLabel: 'Add a track' })
-    setOptions(select, [{ value: '', label: '+' }, ...ADDED_TRACKS.map((value) => ({ value, label: value }))], '')
+    setOptions(select, [{ value: '', label: '+' }, ...INSTRUMENTS.map((value) => ({ value, label: value }))], '')
     return select
 }
 

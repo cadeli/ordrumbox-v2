@@ -370,7 +370,7 @@ test('a track goes from sample to synth, through its presets, and back', async (
     expect(first.useSoftSynth).toBe(true)
 
     const presets = await page.evaluate(() => Object.keys(window.__e2e.soundRegistry.generatedSounds).length)
-    await expect(page.locator('.mb-sound select option')).toHaveCount(presets)
+    await expect(page.getByLabel('Sound', { exact: true }).locator('option')).toHaveCount(presets)
     await page.getByRole('button', { name: 'Next sound' }).tap()
     await expect.poll(async () => (await trackOf(page, 'KICK')).synthSoundKey).not.toBe(first.synthSoundKey)
 
@@ -384,6 +384,122 @@ test('a track goes from sample to synth, through its presets, and back', async (
         (await trackOf(page, 'KICK')).sampleId,
     )
     expect(hasBuffer).toBe(true)
+})
+
+test('a synth track has the settings of its preset, heard, undone and kept', async ({ page }) => {
+    await open(page, 'sound')
+    await chip(page, 'sound', 'BASS').tap()
+    const panel = page.locator('.mb-synth')
+    await page.locator('[data-source="sample"]').tap()
+    await expect(panel).toBeHidden()
+    await page.locator('[data-source="synth"]').tap()
+    await page.getByLabel('Sound', { exact: true }).selectOption('BASS_ANALOG')
+    await expect(panel.locator('h2')).toHaveText('BASS')
+    await expect(panel.locator('.or-knob-label')).toHaveText([
+        'Wave',
+        'Octave',
+        'Glide',
+        'Accent',
+        'Cutoff',
+        'Q',
+        'Env',
+        'Decay',
+        'Sat',
+    ])
+    const preset = (key) => page.evaluate((k) => window.__e2e.soundRegistry.generatedSounds[k], key)
+    const before = await preset('BASS_ANALOG')
+    const knob = (path) => panel.locator(`[data-or-knob="${path}"]`)
+    const reads = (path) => panel.locator(`.ne-val[data-key="${path}"]`)
+    await expect(reads('filter.freq')).toHaveText('650Hz')
+
+    // a drag is one step back
+    await page.evaluate(() => {
+        const { seq } = window.__e2e.serviceRegistry
+        const beep = seq.simpleBeep
+        window.__beeps = 0
+        seq.simpleBeep = (...args) => (window.__beeps++, beep(...args))
+    })
+    await knob('filter.freq').scrollIntoViewIfNeeded()
+    const { x, y, width, height } = await knob('filter.freq').boundingBox()
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + width / 2, y - 30, { steps: 8 })
+    await page.mouse.up()
+    expect((await preset('BASS_ANALOG')).filter.freq).toBeGreaterThan(1000)
+    expect(await page.evaluate(() => window.__beeps)).toBeGreaterThan(0)
+    await undo(page)
+    expect(await preset('BASS_ANALOG')).toEqual(before)
+    await expect(reads('filter.freq')).toHaveText('650Hz')
+
+    // the oscillators keep their intervals
+    await knob('vco1.octave').press('ArrowUp')
+    const octaves = ({ vco1, vco2, vco3 }) => [vco1.octave, vco2.octave, vco3.octave]
+    expect(octaves(await preset('BASS_ANALOG'))).toEqual(octaves(before).map((octave) => octave + 1))
+
+    await panel.getByLabel('Wave', { exact: true }).selectOption('square')
+    await page.getByLabel('Next wave').tap()
+    await page.getByLabel('Next wave').tap()
+    expect((await preset('BASS_ANALOG')).vco1.wave).toBe('fold')
+    await expect(panel.locator('.mb-wave .ne-val')).toHaveText('fold')
+
+    // an envelope that followed the other one gets stages of its own, and opens the filter
+    const bare = await page.evaluate(() => {
+        const { generatedSounds } = window.__e2e.soundRegistry
+        generatedSounds.BARE = { ...generatedSounds.BASS_ANALOG, instrument: undefined }
+        delete generatedSounds.BARE.filterEnv
+        return 'BARE'
+    })
+    await page.getByRole('button', { name: 'Next sound' }).tap()
+    await page.getByLabel('Sound', { exact: true }).selectOption(bare)
+    await expect(panel.locator('h2')).toHaveText('SYNTH')
+    await expect(reads('filterEnv.decay')).toHaveText('0.25s')
+    await knob('filterEnv.decay').press('ArrowUp')
+    const { filterEnv } = await preset(bare)
+    expect(filterEnv).toMatchObject({ attack: 0.003, sustain: 0, release: 0.08, filterEnvelopeAmount: 0.5 })
+    expect(filterEnv.decay).toBeGreaterThan(0.25)
+
+    // kept for the next visit
+    const kept = await preset('BASS_ANALOG')
+    await page.waitForTimeout(600)
+    await page.reload()
+    await page.locator('#waiting-screen-start-btn').click()
+    await page.waitForFunction(() => window.__e2e?.soundRegistry?.generatedSounds?.BASS_ANALOG)
+    expect(await preset('BASS_ANALOG')).toEqual(kept)
+})
+
+test('a track changes instrument with its notes and settings, and its slot can be emptied', async ({ page }) => {
+    await open(page, 'sound')
+    await chip(page, 'sound', 'KICK').tap()
+    const instrument = page.getByLabel('Instrument', { exact: true })
+    await expect(instrument).toHaveValue('KICK')
+    const before = await patternOf(page)
+    const at = before.tracks.findIndex(({ name }) => name === 'KICK')
+    const keyOf = (id) => page.evaluate((i) => window.__e2e.soundRegistry.sounds[i]?.key, id)
+
+    // the name is numbered when another track has it
+    await instrument.selectOption('SNARE')
+    await expect.poll(async () => (await patternOf(page)).tracks[at].name).toMatch(/^SNARE/)
+    const changed = (await patternOf(page)).tracks[at]
+    expect(changed.notes).toEqual(before.tracks[at].notes)
+    expect(changed.velocity).toBe(before.tracks[at].velocity)
+    expect(await keyOf(changed.sampleId)).toBe('SNARE')
+    await expect(instrument).toHaveValue('SNARE')
+
+    await undo(page)
+    expect(await patternOf(page)).toEqual(before)
+    await expect(instrument).toHaveValue('KICK')
+
+    await page.locator('[data-source="synth"]').tap()
+    await instrument.selectOption('SNARE')
+    await expect.poll(async () => (await patternOf(page)).tracks[at].name).toMatch(/^SNARE/)
+    const { synthSoundKey } = (await patternOf(page)).tracks[at]
+    const suits = await page.evaluate((k) => window.__e2e.soundRegistry.generatedSounds[k].instrument, synthSoundKey)
+    expect(suits).toBe('SNARE')
+
+    await page.getByRole('button', { name: 'Empty this slot' }).tap()
+    await expect.poll(async () => (await patternOf(page)).tracks.length).toBe(before.tracks.length - 1)
+    await open(page, 'mixer')
+    await expect(page.locator('.mb-desk > *')).toHaveCount(8)
 })
 
 test('a sound has children; one is heard, has its own, and is saved apart from the original', async ({ page }) => {
