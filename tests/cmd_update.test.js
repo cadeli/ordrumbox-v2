@@ -197,11 +197,19 @@ describe('Commander — updateNote / updateTrack opts / setStepsPerBeat', () => 
             expect(history.pastLength).toBe(0)
         })
 
-        it('clamps loopAtStep to the new beat length and re-derives the loop point', () => {
-            const track = makeTrack({ beatCount: 4, stepsPerBeat: 4, loopAtStep: 16 })
+        it('keeps the loop as long in beats, without drifting on the way through coarse grids', () => {
+            const track = makeTrack({ beatCount: 4, stepsPerBeat: 4, loopAtStep: 6 })
 
+            cmd.setStepsPerBeat(track, 8)
+            expect(track.loopAtStep).toBe(12)
+            for (const steps of [5, 3, 1, 2]) cmd.setStepsPerBeat(track, steps)
+            expect(track.loopAtStep).toBe(3)
+            cmd.setStepsPerBeat(track, 4)
+            expect(track.loopAtStep).toBe(6)
+
+            // a loop point set meanwhile is the one that counts
+            cmd.updateTrack(track, { loopAtStep: 16 })
             cmd.setStepsPerBeat(track, 2)
-
             expect(track.loopAtStep).toBe(8)
         })
 
@@ -209,11 +217,12 @@ describe('Commander — updateNote / updateTrack opts / setStepsPerBeat', () => 
             const track = makeTrack({ loopAtStep: 16, notes: [makeNote({ beatStep: 2 })] })
 
             cmd.setStepsPerBeat(track, 8)
-            expect(track.loopAtStep).toBe(16)
+            expect(track.loopAtStep).toBe(32)
             expect(track.notes[0].beatStep).toBe(4)
 
             history.undo()
             expect(track.stepsPerBeat).toBe(4)
+            expect(track.loopAtStep).toBe(16)
             expect(track.notes[0].beatStep).toBe(2)
 
             history.redo()

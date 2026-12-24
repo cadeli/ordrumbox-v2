@@ -22,6 +22,12 @@ const TRACK_STATE_KEYS = ['notes', 'loopAtStep']
 export default class TrackCommands {
     #host
     #randomGen = new RandomGenerator()
+    /**
+     * The loop point `setStepsPerBeat()` gave each track, with its exact length in beats:
+     * turning the knob through a coarse grid and back must not drift by rounding.
+     * @type {WeakMap<Track, {stepsPerBeat: number, loopAtStep: number, loopBeats: number}>}
+     */
+    #scaledLoops = new WeakMap()
 
     /** @param {import('./commander.js').CommanderHost} host */
     constructor(host) {
@@ -188,7 +194,7 @@ export default class TrackCommands {
      * Set stepsPerBeat to an absolute value (clamped 1..8) and migrate the
      * notes / loop point proportionally:
      * - notes: stepPercent (absolute position) is preserved → beatStep rescaled
-     * - loopAtStep is clamped to the new beat length
+     * - loopAtStep keeps its length in beats, rounded to the new grid
      * @param {Track} track
      * @param {number} value - target steps per beat
      * @param {object} [opts]
@@ -221,14 +227,25 @@ export default class TrackCommands {
                     }
                 }
 
-                const maxSteps = (track.beatCount ?? 4) * target
-                if (track.loopAtStep > maxSteps) track.loopAtStep = maxSteps
+                this.#scaleLoop(track, oldStepsPerBeat ?? 4)
             },
             {
                 coalesceKey: coalesce ? `track:${this.#host.coalesceId(track)}:stepsPerBeat` : undefined,
             },
         )
         return true
+    }
+
+    /** @param {Track} track @param {number} oldStepsPerBeat */
+    #scaleLoop(track, oldStepsPerBeat) {
+        const { stepsPerBeat, loopAtStep } = track
+        if (!(loopAtStep > 0)) return // no loop point: the whole track plays
+        const last = this.#scaledLoops.get(track)
+        const isLast = last?.stepsPerBeat === oldStepsPerBeat && last.loopAtStep === loopAtStep
+        const loopBeats = isLast ? last.loopBeats : loopAtStep / oldStepsPerBeat
+        const maxSteps = (track.beatCount ?? 4) * stepsPerBeat
+        track.loopAtStep = clamp(Math.round(loopBeats * stepsPerBeat), 1, maxSteps)
+        this.#scaledLoops.set(track, { stepsPerBeat, loopAtStep: track.loopAtStep, loopBeats })
     }
 
     /** One step up on the subdivision cycle, wrapping 8 → 1. */

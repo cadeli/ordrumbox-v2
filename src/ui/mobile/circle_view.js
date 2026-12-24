@@ -53,6 +53,7 @@ export default class CircleView {
     #evolve
     /** Its range is the length of the track: see `#syncLoop()`. @type {OrKnob} */
     #loop
+    #stepsPerBeat
     #probability
     #add
     /** The note whose settings show. @type {{track: import('../../model/track_schema.js').Track, note: any}|null} */
@@ -89,6 +90,14 @@ export default class CircleView {
         const dice = button('🎲 New line', { className: 'mb-key' })
         const clear = button('Clear', { className: 'mb-key' })
         this.#loop = this.#loopKnob(1)
+        this.#stepsPerBeat = new OrKnob({
+            ...{ key: 'mb-track-steps', label: 'Steps', min: 1, max: 8, step: 1, value: 4 },
+            format: (v) => `${Math.round(v)}/beat`,
+            onChange: (value) =>
+                this.#onTrack((track) => {
+                    if (shell.cmd.setStepsPerBeat(track, value, { coalesce: true })) emitNotesChanged(track)
+                }),
+        })
         this.#probability = new OrKnob({
             ...{ key: 'mb-track-probability', label: 'Prob', min: 0, max: 1, step: 0.01, value: 1 },
             format: (v) => `${percent(v)}%`,
@@ -100,6 +109,7 @@ export default class CircleView {
             this.#mute,
             clear,
             el('div', { className: 'mb-row mb-bar-knobs' }, [
+                this.#stepsPerBeat.createElement(),
                 this.#loop.createElement(),
                 this.#probability.createElement(),
             ]),
@@ -232,6 +242,7 @@ export default class CircleView {
         this.#hub.replaceChildren(face(track.name))
         setPressed(this.#mute, Boolean(track.mute))
         setPressed(this.#evolve, Boolean(track.auto || track._toolbarAuto))
+        if (!this.#stepsPerBeat.isAdjusting) this.#stepsPerBeat.setValue(track.stepsPerBeat ?? 4)
         this.#syncLoop(track)
         // the player leaves it out while the track evolves
         this.#probability.el.hidden = Boolean(track.auto)

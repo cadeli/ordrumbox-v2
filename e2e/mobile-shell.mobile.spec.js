@@ -332,6 +332,63 @@ test('a track loops at the step asked for and plays by chance, and shows every n
     await expect(knob('loop')).toBeVisible()
 })
 
+test('a track is cut into the steps per beat asked for, its notes and loop staying in time', async ({ page }) => {
+    await page.evaluate(() => {
+        const { serviceRegistry, appState, playbackEvents } = window.__e2e
+        const [track] = appState.selectedPattern.tracks
+        serviceRegistry.cmd.cleanTrack(track)
+        serviceRegistry.cmd.setStepsPerBeat(track, 4)
+        serviceRegistry.cmd.updateTrack(track, { auto: false, loopAtStep: 8 })
+        serviceRegistry.cmd.addNote(track, 0, 0)
+        serviceRegistry.cmd.addNote(track, 1, 2)
+        playbackEvents.emit('trackSelect', { track, trackIdx: 0 })
+    })
+    await open(page, 'circle')
+    const track = async () => (await patternOf(page)).tracks[0]
+    const knob = page.locator('.mb-circle [data-or-knob="mb-track-steps"]')
+    const steps = page.locator('.mb-step')
+    const filled = () =>
+        page.locator('.mb-step.is-filled').evaluateAll((els) => els.map((el) => Number(el.dataset.step)))
+    await expect(steps).toHaveCount(16)
+    await expect.poll(filled).toEqual([0, 6, 8, 14])
+
+    await knob.focus()
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+    await expect(steps).toHaveCount(32)
+    await expect.poll(filled).toEqual([0, 12, 16, 28])
+    expect(await track()).toMatchObject({ stepsPerBeat: 8, loopAtStep: 16 })
+    await expect(page.locator('.mb-circle [data-or-control="mb-track-steps"]')).toContainText('8/beat')
+
+    // down to the coarsest grid and back, nothing has moved
+    for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown')
+    await expect(steps).toHaveCount(4)
+    await knob.dblclick()
+    await expect(steps).toHaveCount(16)
+    await expect.poll(filled).toEqual([0, 6, 8, 14])
+
+    // a step of the new grid takes a note
+    page.once('dialog', (dialog) => dialog.accept('3'))
+    await knob.click({ button: 'right' })
+    await expect(steps).toHaveCount(12)
+    await page.locator('.mb-step[data-step="1"]').tap()
+    expect((await track()).notes.at(-1)).toMatchObject({ beat: 0, beatStep: 1 })
+
+    for (const [width, height] of [
+        [412, 839],
+        [360, 600],
+        [839, 412],
+        [1280, 800],
+    ]) {
+        await page.setViewportSize({ width, height })
+        const spill = await page.locator('.mb-bar').evaluate((bar) => {
+            const { left, right } = bar.getBoundingClientRect()
+            const boxes = [...bar.querySelectorAll('button, .or-knob')].map((el) => el.getBoundingClientRect())
+            return Math.max(...boxes.map((box) => Math.max(left - box.left, box.right - right)))
+        })
+        expect(spill, `at ${width}`).toBeLessThanOrEqual(0)
+    }
+})
+
 test('the DJ stands in front of his drummer and his guitarist, who play along', async ({ page }) => {
     const players = await page.locator('.mb-player').evaluateAll((els) =>
         els.map((el) => {
