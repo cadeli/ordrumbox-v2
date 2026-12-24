@@ -400,14 +400,14 @@ html.has-shell {
         justify-content: center;
     }
     .mb-player {
-        --tall: 112px;
+        --tall: clamp(76px, 10.5vh, 112px);
         flex: none;
         width: calc(var(--tall) * 0.9);
         height: var(--tall);
         background: 0 calc(var(--pose, 2) * var(--tall) * -1) / 100% auto no-repeat;
     }
     .mb-dj-player {
-        --tall: 160px;
+        --tall: clamp(112px, 15vh, 160px);
         z-index: 1;
         margin: 0 -8px;
         background-image: url('../../../assets/images/dj.png');
@@ -451,7 +451,7 @@ html.has-shell {
         gap: 6px;
     }
     .mb-move {
-        min-height: 64px;
+        min-height: 52px;
         display: grid;
         place-content: center;
         gap: 4px;
@@ -471,6 +471,24 @@ html.has-shell {
         }
         &.active {
             background: var(--yellow);
+        }
+        /* waits for its beat */
+        &[data-state='armed'] {
+            animation: mb-armed 0.24s steps(2, jump-none) infinite alternate;
+        }
+    }
+    .mb-fills {
+        grid-template-columns: 1fr 1fr;
+        > .mb-move:not(.active) {
+            background: var(--red);
+        }
+    }
+    .mb-stutters {
+        grid-template-columns: auto repeat(4, minmax(0, 1fr));
+        align-items: center;
+        font-weight: 700;
+        > .mb-move:not(.active) {
+            background: var(--lime);
         }
     }
 
@@ -817,6 +835,12 @@ html.has-shell {
             height: 34px;
             margin: 0;
         }
+    }
+}
+
+@keyframes mb-armed {
+    to {
+        background: var(--card);
     }
 }
 

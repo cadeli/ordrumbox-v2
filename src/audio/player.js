@@ -10,6 +10,7 @@ import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
 import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/song_playback.js'
 import { automationPositionAt, songAutomation } from '../patterns/song_automation.js'
+import LiveMoves from '../patterns/live_moves.js'
 import { pushStepLfo } from './step_lfo.js'
 
 /**
@@ -37,6 +38,8 @@ export default class Player {
     #trackIdxMapCount = -1
     #patternsById = null
     #songMeasure = 0
+    /** Fill, break and stutters played by hand over the notes. */
+    liveMoves = new LiveMoves()
 
     /**
      * Drop every playback-derived cache. Called by Engine.invalidateCache()
@@ -175,6 +178,7 @@ export default class Player {
             const selectedPattern = this.patterns[this.getSelectedPatternIdx()]
             const tickCountForPattern = this.TICK * (selectedPattern.beatCount ?? 4)
             const loopStep = tick % tickCountForPattern
+            this.liveMoves.advance(tick, tickCountForPattern)
 
             if (loopStep === 0) {
                 await this.#handleLoopStart(selectedPattern)
@@ -201,8 +205,12 @@ export default class Player {
 
             if (!(flatNotesMap instanceof Map)) return
 
-            const notesToPlay = flatNotesMap.get(loopStep)
-            if (!notesToPlay) return
+            const notesToPlay = this.liveMoves.shape(
+                flatNotesMap.get(this.liveMoves.heardTick(tick) % tickCountForPattern) ?? [],
+                tick,
+                getTracksArray(selectedPattern),
+            )
+            if (notesToPlay.length === 0) return
 
             const secondsPerTick = this.#secondsPerTick()
             const sound = this.sound
@@ -256,12 +264,16 @@ export default class Player {
     #playSongNotes = async (tick, atTime) => {
         const song = this.getSong()
         const sources = resolveSongSources(song, this.patternsById, tick, this.TICK)
+        this.liveMoves.advance(tick, this.TICK * BEATS_PER_MEASURE)
+        const heardTick = this.liveMoves.heardTick(tick)
         this.#songMeasure = this.#songMeasureOf(tick)
         // Before the gap below: a lane goes on over an empty measure, on the tails still heard
         const automation = songAutomation(song)
         const position = automation ? automationPositionAt(song, tick) : 0
         this.sound.automateStrips(automation, position, atTime)
-        if (sources.length === 0) return
+        const heardSources =
+            heardTick === tick ? sources : resolveSongSources(song, this.patternsById, heardTick, this.TICK)
+        if (sources.length === 0 && heardSources.length === 0) return
 
         const secondsPerTick = this.#secondsPerTick()
         const sound = this.sound
@@ -281,19 +293,23 @@ export default class Player {
                 bpm: this.getBpm(),
                 stripTrack: automation ? (track) => automation.stripTrack(track, position) : undefined,
             })
+            // keep this.loop advancing so pattern mode resumes coherently
+            if (localStep === patternTicks - 1) this.loop++
+        }
 
+        for (const { pattern, localStep, loop } of heardSources) {
             if (!this.getFlatNotesForPattern) continue
             const flatNotesMap = this.getFlatNotesForPattern(pattern, loop, automation?.drawnInstruments)
             if (!(flatNotesMap instanceof Map)) continue
 
-            const notesToPlay = flatNotesMap.get(localStep)
-            if (!notesToPlay) continue
+            const patternTracks = getTracksArray(pattern)
+            const notesToPlay = this.liveMoves.shape(flatNotesMap.get(localStep) ?? [], tick, patternTracks)
+            if (notesToPlay.length === 0) continue
 
             // a SongSource only types its pattern as {object}
             const tracks = /** @type {{tracks: object}} */ (pattern).tracks
             const trackIdxMap = this.#trackIndexMap(tracks)
             const anySolo = hasAnySolo(tracks)
-            const patternTracks = getTracksArray(pattern)
             // Only the pattern the user is looking at drives the grid playhead;
             // the others are heard but must not repaint another pattern's cells.
             const isVisible = pattern === visiblePattern
@@ -317,9 +333,6 @@ export default class Player {
                     })
                 }
             }
-
-            // keep this.loop advancing so pattern mode resumes coherently
-            if (localStep === patternTicks - 1) this.loop++
         }
 
         await Promise.all(promises)

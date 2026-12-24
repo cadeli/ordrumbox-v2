@@ -94,6 +94,69 @@ test('a held move changes the whole mix until the finger lifts', async ({ page }
     await expect.poll(hicut).toBeGreaterThan(open * 0.9)
 })
 
+test('fill, break and stutters are played over the beat, and leave the pattern as it is', async ({ page }) => {
+    const cue = (name) => page.locator(`[data-cue="${name}"]`)
+    await cue('fill').tap()
+    await expect(page.locator('.mb-bubble')).toHaveText('Press play first!')
+
+    await page.locator('.mb-play').tap()
+    await page.waitForFunction(() => window.__e2e.serviceRegistry.audioEngine?.player?.liveMoves)
+    const before = await patternOf(page)
+    await page.evaluate(() => {
+        const { sound } = window.__e2e.serviceRegistry.audioEngine.player
+        const play = sound.play
+        window.__heard = []
+        sound.play = (flatNote, time) => {
+            window.__heard.push({ name: flatNote.track.name, time, velocity: flatNote.note.velocity })
+            return play(flatNote, time)
+        }
+    })
+    const forget = () => page.evaluate(() => void (window.__heard = []))
+    const heard = () => page.evaluate(() => window.__heard)
+    const beat = 60 / before.bpm
+
+    // a tap: armed, then one roll of eight hits getting louder, then off by itself
+    await cue('fill').tap()
+    await expect(cue('fill')).toHaveAttribute('aria-pressed', 'true')
+    await expect(cue('fill')).toHaveAttribute('data-state', 'heard', { timeout: 6000 })
+    await expect(cue('fill')).toHaveAttribute('data-state', 'off')
+    const notes = await heard()
+    const roll = notes
+        .filter(({ velocity }) => velocity === 0.35)
+        .map(({ name, time }) => notes.filter((n) => n.name === name && n.time >= time && n.time < time + beat * 0.99))
+        .find((hits) => hits.length === 8)
+    expect(roll.map(({ velocity }) => velocity)).toEqual(roll.map(({ velocity }) => velocity).sort())
+    expect(roll.at(-1).velocity).toBe(1)
+
+    // held: heard until the finger lifts
+    const hold = async (key) => {
+        await key.scrollIntoViewIfNeeded()
+        const { x, y, width, height } = await key.boundingBox()
+        await page.mouse.move(x + width / 2, y + height / 2)
+        await page.mouse.down()
+        await expect(key).toHaveAttribute('data-state', 'heard')
+    }
+    await hold(cue('break'))
+    await forget()
+    await page.waitForTimeout(4 * beat * 1000)
+    const during = await heard()
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.filter((n) => /KICK|BASS/.test(n.name))).toEqual([])
+    await page.mouse.up()
+    await expect(cue('break')).toHaveAttribute('data-state', 'off')
+    await expect.poll(async () => (await heard()).some((n) => n.name === 'KICK')).toBe(true)
+
+    await hold(cue('1/2'))
+    await expect(cue('1/2')).toHaveClass(/active/)
+    // leaving the view lets go of what is held
+    await page.evaluate(() => document.querySelector('[data-tab="pads"]').click())
+    await expect
+        .poll(() => page.evaluate(() => window.__e2e.serviceRegistry.audioEngine.player.liveMoves.stateOf('1/2')))
+        .toBe('off')
+    await page.mouse.up()
+    expect(await patternOf(page)).toEqual(before)
+})
+
 test('the wheel adds a note, edits it and takes it away', async ({ page }) => {
     await open(page, 'circle')
     await chip(page, 'circle', 'KICK').tap()

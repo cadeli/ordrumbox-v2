@@ -4,6 +4,7 @@ import { appState } from '../../state/app_state.js'
 import { DRUM_TYPES, detectTrackType } from '../../core/drum_taxonomy.js'
 import { pickRandom } from '../../core/random.js'
 import { MASTER_BUS_DEFAULTS, PLAYBACK_MODE } from '../../core/constants.js'
+import { STUTTERS } from '../../patterns/live_moves.js'
 import { djPose } from '../output_panel/dj_section.js'
 import { button, card, el, selectedTrack, setOptions, setPressed } from './mobile_dom.js'
 
@@ -24,6 +25,9 @@ const MOVES = {
     high: { label: 'Thin', hint: 'cut lows', filter: { lowcut: 500 } },
 }
 
+/** A press shorter than this is a click: the move goes on to the end of the measure. */
+const CLICK_MS = 250
+
 const GREETING = 'What do you want to hear?'
 const REPLIES = ['Here you go!', 'Fresh out of the crate.', 'Turn it up!', 'This one moves.', 'Made for you.']
 
@@ -39,6 +43,10 @@ export default class DjView {
     #scale
     #ask
     #lines
+    /** Keys of the moves played on the notes @type {HTMLElement[]} */
+    #cueKeys = []
+    /** When the key held went down @type {Map<string, number>} */
+    #pressedAt = new Map()
     #style = ANY
     #pose = ''
     #isBusy = false
@@ -93,6 +101,21 @@ export default class DjView {
                 return key
             }),
         )
+        const cueKey = (cue, label, hint = '') => {
+            const key = button('', { className: 'mb-move', dataset: { cue } })
+            key.append(el('b', { textContent: label }), ...(hint ? [el('small', { textContent: hint })] : []))
+            this.#cueKeys.push(key)
+            return key
+        }
+        const fills = el('div', { className: 'mb-moves mb-fills' }, [
+            cueKey('fill', 'Fill', 'roll on the last beat'),
+            cueKey('break', 'Break', 'kick & bass out'),
+        ])
+        const stutters = el('div', { className: 'mb-moves mb-stutters', role: 'group', ariaLabel: 'Stutter' }, [
+            el('span', { textContent: 'Stutter' }),
+            ...STUTTERS.map((length) => cueKey(length, length)),
+        ])
+        const live = card('Play it live: tap or hold', [fills, stutters, moves], 'mb-live')
 
         shell.listen(this.#styles, 'click', ({ target }) => {
             const key = /** @type {HTMLElement} */ (target).closest('button')
@@ -106,17 +129,26 @@ export default class DjView {
             const key = /** @type {HTMLElement} */ (target).closest('button')
             if (key) void this.#toggleLine(key.dataset.line)
         })
-        shell.listen(moves, 'pointerdown', (event) => {
+        shell.listen(live, 'pointerdown', (event) => {
             const key = /** @type {HTMLElement} */ (event.target).closest('button')
             if (!key) return
             // the move goes on until this finger lifts, wherever it slides
             key.setPointerCapture?.(/** @type {PointerEvent} */ (event).pointerId)
-            this.#hold(key, true)
+            if (key.dataset.cue) this.#pressCue(key.dataset.cue)
+            else this.#hold(key, true)
+        })
+        // from the keyboard: a click without a pointer
+        shell.listen(live, 'click', (event) => {
+            const cue = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.cue
+            if (!cue || /** @type {MouseEvent} */ (event).detail !== 0) return
+            this.#pressCue(cue)
+            this.#releaseCue(cue)
         })
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            shell.listen(moves, type, ({ target }) => {
+            shell.listen(live, type, ({ target }) => {
                 const key = /** @type {HTMLElement} */ (target).closest('button')
-                if (key) this.#hold(key, false)
+                if (key?.dataset.cue) this.#releaseCue(key.dataset.cue)
+                else if (key) this.#hold(key, false)
             })
         }
 
@@ -127,8 +159,8 @@ export default class DjView {
                 el('div', { className: 'mb-row' }, [this.#key, this.#scale]),
                 el('div', { className: 'mb-row' }, [this.#ask, mix]),
             ]),
+            live,
             card('Keep it evolving', [this.#lines]),
-            card('Hold for a move', [moves]),
         ])
     }
 
@@ -145,6 +177,7 @@ export default class DjView {
 
     frame() {
         const { isRunning, registry } = this.#shell
+        this.#lightCues()
         const pose = djPose(isRunning, registry.transport?.tick ?? 0)
         const signature = `${isRunning}:${pose}`
         if (signature === this.#pose) return
@@ -156,6 +189,40 @@ export default class DjView {
     /** No move goes on without the finger that holds it. */
     leave() {
         for (const move of [...this.#held]) this.#play(move, false)
+        for (const cue of [...this.#pressedAt.keys()]) this.#releaseCue(cue)
+    }
+
+    get #liveMoves() {
+        return this.#shell.isRunning ? this.#shell.registry.audioEngine?.player?.liveMoves : null
+    }
+
+    /** @param {string} cue */
+    #pressCue(cue) {
+        if (!this.#liveMoves) {
+            this.#bubble.textContent = 'Press play first!'
+            return
+        }
+        this.#pressedAt.set(cue, performance.now())
+        this.#liveMoves.press(cue)
+        this.#lightCues()
+    }
+
+    /** @param {string} cue */
+    #releaseCue(cue) {
+        const pressedAt = this.#pressedAt.get(cue)
+        if (pressedAt === undefined) return
+        this.#pressedAt.delete(cue)
+        this.#liveMoves?.release(cue, performance.now() - pressedAt < CLICK_MS)
+    }
+
+    /** A move blinks until its beat comes, then stays lit as long as it is heard. */
+    #lightCues() {
+        for (const key of this.#cueKeys) {
+            const state = this.#liveMoves?.stateOf(key.dataset.cue) ?? 'off'
+            if (key.dataset.state === state) continue
+            key.dataset.state = state
+            setPressed(key, state !== 'off')
+        }
     }
 
     async #makeBeat() {

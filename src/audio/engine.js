@@ -245,6 +245,7 @@ export default class Engine {
 
     stop = () => {
         this.isRunning = false
+        this.player?.liveMoves.reset()
         if (this.sound) {
             this.sound.stopAllVoices()
             this.sound.automateStrips(null)
