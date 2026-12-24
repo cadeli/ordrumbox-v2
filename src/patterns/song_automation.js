@@ -5,9 +5,10 @@
 
 import { clamp } from '../core/numbers.js'
 import { TICK } from '../core/constants.js'
-import { BEATS_PER_MEASURE } from '../model/song_schema.js'
 import { TRACK_VALUE_RANGES } from '../model/track_schema.js'
 import FlatNote from '../model/flat_note.js'
+import { LANE_STEPS_PER_MEASURE } from './automation_edit.js'
+import { cutoffHz, inRange, isOn, MAX_DELAY_FEEDBACK, volumeGain } from './automation_targets.js'
 import { songMeasureAtTick } from './song_playback.js'
 
 /**
@@ -16,33 +17,10 @@ import { songMeasureAtTick } from './song_playback.js'
  * @typedef {import('../model/song_schema.js').Song} Song
  */
 
-/** Steps of an automation lane in a measure, whatever the grid of the tracks. */
-const LANE_STEPS_PER_MEASURE = 4 * BEATS_PER_MEASURE
-
-/** The quietest a volume lane sets above silence. Its top is 0 dB. */
-const VOLUME_FLOOR_DB = -60
-
-const MAX_DELAY_FEEDBACK = 0.95
-
 /** A track without a swing of its own swings in pairs of steps under a groove lane. */
 const SWING_PAIR = 2
 
 const FILTER_OFF = 'allpass'
-
-const isOn = (value) => value >= 0.5
-
-const inRange = (level, { min, max }) => min + level * (max - min)
-
-/** @param {number} level @returns {number} a gain */
-function volumeGain(level) {
-    return level > 0 ? 10 ** ((VOLUME_FLOOR_DB * (1 - level) ** 2) / 20) : 0
-}
-
-/** @param {number} level @returns {number} hertz, the travel being logarithmic */
-function cutoffHz(level) {
-    const { min, max } = TRACK_VALUE_RANGES.filterFreq
-    return min * (max / min) ** level
-}
 
 /**
  * The strip fields each target sets, for a level of 0 to 1. A lane also takes

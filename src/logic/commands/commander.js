@@ -41,7 +41,7 @@ export default class Commander {
     static TRACK_VALUE_RANGES = TRACK_VALUE_RANGES
 
     /**
-     * Names of the 45 methods supplied by the ./*_commands.js sub-modules.
+     * Names of the methods supplied by the ./*_commands.js sub-modules.
      * Guarded by tests/cmd_mixin_contract.test.js: every entry must stay an
      * own, spread-safe function property of each Commander instance.
      */
@@ -80,6 +80,7 @@ export default class Commander {
         'repeatPatternAtMeasure',
         'removePatternAtMeasure',
         'removePatternClips',
+        'editSong',
         'addSong',
         'removeSong',
         'setSelectedSongIdx',
@@ -157,6 +158,7 @@ export default class Commander {
         this.repeatPatternAtMeasure = (...args) => /** @type {Function} */ (this.#songs.repeatPatternAtMeasure)(...args)
         this.removePatternAtMeasure = (...args) => /** @type {Function} */ (this.#songs.removePatternAtMeasure)(...args)
         this.removePatternClips = (...args) => /** @type {Function} */ (this.#songs.removePatternClips)(...args)
+        this.editSong = (...args) => /** @type {Function} */ (this.#songs.editSong)(...args)
         this.addSong = (...args) => this.#songs.addSong(...args)
         this.removeSong = (...args) => this.#songs.removeSong(...args)
         this.setSelectedSongIdx = (...args) => /** @type {Function} */ (this.#songs.setSelectedSongIdx)(...args)

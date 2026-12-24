@@ -4,6 +4,7 @@ import { bufferToWav } from './wav_encoder.js'
 import { soundRegistry } from '../../state/sound_registry.js'
 import { logger } from '../../core/logger.js'
 import { BEATS_PER_MEASURE, songLengthMeasures } from '../../model/song_schema.js'
+import { silentRowTest } from '../../patterns/song_rows.js'
 import { songTempo } from '../../patterns/song_playback.js'
 import { getTracksArray } from '../../core/tracks.js'
 
@@ -157,12 +158,15 @@ export default class WavExporter {
      * @param {object} opts
      * @param {import('../../model/pattern_schema.js').Pattern[]} opts.patterns the pattern library the clips refer to
      * @param {number} [opts.loopMeasureCount] override the arrangement length
+     * @param {string} [opts.instrument] a stem: the tracks of this name alone
      * @returns {Promise<Blob>}
      */
-    exportSongToWav = async (song, { patterns, loopMeasureCount }) => {
+    exportSongToWav = async (song, { patterns, loopMeasureCount, instrument }) => {
         /** @type {Map<string, { bpm?: number }>} */
         const library = new Map(patterns.filter((p) => p?.id).map((p) => [p.id, p]))
-        const usedPatterns = (song.clips ?? []).map((c) => library.get(c.pattern)).filter(Boolean)
+        const isRowSilent = silentRowTest(song)
+        const playedClips = (song.clips ?? []).filter((clip) => !isRowSilent(clip.pattern))
+        const usedPatterns = [...new Set(playedClips.map((clip) => library.get(clip.pattern)).filter(Boolean))]
         if (usedPatterns.length === 0) throw new Error('This song has no playable clip')
 
         const bpm = songTempo(song, library) ?? 120
@@ -189,6 +193,7 @@ export default class WavExporter {
                 getPlaybackMode: () => PLAYBACK_MODE.SONG,
                 getSongs: () => [song],
                 getSelectedSongIdx: () => 0,
+                onlyInstrument: instrument,
                 TICK,
                 isOffline: true,
                 transport: exportTransport,
@@ -211,7 +216,27 @@ export default class WavExporter {
             return offlineCtx
         }
 
-        const renderedBuffer = await this.#renderUntilAudible(schedule, expectsAudio(usedPatterns))
+        const renderedBuffer = await this.#renderUntilAudible(schedule, !instrument && expectsAudio(usedPatterns))
         return bufferToWav(renderedBuffer)
+    }
+
+    /**
+     * Render a song one instrument at a time, each over its whole length so that
+     * they line up in another program.
+     * @param {import('../../model/song_schema.js').Song} song
+     * @param {{patterns: import('../../model/pattern_schema.js').Pattern[], onProgress?: (done: number, total: number) => void}} opts
+     * @returns {Promise<Array<{name: string, blob: Blob}>>}
+     */
+    exportSongStems = async (song, { patterns, onProgress = () => {} }) => {
+        const isRowSilent = silentRowTest(song)
+        const placed = new Set(song.clips.map(({ pattern }) => pattern).filter((id) => !isRowSilent(id)))
+        const played = patterns.filter(({ id }) => placed.has(id))
+        const instruments = [...new Set(played.flatMap((pattern) => getTracksArray(pattern).map(({ name }) => name)))]
+        const stems = []
+        for (const [i, instrument] of instruments.entries()) {
+            onProgress(i, instruments.length)
+            stems.push({ name: instrument, blob: await this.exportSongToWav(song, { patterns, instrument }) })
+        }
+        return stems
     }
 }

@@ -24,7 +24,11 @@ import { soundRegistry } from '../../state/sound_registry.js'
 import { recomputeFlatNotes, computeTickCountForPattern } from '../../patterns/pattern_engine.js'
 import { TICK } from '../../core/constants.js'
 import { getHeldSteps } from '../../core/notes.js'
-import { hasAnySolo, shouldTrackPlay } from '../../core/tracks.js'
+import { getTracksArray, hasAnySolo, shouldTrackPlay } from '../../core/tracks.js'
+import { songLengthMeasures } from '../../model/song_schema.js'
+import { automationPositionAt, songAutomation } from '../../patterns/song_automation.js'
+import { atEnergy } from '../../patterns/song_energy.js'
+import { measureToTick, resolveSongSources, songPatterns, songTempo } from '../../patterns/song_playback.js'
 import { assignChannels, flatNoteToMidi } from './midi_mapping.js'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -164,24 +168,8 @@ export default class MidiExporter {
         const tracks = /** @type {Array<{name: string}>} */ (pattern.tracks ?? [])
         const tickCountForPattern = computeTickCountForPattern(beatCount, TICK)
 
-        // Collect engine events per track name
-        // key: track name,  value: { midiNote, channel, events[] }
-        const trackData = new Map()
-
         const anySolo = hasAnySolo(tracks)
-        const unmutedNames = tracks.filter((t) => shouldTrackPlay(t, anySolo)).map((t) => t.name)
-        const channelMap = assignChannels(this.instrumentsManager, unmutedNames, soundRegistry.sounds)
-
-        for (const track of tracks) {
-            if (!shouldTrackPlay(track, anySolo)) continue
-            const resolved = channelMap.get(track.name)
-            trackData.set(track.name, {
-                midiNote: resolved.midiNote,
-                channel: resolved.channel,
-                program: resolved.program,
-                events: [],
-            })
-        }
+        const trackData = this.#trackDataOf(tracks.filter((t) => shouldTrackPlay(t, anySolo)).map((t) => t.name))
 
         // Run engine for each loop iteration
         for (let loop = 0; loop < loops; loop++) {
@@ -191,20 +179,76 @@ export default class MidiExporter {
             for (const [engineTick, flatNotes] of flatMap) {
                 const absMidiTick = engineTick * MIDI_RATIO + loopMidiOffset
 
-                for (const fn of flatNotes) {
-                    const td = trackData.get(fn.track.name)
-                    if (!td) continue
-                    const lengthTicks = (getHeldSteps(fn.note) * TICKS_PER_BEAT) / (fn.track.stepsPerBeat || 4)
-                    td.events.push({
-                        absMidiTick,
-                        lengthTicks: Math.max(1, Math.round(lengthTicks)),
-                        ...flatNoteToMidi(fn, td.midiNote, engineTick),
-                    })
+                for (const fn of flatNotes) this.#addNote(trackData, fn, absMidiTick, engineTick)
+            }
+        }
+        return this.#fileOf(trackData, bpm)
+    }
+
+    /**
+     * Export a song, as long as it is, to a MIDI Uint8Array: its clips at their energy,
+     * without its silent rows, with what its automation does to the notes. MIDI has no
+     * equivalent for the lanes that set a strip.
+     *
+     * @param {import('../../model/song_schema.js').Song} song
+     * @param {import('../../model/pattern_schema.js').Pattern[]} patterns
+     * @returns {Uint8Array}
+     */
+    exportSong(song, patterns) {
+        const patternsById = new Map(patterns.map((pattern) => [pattern.id, pattern]))
+        const names = songPatterns(song, patterns).flatMap((pattern) => getTracksArray(pattern).map(({ name }) => name))
+        const trackData = this.#trackDataOf([...new Set(names)])
+        const automation = songAutomation(song)
+        const passes = new Map()
+        const passOf = (pattern, loop) => {
+            const key = `${pattern.id}\n${loop}`
+            if (!passes.has(key)) {
+                passes.set(key, recomputeFlatNotes(pattern, loop, TICK, automation?.drawnInstruments))
+            }
+            return passes.get(key)
+        }
+
+        const tickCount = measureToTick(songLengthMeasures(song), TICK)
+        for (let tick = 0; tick < tickCount; tick++) {
+            const position = automation ? automationPositionAt(song, tick) : 0
+            for (const { pattern, clip, loop, localStep } of resolveSongSources(song, patternsById, tick, TICK)) {
+                const tracks = getTracksArray(pattern)
+                const anySolo = hasAnySolo(tracks)
+                const isPlayed = ({ track }) =>
+                    automation ? !automation.isSilent(track, tracks, position) : shouldTrackPlay(track, anySolo)
+                const notes = atEnergy(passOf(pattern, loop), pattern, clip.energy).get(localStep) ?? []
+                for (const flatNote of notes.filter(isPlayed)) {
+                    const drawn = automation ? automation.drawNote(flatNote, position) : flatNote
+                    if (drawn) this.#addNote(trackData, drawn, tick * MIDI_RATIO, localStep)
                 }
             }
         }
+        return this.#fileOf(trackData, songTempo(song, patternsById) ?? 120)
+    }
 
-        // Build chunks
+    /** Where the notes of each instrument go: its channel, its key, its events. @param {string[]} names */
+    #trackDataOf(names) {
+        const channelMap = assignChannels(this.instrumentsManager, names, soundRegistry.sounds)
+        return new Map(
+            names.map((name) => {
+                const { midiNote, channel, program } = channelMap.get(name)
+                return [name, { midiNote, channel, program, events: [] }]
+            }),
+        )
+    }
+
+    #addNote(trackData, flatNote, absMidiTick, engineTick) {
+        const data = trackData.get(flatNote.track.name)
+        if (!data) return
+        const lengthTicks = (getHeldSteps(flatNote.note) * TICKS_PER_BEAT) / (flatNote.track.stepsPerBeat || 4)
+        data.events.push({
+            absMidiTick,
+            lengthTicks: Math.max(1, Math.round(lengthTicks)),
+            ...flatNoteToMidi(flatNote, data.midiNote, engineTick),
+        })
+    }
+
+    #fileOf(trackData, bpm) {
         const trackChunks = []
         for (const [name, td] of trackData) {
             if (td.events.length === 0) continue

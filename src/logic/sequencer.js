@@ -6,12 +6,18 @@ import StallDetector from '../audio/stall_detector.js'
 import Transport from './transport/transport.js'
 import { TICK, PLAYBACK_MODE } from '../core/constants.js'
 import { measureToTick, resolveSongSources, songPatterns, songTempo } from '../patterns/song_playback.js'
+import { songLengthMeasures } from '../model/song_schema.js'
 import { appState } from '../state/app_state.js'
 import { playbackEvents } from '../state/event_bus.js'
 import { soundRegistry } from '../state/sound_registry.js'
 import { logger } from '../core/logger.js'
 import { reportUserError, showToast } from '../core/notify.js'
 import { EVENTS } from '../core/events.js'
+
+/**
+ * The stretch of the song played over and over, in measures with their fraction.
+ * @typedef {{first: number, end: number, isOn: boolean}} SongLoop
+ */
 
 export default class Sequencer {
     static TAG = 'Sequencer'
@@ -21,6 +27,10 @@ export default class Sequencer {
     #pendingStop
     /** Measure the arrangement cursor is on; the song ruler sets it. */
     #songCursorMeasure = 0
+    /** @type {SongLoop|null} */
+    #songLoop = null
+    /** The song that loop is on: choosing another one leaves it behind. */
+    #loopedSong = null
     /** Whether the transport was last anchored in song mode. */
     #anchoredSongMode = false
 
@@ -84,6 +94,7 @@ export default class Sequencer {
                     })
                 }
             }
+            this.serviceRegistry.transport.jumpFrom = this.#loopSong
         } else if (!this.serviceRegistry.transport.audioCtx) {
             this.serviceRegistry.transport.audioCtx = this.serviceRegistry.audioCtx
         }
@@ -297,6 +308,33 @@ export default class Sequencer {
         this.#applySongCursor()
     }
 
+    get songLoop() {
+        return this.#loopedSong === this.#selectedSong ? this.#songLoop : null
+    }
+
+    /**
+     * Set the stretch of the song that plays over and over: a way to listen, not
+     * part of the song. The song playing elsewhere goes into it when it gets there.
+     * @param {SongLoop|null} loop
+     */
+    setSongLoop = (loop) => {
+        this.#songLoop = loop && loop.end > loop.first ? { ...loop } : null
+        this.#loopedSong = this.#selectedSong
+    }
+
+    /** From the end of the loop back to its start. @param {number} tick @returns {number} */
+    #loopSong = (tick) => {
+        // Runs at every tick
+        const loop = this.songLoop
+        if (!loop?.isOn || !this.isSongMode) return tick
+        const first = measureToTick(loop.first, TICK)
+        const end = measureToTick(loop.end, TICK)
+        const total = measureToTick(songLengthMeasures(this.#selectedSong), TICK)
+        // the song may be on a later round, and a loop up to its end meets its start
+        const position = total > 0 ? (tick - 1) % total : tick - 1
+        return position + 1 === end ? first : tick
+    }
+
     /**
      * Put the running transport on the cursor.
      *
@@ -385,15 +423,25 @@ export default class Sequencer {
         this.serviceRegistry.audioEngine?.invalidateCache()
         if (songMode) {
             this.#applySongCursor()
-            void this.#prepareSong()
+            void this.prepareSong()
+        }
+    }
+
+    /** Gives the tracks of the song the sounds they miss: one never played has none to export. */
+    assignSongSounds = async () => {
+        const autoAssign = await this.serviceRegistry.getAutoAssign()
+        for (const pattern of songPatterns(this.#selectedSong, this.appState.patterns)) {
+            await autoAssign.autoAssignSounds(pattern)
         }
     }
 
     /**
      * Give the song's patterns what start() gives them, when the song takes over
-     * from a pattern already playing: a sound per track, and its strip.
+     * from a pattern already playing, or gets one more as it plays: a sound per
+     * track, and its strip.
      */
-    #prepareSong = async () => {
+    prepareSong = async () => {
+        if (!this.isRunning || !this.isSongMode) return
         try {
             const autoAssign = await this.serviceRegistry.getAutoAssign()
             for (const pattern of this.patternsToPlay(this.appState.selectedPattern)) {

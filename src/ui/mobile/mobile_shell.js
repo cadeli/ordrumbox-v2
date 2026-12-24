@@ -17,6 +17,7 @@ import MobileHeader from './mobile_header.js'
 import PadsView from './pads_view.js'
 import PanelView from './panel_view.js'
 import SoundView from './sound_view.js'
+import SongView from '../song_view/song_view.js'
 import Spectrum from './spectrum.js'
 import { button, el, selectedTrack, setPressed } from './mobile_dom.js'
 
@@ -79,21 +80,20 @@ export default class MobileShell extends BasePanel {
     /**
      * @param {object} deps
      * @param {import('../../state/service_loader.js').ServiceRegistry} deps.serviceRegistry
-     * @param {Record<string, import('./panel_view.js').HostedPanel>} [deps.panels] the panel of each
-     * wide tab; none with the former desktop panels, which keep them
+     * @param {import('./panel_view.js').HostedPanel} [deps.gridPanel] the grid of the pattern; none with
+     * the former desktop panels, which keep it and the song
      */
-    constructor({ serviceRegistry, panels = {} }) {
+    constructor({ serviceRegistry, gridPanel }) {
         super('mobile-shell')
         this.#registry = serviceRegistry
         this.#header = new MobileHeader(this)
         this.#spectrum = new Spectrum(() => serviceRegistry.audioEngine?.getAnalyserData?.())
-        this.#wideTabs = WIDE_TABS.filter(({ id }) => panels[id])
-        this.#views = new Map([
-            ...TABS.map(({ id, View }) => /** @type {[string, MobileView]} */ ([id, new View(this)])),
-            ...this.#wideTabs.map(
-                ({ id }) => /** @type {[string, MobileView]} */ ([id, new PanelView(this, panels[id])]),
-            ),
-        ])
+        this.#wideTabs = gridPanel ? WIDE_TABS : []
+        this.#views = new Map(TABS.map(({ id, View }) => /** @type {[string, MobileView]} */ ([id, new View(this)])))
+        if (gridPanel) {
+            this.#views.set('grid', new PanelView(this, gridPanel))
+            this.#views.set('song', new SongView(this))
+        }
     }
 
     get registry() {

@@ -25,6 +25,13 @@
 //                 (beatCount / 4), so an 8-beat pattern needs only
 //                 `{pattern, startMeasure}`; `normalizeSong()`, which can be called
 //                 without the pattern library, falls back to 1 measure instead.
+//   - `offsetMeasures`  where in its pattern it starts, once cut out of a longer
+//                 one; written only above 0.
+//   - `energy`    -100 (calmest) to 100 (wildest), 0 being the pattern as
+//                 written; written only when it is not 0. See patterns/song_energy.js.
+//
+// A row is all the clips of one pattern. `rowOrder`, `mutedRows` and `soloRows`
+// list pattern ids, and are only there when they say something.
 //
 // ## Measure maths
 //
@@ -36,13 +43,19 @@
 /** Beats in one measure of 4/4. */
 export const BEATS_PER_MEASURE = 4
 
+/** How far the energy of a clip goes from 0, either way. */
+export const ENERGY_MAX = 100
+
+/** The rows of a song by pattern id: their order, the muted ones, the soloed ones. */
+const ROW_KEYS = ['rowOrder', 'mutedRows', 'soloRows']
+
 /** BPM bounds accepted in a song file. */
 export const SONG_MIN_BPM = 20
 export const SONG_MAX_BPM = 300
 
 /**
  * One placement of a pattern on the measure timeline.
- * @typedef {{ pattern: string, startMeasure: number, measureCount: number }} SongClip
+ * @typedef {{ pattern: string, startMeasure: number, measureCount: number, offsetMeasures?: number, energy?: number }} SongClip
  */
 
 /**
@@ -55,6 +68,9 @@ export const SONG_MAX_BPM = 300
  * @property {number} [loopMeasureCount]
  * @property {SongClip[]} clips
  * @property {import('./automation_schema.js').AutomationLane[]} [automations] - only when the song has some
+ * @property {string[]} [rowOrder] - pattern ids, those of the rows moved by hand
+ * @property {string[]} [mutedRows]
+ * @property {string[]} [soloRows]
  */
 
 /**
@@ -74,6 +90,7 @@ export const SONG_DEFAULTS = Object.freeze({
 // The id helpers live in core/ids.js (core may not import model, and idb.js
 // needs them for its migration); re-exported here as the domain-facing entry.
 import { slugify, uniqueId, ensurePatternId } from '../core/ids.js'
+import { clamp } from '../core/numbers.js'
 import { normalizeAutomations } from './automation_schema.js'
 
 export { slugify, uniqueId, ensurePatternId }
@@ -116,7 +133,7 @@ export function songContentMeasures(song) {
 export function songLengthMeasures(song) {
     if (!song) return 0
     if (Number.isFinite(Number(song.loopMeasureCount)) && Number(song.loopMeasureCount) > 0) {
-        return Math.max(1, Math.floor(Number(song.loopMeasureCount)))
+        return Number(song.loopMeasureCount)
     }
     return songContentMeasures(song)
 }
@@ -134,6 +151,9 @@ export function songBpm(song, fallbackBpm = SONG_DEFAULTS.bpm) {
     const fb = Number(fallbackBpm)
     return Number.isFinite(fb) ? fb : SONG_DEFAULTS.bpm
 }
+
+/** The ids of the library in a list of rows, each once. @param {unknown} raw @param {Set<string>} ids @returns {string[]} */
+const knownIds = (raw, ids) => (Array.isArray(raw) ? [...new Set(raw)].filter((id) => ids.has(id)) : [])
 
 /**
  * Validate and normalize one song. Unknown clips (referencing a pattern id that
@@ -174,11 +194,20 @@ export function normalizeSong(raw, knownPatternIds) {
         // Default length comes from the referenced pattern, which the caller may
         // not have handed us; 1 measure is the sane floor either way.
         const measureCount = Number(rawClip.measureCount) > 0 ? Number(rawClip.measureCount) : 1
-        clips.push({ pattern: ref, startMeasure, measureCount })
+        const offsetMeasures = Number(rawClip.offsetMeasures) || 0
+        const energy = clamp(Number(rawClip.energy) || 0, -ENERGY_MAX, ENERGY_MAX)
+        clips.push({
+            pattern: ref,
+            startMeasure,
+            measureCount,
+            ...(offsetMeasures > 0 ? { offsetMeasures } : {}),
+            ...(energy !== 0 ? { energy } : {}),
+        })
     }
 
     const bpm = Number(raw.bpm)
     const automations = normalizeAutomations(raw.automations)
+    const rowEntries = ROW_KEYS.map((key) => [key, knownIds(raw[key], ids)]).filter(([, rows]) => rows.length > 0)
     return {
         ok: true,
         song: {
@@ -186,9 +215,10 @@ export function normalizeSong(raw, knownPatternIds) {
             name: String(raw.name ?? SONG_DEFAULTS.name),
             description: String(raw.description ?? SONG_DEFAULTS.description),
             bpm: Number.isFinite(bpm) && bpm >= SONG_MIN_BPM && bpm <= SONG_MAX_BPM ? bpm : SONG_DEFAULTS.bpm,
-            ...(Number(raw.loopMeasureCount) > 0 ? { loopMeasureCount: Math.floor(Number(raw.loopMeasureCount)) } : {}),
+            ...(Number(raw.loopMeasureCount) > 0 ? { loopMeasureCount: Number(raw.loopMeasureCount) } : {}),
             clips,
             ...(automations.length > 0 ? { automations } : {}),
+            ...Object.fromEntries(rowEntries),
         },
         dropped,
     }

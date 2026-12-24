@@ -1,6 +1,7 @@
 import './ui/styles.css'
 import './ui/cartoon.css'
 import './ui/mobile/mobile.css'
+import './ui/song_view/song_view.css'
 import './ui/toast.js'
 import './bootstrap/services.js'
 import { createAndInitPanels } from './bootstrap/panels.js'

@@ -10,6 +10,7 @@ import { EVENTS } from '../core/events.js'
 import { BEATS_PER_MEASURE } from '../model/song_schema.js'
 import { resolveSongSources, songTempo, tickToSongMeasures } from '../patterns/song_playback.js'
 import { automationPositionAt, songAutomation } from '../patterns/song_automation.js'
+import { atEnergy } from '../patterns/song_energy.js'
 import LiveMoves from '../patterns/live_moves.js'
 import { pushStepLfo } from './step_lfo.js'
 
@@ -77,7 +78,8 @@ export default class Player {
      *   resourcesLoader?: any,
      *   getBpm?: (() => number)|null,
      *   midiOut?: MidiSink|null,
-     * }} config
+     *   onlyInstrument?: string|null,
+     * }} config - `onlyInstrument`: the tracks of that name alone, for a stem of a song
      */
     constructor(config) {
         this.audioCtx = config.audioCtx
@@ -97,6 +99,7 @@ export default class Player {
         this.getBpm = config.getBpm ?? (() => config.transport?.bpm ?? 120)
         this.isOffline = !!config.isOffline
         this.midiOut = config.midiOut ?? null
+        this.onlyInstrument = config.onlyInstrument ?? null
         this.sound = new Sound(
             config.audioCtx,
             config.mixer,
@@ -297,13 +300,14 @@ export default class Player {
             if (localStep === patternTicks - 1) this.loop++
         }
 
-        for (const { pattern, localStep, loop } of heardSources) {
+        for (const { pattern, clip, localStep, loop } of heardSources) {
             if (!this.getFlatNotesForPattern) continue
             const flatNotesMap = this.getFlatNotesForPattern(pattern, loop, automation?.drawnInstruments)
             if (!(flatNotesMap instanceof Map)) continue
 
             const patternTracks = getTracksArray(pattern)
-            const notesToPlay = this.liveMoves.shape(flatNotesMap.get(localStep) ?? [], tick, patternTracks)
+            const written = atEnergy(flatNotesMap, pattern, clip.energy).get(localStep) ?? []
+            const notesToPlay = this.liveMoves.shape(written, tick, patternTracks)
             if (notesToPlay.length === 0) continue
 
             // a SongSource only types its pattern as {object}
@@ -316,6 +320,7 @@ export default class Player {
 
             for (let i = 0; i < notesToPlay.length; i++) {
                 const { track } = notesToPlay[i]
+                if (this.onlyInstrument && track.name !== this.onlyInstrument) continue
                 const isPlayed = automation
                     ? !automation.isSilent(track, patternTracks, position)
                     : shouldTrackPlay(track, anySolo)

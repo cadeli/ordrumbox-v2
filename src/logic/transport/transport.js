@@ -24,6 +24,8 @@ export default class Transport {
         this.clockInterval = 60 / (this.bpm * 24)
         this.timerWorker = null
         this.onSchedule = null // Callback(tick, time)
+        /** @type {((tick: number) => number)|null} where to go on once a tick is reached: a loop */
+        this.jumpFrom = null
     }
 
     /** @returns {void} */
@@ -126,5 +128,6 @@ export default class Transport {
     advanceTick = () => {
         this.nextStepTime += appState.secondsPerTick
         this.tick++
+        if (this.jumpFrom) this.tick = this.jumpFrom(this.tick)
     }
 }

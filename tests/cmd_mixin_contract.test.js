@@ -1,12 +1,12 @@
 // tests/cmd_mixin_contract.test.js
-// Guard: the 46 command sub-module methods stay own, spread-safe delegates.
+// Guard: the 47 command sub-module methods stay own, spread-safe delegates.
 import { describe, it, expect } from 'vitest'
 import Commander from '../src/logic/commands/commander.js'
 
 describe('Commander mixin contract', () => {
-    it('declares exactly the 46 sub-module method names, unique', () => {
-        expect(Commander.MIXIN_METHODS.length).toBe(46)
-        expect(new Set(Commander.MIXIN_METHODS).size).toBe(46)
+    it('declares exactly the 47 sub-module method names, unique', () => {
+        expect(Commander.MIXIN_METHODS.length).toBe(47)
+        expect(new Set(Commander.MIXIN_METHODS).size).toBe(47)
     })
 
     it('every mixin name is an own function property of a fresh Commander', () => {

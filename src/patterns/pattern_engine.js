@@ -137,6 +137,21 @@ export function expandLoopOccurrences(baseTick, tickCountForLoop, tickCountForPa
     return occurrences
 }
 
+/**
+ * Where a track plays over a pass as it is written, its loop unrolled: no drawing, no fill.
+ * @param {Track} track
+ * @param {number} tickCountForPattern
+ * @returns {Array<{tick: number, note: Note}>}
+ */
+export function writtenHits(track, tickCountForPattern) {
+    const loopTicks = computeTickCountForLoop(track)
+    return track.notes.flatMap((note) => {
+        const first = computeTickForNote(note, track)
+        if (first >= tickCountForPattern) return []
+        return expandLoopOccurrences(first, loopTicks, tickCountForPattern).map((tick) => ({ tick, note }))
+    })
+}
+
 /** @param {Partial<Track>} track @param {number} rate @param {number} [tick] @returns {number} */
 export function computeTickSpacing(track, rate, tick = TICK) {
     return Math.round((tick / track.stepsPerBeat) * getStepSpacing(rate))

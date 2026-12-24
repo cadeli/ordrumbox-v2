@@ -1,0 +1,306 @@
+/* The song on a computer: only inside the shell, in its Cartoon colors. */
+
+/* the rows need the height more than the spectrum does */
+#mobile-shell[data-view='song'] {
+    --spectrum-h: clamp(36px, 7vh, 70px);
+}
+
+#mobile-shell .sv {
+    --names-width: 200px;
+    /* those of song_layout.js: hills and ruler */
+    --hills-height: 46px;
+    --ruler-height: 22px;
+    --bar-height: 16px;
+
+    padding: 12px 20px 14px;
+    gap: 8px;
+    overflow: hidden;
+
+    button,
+    select {
+        min-height: 30px;
+        border-radius: 8px;
+        font-size: 12px;
+    }
+
+    .sv-title {
+        white-space: pre;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        word-spacing: 2px;
+        b {
+            margin-right: 1ch;
+        }
+    }
+
+    /* ---- The song ---- */
+    .sv-grid {
+        position: relative;
+        flex: 1 1 0;
+        min-height: 0;
+        display: grid;
+        grid-template: auto minmax(0, 1fr) var(--bar-height) / var(--names-width) minmax(0, 1fr);
+        gap: 0 4px;
+    }
+    .sv-energy {
+        align-self: center;
+        display: grid;
+        gap: 4px;
+        span {
+            color: var(--muted);
+        }
+    }
+    .sv-top {
+        display: block;
+        width: calc(100% - 10px);
+        touch-action: none;
+    }
+    .sv-scroll {
+        grid-column: 1 / 3;
+        display: grid;
+        grid-template-columns: var(--names-width) minmax(0, 1fr);
+        align-content: start;
+        gap: 0 4px;
+        overflow: hidden scroll;
+        /* always there, so that the rows stay as wide as the ruler over them */
+        &::-webkit-scrollbar {
+            width: 10px;
+        }
+        &::-webkit-scrollbar-thumb {
+            border: 2px solid var(--ground);
+            border-radius: 5px;
+            background: var(--muted);
+        }
+    }
+    .sv-body {
+        display: block;
+        width: 100%;
+        touch-action: none;
+        outline: none;
+    }
+
+    .sv-playhead-room {
+        position: absolute;
+        inset: 0 10px var(--bar-height) calc(var(--names-width) + 4px);
+        /* the head of the DJ leans out on the left, the line stays in */
+        clip-path: inset(0 0 0 -14px);
+        pointer-events: none;
+    }
+    .sv-playhead {
+        position: absolute;
+        inset: var(--hills-height) auto 0 -1px;
+        width: 2px;
+        background: var(--ink);
+        i {
+            position: absolute;
+            left: -12px;
+            top: -12px;
+            width: 26px;
+            height: 31px;
+            background: url('../../../assets/images/dj.png') -14px -1px / 43px auto no-repeat;
+        }
+    }
+    .sv-empty {
+        position: absolute;
+        left: calc(var(--names-width) + 20px);
+        top: calc(var(--hills-height) + var(--ruler-height) + 8px);
+        margin: 0;
+        pointer-events: none;
+    }
+
+    .sv-bar {
+        grid-column: 2;
+        position: relative;
+        margin: 4px 10px 0 0;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--ground), white 50%);
+    }
+    .sv-thumb {
+        position: absolute;
+        inset: 0 auto 0 0;
+        min-width: 28px;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        box-shadow: none;
+        background:
+            linear-gradient(var(--ink), var(--ink)) left / 8px 100% no-repeat,
+            linear-gradient(var(--ink), var(--ink)) right / 8px 100% no-repeat,
+            var(--muted);
+        cursor: grab;
+        touch-action: none;
+        transform: none;
+    }
+
+    /* ---- The frozen column ---- */
+    .sv-names > * {
+        position: relative;
+        box-sizing: border-box;
+        padding-bottom: 2px;
+    }
+    .sv-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 5px 0 0;
+        /* a line of the ground between two cards */
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 2px;
+            border-radius: 7px;
+            background: var(--track-color);
+        }
+        > * {
+            position: relative;
+        }
+        &.is-current::before {
+            box-shadow: inset 0 0 0 2px var(--ink);
+        }
+        &.is-silent::before {
+            background: color-mix(in srgb, var(--track-color), var(--ground) 65%);
+        }
+        &.is-missing::before {
+            background: color-mix(in srgb, var(--red), white 40%);
+        }
+        &.is-dragged {
+            z-index: 1;
+            opacity: 0.85;
+        }
+    }
+    .sv-name {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        min-height: 0;
+        padding: 0 0 2px 9px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: grab;
+        &:active {
+            transform: none;
+        }
+    }
+    .sv-switch {
+        flex: none;
+        width: 19px;
+        height: 19px;
+        min-height: 0;
+        margin-bottom: 2px;
+        padding: 0;
+        border-width: 1.5px;
+        border-radius: 50%;
+        background: white;
+        box-shadow: none;
+        font-size: 10px;
+        &[data-switch='mutedRows'].active {
+            background: var(--red);
+        }
+        &[data-switch='soloRows'].active {
+            background: var(--yellow);
+        }
+    }
+    .is-current .sv-switch[data-switch='mutedRows'].active {
+        box-shadow: 0 0 0 1px white;
+    }
+    .sv-add {
+        width: 100%;
+        height: 24px;
+        min-height: 0;
+        padding: 0 8px;
+        background-image: none;
+        background-color: var(--key);
+        text-align: center;
+        text-align-last: center;
+        font-size: 11px;
+    }
+    .sv-lane {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-bottom: 1px solid color-mix(in srgb, var(--ground), var(--ink) 18%);
+        cursor: context-menu;
+    }
+    .sv-lane-name {
+        padding-top: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--muted);
+        font-size: 12px;
+        b {
+            color: var(--ink);
+        }
+    }
+    .sv-badge {
+        margin-left: 6px;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: var(--ink);
+        color: white;
+        font-size: 10px;
+    }
+    .sv-lane-range {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px 3px 0;
+        color: var(--muted);
+        font-size: 11px;
+        .mb-face {
+            --face-color: var(--yellow);
+            width: 20px;
+        }
+    }
+    .sv-lane-foot {
+        position: absolute;
+        inset: auto 0 -3px;
+        height: 7px;
+        cursor: ns-resize;
+        z-index: 1;
+    }
+
+    /* ---- Under the song ---- */
+    .sv-described {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 10px;
+        border-radius: 10px;
+        background: var(--card);
+        font-size: 12px;
+    }
+    .sv-description {
+        flex: 1;
+        min-width: 0;
+        height: 26px;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font: inherit;
+        outline: none;
+        text-overflow: ellipsis;
+    }
+    .sv-cards {
+        display: grid;
+        grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr) minmax(170px, 0.9fr);
+        gap: 10px;
+        .mb-card {
+            align-content: start;
+            gap: 6px;
+            padding: 8px 10px 10px;
+        }
+        .mb-row > button {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 2px 5px;
+            white-space: nowrap;
+        }
+    }
+}

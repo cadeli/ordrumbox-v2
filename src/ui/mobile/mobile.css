@@ -1116,7 +1116,7 @@ html.has-shell:not(.is-compact) {
         .mb-view.mb-panel {
             padding: 0;
         }
-        .mb-panel > :is(#pattern-panel, #song-panel) {
+        .mb-panel > #pattern-panel {
             display: flex;
             flex-direction: column;
             position: relative;

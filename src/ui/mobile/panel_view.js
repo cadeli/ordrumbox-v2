@@ -1,5 +1,4 @@
-// A panel that a wide screen shows as one more view of the shell: the grid of the pattern
-// or the one of the song.
+// A panel that a wide screen shows as one more view of the shell: the grid of the pattern.
 
 import { playbackEvents } from '../../state/event_bus.js'
 import { EVENTS } from '../../core/events.js'
@@ -27,7 +26,6 @@ export default class PanelView {
         this.#panel.show()
         // laid out by the shell (mobile.css), as a column
         this.#panel.container.style.display = 'flex'
-        // its playhead follows the song only while it is in sight
         playbackEvents.emit(EVENTS.VIEW_CHANGED, this.#shell.currentView)
     }
 

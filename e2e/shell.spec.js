@@ -1,7 +1,8 @@
 // e2e/shell.spec.js
 //
 // The interface on a computer: the six views of the phone laid out in width, and the
-// grids of the pattern and of the song. What the views do is in mobile-shell.mobile.spec.js.
+// grid of the pattern. What the views do is in mobile-shell.mobile.spec.js, the song in
+// song-desk.spec.js.
 
 import { test, expect } from '@playwright/test'
 import { bootApp } from './fixtures.js'
@@ -71,17 +72,6 @@ test('a note put on the pattern grid is on the wheel, and undone from the header
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect.poll(notes).toBe(before)
     await expect(page.locator(`.mb-step[data-step="${cell}"]`)).not.toHaveClass(/is-filled/)
-})
-
-test('the song grid shows the arrangement and offers the demos', async ({ page }) => {
-    await open(page, 'song')
-    const song = page.locator('#song-panel')
-    await expect(song).toBeVisible()
-    await expect(song.locator('#sa-list')).toBeVisible()
-    const { height } = await song.boundingBox()
-    expect(height).toBeGreaterThan(500)
-    await song.locator('#sg-demos').click()
-    await expect(page.locator('dialog, [role="dialog"]').first()).toBeVisible()
 })
 
 test('a window made narrow gives the grids up, and has them back when it grows', async ({ page }) => {

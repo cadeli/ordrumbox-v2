@@ -65,11 +65,11 @@ export function createAndInitPanels() {
     drumkitManager.init()
     songPanel.init()
 
-    // the shell shows the two grids itself, unless the former panels were asked for
+    // the shell shows the grid itself, unless the former panels were asked for
     const isClassic = isClassicUi()
     const mobileShell = new MobileShell({
         serviceRegistry: services,
-        panels: isClassic ? {} : { grid: patternPanel, song: songPanel },
+        gridPanel: isClassic ? undefined : patternPanel,
     })
     mobileShell.init()
 

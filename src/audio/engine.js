@@ -38,6 +38,7 @@ export default class Engine {
      *   getPlaybackMode?: () => string,
      *   getSongs?: () => import('../model/song_schema.js').Song[],
      *   getSelectedSongIdx?: () => number,
+     *   onlyInstrument?: string,
      *   getAutoGenerator?: () => Promise<import('./player.js').TrackGenerator>,
      *   TICK?: number,
      *   isOffline?: boolean,
@@ -87,6 +88,7 @@ export default class Engine {
                     patterns: this.patterns,
                     getSelectedPatternIdx: this.getSelectedPatternIdx,
                     computeFlatNotes: this.computeFlatNotes.bind(this),
+                    onlyInstrument: config.onlyInstrument,
                     getAutoGenerator: this.getAutoGenerator,
                     getFlatNotes: (loop) => this.getFlatNotesForCurrentPattern(loop),
                     getFlatNotesForPattern: (pattern, loop, drawnInstruments) =>

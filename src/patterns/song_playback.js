@@ -14,9 +14,12 @@
 //    Patterns have their own length (beatCount), so `tick % patternTicks` would
 //    drift as soon as a clip did not start on a cycle boundary of that pattern.
 //    Each clip therefore owns its own phase: the pattern started playing at
-//    `clip.startMeasure`, so its local step is measured from there.
+//    `clip.startMeasure`, so its local step is measured from there, plus
+//    `offsetMeasures` when the clip was cut out of a longer one. Each round of
+//    the song starts it over: the measures sound the same every time around.
 
 import { BEATS_PER_MEASURE, songBpm, songLengthMeasures } from '../model/song_schema.js'
+import { silentRowTest } from './song_rows.js'
 
 /**
  * @typedef {object} SongSource
@@ -54,8 +57,11 @@ export function resolveSongSources(song, patternsById, tick, ticksPerBeat, loopM
 
     // Wrapping here (rather than resetting the transport) keeps the transport
     // free to keep counting, and makes "play the same measure twice" impossible.
-    const measures = tickToSongMeasures(tick, tickPerMeasure) % total
+    const round = Math.floor(tick / (total * tickPerMeasure))
+    const position = tick - round * total * tickPerMeasure
+    const measures = tickToSongMeasures(position, tickPerMeasure)
     const clips = song.clips ?? []
+    const isRowSilent = silentRowTest(song)
 
     /** @type {SongSource[]} */
     const sources = []
@@ -66,19 +72,22 @@ export function resolveSongSources(song, patternsById, tick, ticksPerBeat, loopM
         // measures < startMeasure + measureCount: a 0.75-measure clip still occupies the measure it
         // starts in, which is why this compares against the fractional end.
         if (measures < startMeasure || measures >= startMeasure + measureCount) continue
+        if (isRowSilent(clip.pattern)) continue
 
         const pattern = patternsById instanceof Map ? patternsById.get(clip.pattern) : patternsById?.[clip.pattern]
         if (!pattern) continue
 
         const beatCount = Number(pattern.beatCount)
         const patternTicks = (Number.isFinite(beatCount) && beatCount > 0 ? beatCount : 4) * ticksPerBeat
-        const clipStartTick = startMeasure * tickPerMeasure
-        const elapsed = Math.max(0, tick - clipStartTick)
+        const offsetTicks = (Number(clip.offsetMeasures) || 0) * tickPerMeasure
+        const elapsed = Math.max(0, position - startMeasure * tickPerMeasure) + offsetTicks
+        // the passes of the pattern go on counting from a round to the next, for `every` and the variations
+        const passesPerRound = Math.ceil((measureCount * tickPerMeasure + offsetTicks) / patternTicks)
         sources.push({
             pattern,
             clip,
             clipIdx: i,
-            loop: Math.floor(elapsed / patternTicks),
+            loop: round * passesPerRound + Math.floor(elapsed / patternTicks),
             localStep: Math.floor(elapsed % patternTicks),
             patternTicks,
         })

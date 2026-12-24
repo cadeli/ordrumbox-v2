@@ -93,8 +93,8 @@ describe('resolveSongSources', () => {
         expect(resolveSongSources(s, patterns, 2 * MEASURE, TICK)).toEqual([])
         expect(resolveSongSources(s, patterns, 3 * MEASURE, TICK)).toEqual([])
         expect(resolveSongSources(s, patterns, 4 * MEASURE, TICK).map((x) => x.pattern.id)).toEqual(['rock'])
-        // and the loop counter keeps growing rather than resetting
-        expect(resolveSongSources(s, patterns, 8 * MEASURE, TICK)[0].loop).toBe(8)
+        // and the loop counter keeps growing rather than resetting: two passes a round
+        expect(resolveSongSources(s, patterns, 8 * MEASURE, TICK)[0].loop).toBe(4)
     })
 
     it('falls back to the clip extent when loopMeasureCount is absent', () => {

@@ -4,6 +4,7 @@ import { clamp } from '../core/numbers.js'
 import BasePanel from './base_panel.js'
 import { EVENTS } from '../core/events.js'
 import ArrangementSection from './song_panel/arrangement_section.js'
+import SongFiles from './components/song_files.js'
 import ContextMenu from './components/context_menu.js'
 
 import ListSection from './song_panel/list_section.js'
@@ -19,6 +20,7 @@ export default class SongPanel extends BasePanel {
     #arrangement
     #list
     #actions
+    #files
     #serviceRegistry
 
     constructor({ serviceRegistry: sr = null } = {}) {
@@ -117,6 +119,7 @@ export default class SongPanel extends BasePanel {
 
         this.#list = new ListSection(this, this.#listEl)
         this.#actions = new SongActionsSection(this)
+        this.#files = new SongFiles(this)
 
         this.listen(this.#listEl, 'contextmenu', (/** @type {MouseEvent} */ e) => this.#actions.onListContextMenu(e))
 
@@ -132,11 +135,11 @@ export default class SongPanel extends BasePanel {
 
         this.listen(this.#songNameEl, 'dblclick', () => this.#actions.renameSong())
 
-        this.listen(this.container.querySelector('#sg-save'), 'click', () => this.#actions.saveSong())
-        this.listen(this.container.querySelector('#sg-load'), 'click', () => this.#actions.loadSong())
-        this.listen(this.container.querySelector('#sg-export'), 'click', () => this.#actions.exportSong())
-        this.listen(this.container.querySelector('#sg-import'), 'click', () => this.#actions.importSong())
-        this.listen(this.container.querySelector('#sg-demos'), 'click', () => this.#actions.openDemos())
+        this.listen(this.container.querySelector('#sg-save'), 'click', () => this.#files.save())
+        this.listen(this.container.querySelector('#sg-load'), 'click', () => this.#files.load())
+        this.listen(this.container.querySelector('#sg-export'), 'click', () => this.#files.export())
+        this.listen(this.container.querySelector('#sg-import'), 'click', () => this.#files.import())
+        this.listen(this.container.querySelector('#sg-demos'), 'click', () => this.#files.openDemos())
         this.listen(this.#arrangementSelect, 'change', () => this.#actions.onArrangementChange())
     }
 

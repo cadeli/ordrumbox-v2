@@ -8,6 +8,7 @@ import {
     uniqueId,
 } from '../../model/song_schema.js'
 import { clamp } from '../../core/numbers.js'
+import { captureState, restoreState } from './state_snapshot.js'
 
 /**
  * @typedef {object} SongClipOptions
@@ -228,6 +229,47 @@ export default class SongCommands {
             },
         })
         return true
+    }
+
+    /**
+     * Change a song in one undo step: `edit` is given the song and may replace its
+     * clips, its lanes and its rows. The loop follows what the clips became. An edit
+     * that changes nothing leaves no step.
+     *
+     * Lanes must be replaced, never changed in place: the player caches them by
+     * identity (see patterns/song_automation.js).
+     *
+     * @template T
+     * @param {string} desc
+     * @param {(song: Song) => T} edit
+     * @returns {T|null} what `edit` returned, null without a song
+     */
+    editSong(desc, edit) {
+        const found = this.#requireSong()
+        if (!found) return null
+        const { song } = found
+        const before = captureState(song)
+        const textBefore = JSON.stringify(song)
+        const endBefore = songContentMeasures(song)
+        const result = edit(song)
+        if (songContentMeasures(song) !== endBefore) this.#followContent(song)
+        if (JSON.stringify(song) === textBefore) {
+            restoreState(before)
+            return result
+        }
+        const after = captureState(song)
+        const restore = (snapshot) => {
+            restoreState(snapshot)
+            this.#host.persist()
+        }
+        this.#host.persist()
+        this.#host.record({
+            desc,
+            params: { song: song.name },
+            execute: () => restore(after),
+            undo: () => restore(before),
+        })
+        return result
     }
 
     // ── high-level placement API ────────────────────────────────────────────────

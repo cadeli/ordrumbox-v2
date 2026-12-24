@@ -1,15 +1,12 @@
 // src/ui/song_panel/song_actions_section.js
-// Song-level actions: save, load, export, import, rename, arrangement change.
+// Song-level actions: rename, arrangement change, a pattern added from the list.
 
 import { appState } from '../../state/app_state.js'
 import { showToast } from '../../core/notify.js'
-import { downloadJson } from '../components/download.js'
-import { escapeHtml } from '../components/ui_utils.js'
 import { songMeasureAtTick } from '../../patterns/song_playback.js'
 import { TICK } from '../../core/constants.js'
 import { EVENTS } from '../../core/events.js'
-import { emitStructureChanged, playbackEvents } from '../../state/event_bus.js'
-import DemoDialog from '../components/demo_dialog.js'
+import { playbackEvents } from '../../state/event_bus.js'
 
 export default class SongActionsSection {
     #editor
@@ -60,107 +57,6 @@ export default class SongActionsSection {
                 input.blur()
             }
         })
-    }
-
-    async saveSong() {
-        const editor = this.#editor
-        try {
-            await this.#editor.serviceRegistry.songService.save(editor.songName)
-            showToast(`Song "${editor.songName}" saved`, 'success')
-        } catch (err) {
-            showToast('Save failed: ' + err.message, 'error')
-        }
-    }
-
-    async loadSong() {
-        const editor = this.#editor
-        try {
-            const keys = await this.#editor.serviceRegistry.songService.listKeys()
-            if (!keys.length) {
-                showToast('No saved songs found', 'warning')
-                return
-            }
-
-            const overlay = document.createElement('div')
-            overlay.className = 'sg-modal-overlay'
-            overlay.innerHTML = `
-                <div class="sg-modal">
-                    <div class="sg-modal-title">Load Song</div>
-                    <select class="sg-modal-select" id="sg-load-select">
-                        ${keys.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
-                    </select>
-                    <div class="sg-modal-actions">
-                        <button class="ne-btn" id="sg-load-ok">Load</button>
-                        <button class="ne-btn" id="sg-load-cancel">Cancel</button>
-                    </div>
-                </div>
-            `
-            document.body.appendChild(overlay)
-
-            const close = () => overlay.remove()
-            editor.listen(overlay.querySelector('#sg-load-cancel'), 'click', close)
-            editor.listen(overlay, 'click', (e) => {
-                if (e.target === overlay) close()
-            })
-
-            editor.listen(overlay.querySelector('#sg-load-ok'), 'click', async () => {
-                const choice = /** @type {HTMLSelectElement} */ (overlay.querySelector('#sg-load-select')).value
-                close()
-
-                const data = await this.#editor.serviceRegistry.songService.load(choice)
-                if (!data) {
-                    showToast('Song not found', 'warning')
-                    return
-                }
-
-                await this.#editor.serviceRegistry.songService.applyToAppState(data, choice)
-                emitStructureChanged()
-                editor.sync()
-                showToast(`Song "${editor.songName}" loaded`, 'success')
-            })
-        } catch (err) {
-            showToast('Load failed: ' + err.message, 'error')
-        }
-    }
-
-    openDemos() {
-        return new DemoDialog(this.#editor).open()
-    }
-
-    exportSong() {
-        const editor = this.#editor
-        const { data, filename } = this.#editor.serviceRegistry.songService.exportToFile(editor.songName)
-        downloadJson(data, filename)
-        showToast(`Song "${editor.songName}" exported`, 'success')
-    }
-
-    importSong() {
-        const editor = this.#editor
-        const input = document.createElement('input')
-        input.type = 'file'
-        input.accept = '.odbox,.json'
-        editor.listen(input, 'change', async () => {
-            const file = input.files?.[0]
-            if (!file) return
-
-            try {
-                const text = await file.text()
-                const data = this.#editor.serviceRegistry.songService.parseImportedFile(text)
-                if (!data) {
-                    showToast('Invalid song file', 'error')
-                    return
-                }
-
-                const fallbackName = file.name.replace(/\.\w+$/, '')
-                await this.#editor.serviceRegistry.songService.applyToAppState(data, fallbackName)
-                emitStructureChanged()
-                editor.sync()
-                showToast(`Song "${editor.songName}" imported`, 'success')
-            } catch (err) {
-                showToast('Load failed: ' + err.message, 'error')
-            }
-        })
-        input.click()
     }
 
     onListContextMenu(e) {
