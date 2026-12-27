@@ -6,7 +6,10 @@ Browser-based beat maker and step sequencer. Vanilla JS (no framework), ES Modul
 
 ## Quick commands
 
+Requires Node.js 20.19+, 22.13+ or 24+.
+
 ```bash
+npm install
 npm run dev            # Vite dev server (port 3000)
 npm test               # vitest run (all unit tests)
 npm run test:watch     # vitest watch mode
@@ -56,7 +59,7 @@ Standalone Node process (stdio, JSON-RPC) that reuses the app's commands and mod
 
 One place per subject; link to it instead of repeating it:
 
-- `README.md` — presentation, development setup, links
+- `README.md` — short presentation for users, no development info; its pictures are in `docs/images/`, to retake when the look changes
 - `userguide-ordrumbox-v2.html` — using the app (panels, controls, shortcuts)
 - `MCP_SETUP.md` / `MCP_TOOLS.md` — installing the MCP server / its tools
 - `docs/pattern-json-format.md` — pattern files, with file and runtime key names
