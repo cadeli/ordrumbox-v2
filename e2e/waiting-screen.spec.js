@@ -33,7 +33,7 @@ test.describe('Waiting screen', () => {
 
         const btn = page.locator('#waiting-screen-start-btn')
         await expect(btn).toBeVisible()
-        await expect(btn).toHaveText('Start orDrumbox V2')
+        await expect(btn).toHaveText('Start orDrumbox online')
     })
 
     test('waiting screen covers the full viewport', async ({ page }) => {
@@ -141,7 +141,7 @@ test.describe('Waiting screen', () => {
 
         isBroken = false
         await btn.click()
-        await expect(btn).toHaveText('Start orDrumbox V2')
+        await expect(btn).toHaveText('Start orDrumbox online')
         await btn.click()
         await waitForBootSettle(page)
     })

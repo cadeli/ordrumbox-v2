@@ -1,7 +1,7 @@
 // e2e/fixtures.js
 // Shared boot helper used by all specs.
 //
-// The app has a welcome screen ("Start orDrumbox V2", #waiting-screen-start-btn)
+// The app has a welcome screen ("Start orDrumbox online", #waiting-screen-start-btn)
 // that gates the main module load behind a real user gesture (see index.html).
 // Clicking it triggers the import of src/main.js.
 //
